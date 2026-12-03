@@ -39,6 +39,7 @@
             "dflags": ["-checkaction=context"],
             "dflags-ldc": ["-allinst"],
             "preBuildCommands": ["$DUB build"],
+            "preRunCommands": ["$DUB build gamma:runtime --dest=build/runtime"],
             "dependencies": {
                 "silly": ">=1.1.1"
             }

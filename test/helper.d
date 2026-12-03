@@ -1,12 +1,15 @@
 module test.helper;
 
+import std.algorithm : find;
 import std.range;
 import std.typecons;
 
 static immutable parsers = [
     Parser("ELL", "", "^info: errors detected: 31$"),
-    Parser("LR", "--lalr --runtime .", r"error: Syntax error! Repairing input\.\.\."),
+    Parser("LR", "--lalr --runtime test/runtime", r"error: Syntax error! Repairing input\.\.\."),
 ];
+
+static immutable lalr = parsers.find!`a.name == "LR"`.front;
 
 struct Parser
 {

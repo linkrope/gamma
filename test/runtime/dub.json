@@ -1,0 +1,13 @@
+{
+    "name": "gamma",
+    "targetType": "none",
+    "subPackages": [
+        {
+            "name": "runtime",
+            "targetType": "sourceLibrary",
+            "importPaths": ["../../include", "../../src"],
+            "sourceFiles-posix": ["../../build/runtime/libgamma_runtime.a"],
+            "sourceFiles-windows": ["../../build/runtime/gamma_runtime.lib"]
+        }
+    ]
+}

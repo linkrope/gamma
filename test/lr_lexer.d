@@ -63,8 +63,8 @@ unittest
             }
             `.outdent.strip;
 
-        run!"%s --lalr --runtime . %s --output-directory %s"(
-            gamma, buildPath("example", "lr-lexer-test.eag"), directory)
+        run!"%s %s %s --output-directory %s"(
+            gamma, lalr.arguments, buildPath("example", "lr-lexer-test.eag"), directory)
             .shouldPassWith("S grammar is single sweep");
         // \u2003 is Unicode EM SPACE, exercising non-ASCII whitespace boundaries.
         // The nested comment contains U+1F600 GRINNING FACE to show that its content is ignored.
@@ -84,8 +84,8 @@ unittest
 {
     with (sandbox)
     {
-        run!"%s --lalr -p --space --runtime . %s --output-directory %s"(
-            gamma, buildPath("example", "decl-appl.eag"), directory)
+        run!"%s %s -p --space %s --output-directory %s"(
+            gamma, lalr.arguments, buildPath("example", "decl-appl.eag"), directory)
             .shouldPassWith("DeclAppl grammar is single sweep");
         write(buildPath(directory, "input"), "DECL a b APPL a b");
         run!"cd %s && %s input"(directory, dotSlash("DeclAppl"))
@@ -98,8 +98,8 @@ unittest
 {
     with (sandbox)
     {
-        run!"%s --lalr --runtime . %s --output-directory %s"(
-            gamma, buildPath("example", "lr-lexer-test.eag"), directory)
+        run!"%s %s %s --output-directory %s"(
+            gamma, lalr.arguments, buildPath("example", "lr-lexer-test.eag"), directory)
             .shouldPassWith("S grammar is single sweep");
         write(buildPath(directory, "input"), "@ifif");
         auto result = run!"cd %s && %s --verbose input"(directory, dotSlash("S"));
@@ -129,7 +129,7 @@ unittest
         const fileName = buildPath(directory, "nullable-lexical-nonterminal.eag");
 
         write(fileName, grammar);
-        run!"%s --lalr --runtime . %s --output-directory %s"(gamma, fileName, directory)
+        run!"%s %s %s --output-directory %s"(gamma, lalr.arguments, fileName, directory)
             .shouldFailWith("error: nullable lexical nonterminal a");
     }
 }
@@ -139,8 +139,8 @@ unittest
 {
     with (sandbox)
     {
-        run!"%s --lalr --runtime . %s --output-directory %s"(
-            gamma, buildPath("example", "lr-lexer-test.eag"), directory)
+        run!"%s %s %s --output-directory %s"(
+            gamma, lalr.arguments, buildPath("example", "lr-lexer-test.eag"), directory)
             .shouldPassWith("S grammar is single sweep");
         write(buildPath(directory, "input"), "(*(*)");
         auto result = run!"cd %s && %s --verbose input"(directory, dotSlash("S"));
@@ -171,7 +171,7 @@ unittest
         const fileName = buildPath(directory, "ambiguous.eag");
 
         write(fileName, grammar);
-        run!"%s --lalr --runtime . %s --output-directory %s"(gamma, fileName, directory)
+        run!"%s %s %s --output-directory %s"(gamma, lalr.arguments, fileName, directory)
             .shouldFailWith("error: ambiguous lexical nonterminals a and b");
     }
 }
@@ -199,7 +199,7 @@ unittest
         const fileName = buildPath(directory, "nonconventional-identifier.eag");
 
         write(fileName, grammar);
-        run!"%s --lalr --runtime . %s --output-directory %s"(gamma, fileName, directory)
+        run!"%s %s %s --output-directory %s"(gamma, lalr.arguments, fileName, directory)
             .shouldPassWith("S grammar is single sweep");
         write(buildPath(directory, "input"), "if € ix");
         run!"cd %s && %s --verbose input"(directory, dotSlash("S"))

@@ -10,8 +10,8 @@ unittest
 {
     with (sandbox)
     {
-        run!"%s --lalr --sweep --space --runtime . %s --output-directory %s"(
-            gamma, buildPath("example", "abc.eag"), directory)
+        run!"%s %s --sweep --space %s --output-directory %s"(
+            gamma, lalr.arguments, buildPath("example", "abc.eag"), directory)
             .shouldPassWith("S grammar is single sweep");
         run!"cd %s && echo a a a b b b c c c | %s"(directory, dotSlash("S"))
             .shouldPassWith("^1 1 1 \\nOK$");
@@ -58,8 +58,8 @@ unittest
             }
             `.outdent.strip;
 
-        run!"%s --lalr --runtime . %s --output-directory %s"(
-            gamma, buildPath("example", "left-recursion.eag"), directory)
+        run!"%s %s %s --output-directory %s"(
+            gamma, lalr.arguments, buildPath("example", "left-recursion.eag"), directory)
             .shouldPassWith("S grammar is single sweep");
         write(buildPath(directory, "input"), "1 + 2");
         run!"cd %s && %s --verbose input"(directory, dotSlash("S"))
@@ -119,8 +119,8 @@ unittest
             }
             `.outdent.strip;
 
-        run!"%s --lalr --runtime . %s --output-directory %s"(
-            gamma, buildPath("example", "left-recursion.eag"), directory)
+        run!"%s %s %s --output-directory %s"(
+            gamma, lalr.arguments, buildPath("example", "left-recursion.eag"), directory)
             .shouldPassWith("S grammar is single sweep");
         write(buildPath(directory, "input"), "2 ** 3");
         run!"cd %s && %s --verbose input"(directory, dotSlash("S"))
@@ -136,8 +136,8 @@ unittest
 {
     with (sandbox)
     {
-        run!"%s --lalr --runtime . %s --output-directory %s"(
-            gamma, buildPath("example", "left-recursion.eag"), directory)
+        run!"%s %s %s --output-directory %s"(
+            gamma, lalr.arguments, buildPath("example", "left-recursion.eag"), directory)
             .shouldPassWith("S grammar is single sweep");
         write(buildPath(directory, "input"), "2 @ * 3");
         run!"cd %s && %s --verbose input"(directory, dotSlash("S"))
@@ -170,8 +170,8 @@ unittest
             `.outdent.strip;
 
         write(name, eag);
-        run!"%s --lalr --runtime . %s --output-directory %s"(
-            gamma, name, directory)
+        run!"%s %s %s --output-directory %s"(
+            gamma, lalr.arguments, name, directory)
             .shouldPassWith("S grammar is single sweep");
         write(buildPath(directory, "input"), "");
         run!"cd %s && %s --verbose input"(directory, dotSlash("S"))
@@ -187,8 +187,8 @@ unittest
 {
     with (sandbox)
     {
-        run!"%s --lalr --runtime . %s --output-directory %s"(
-            gamma, buildPath("example", "abc.eag"), directory)
+        run!"%s %s %s --output-directory %s"(
+            gamma, lalr.arguments, buildPath("example", "abc.eag"), directory)
             .shouldPassWith("S grammar is single sweep");
         run!"cd %s && echo 'ba' | %s"(directory, dotSlash("S"))
             .shouldFailWith(
@@ -202,8 +202,8 @@ unittest
 {
     with (sandbox)
     {
-        run!"%s --lalr --space --runtime . %s --output-directory %s"(
-            gamma, buildPath("example", "decl-appl.eag"), directory)
+        run!"%s %s --space %s --output-directory %s"(
+            gamma, lalr.arguments, buildPath("example", "decl-appl.eag"), directory)
             .shouldPassWith("DeclAppl grammar is single sweep");
         write(buildPath(directory, "input"), "DECL ab APPL ba");
         run!"cd %s && %s input"(directory, dotSlash("DeclAppl"))
@@ -218,8 +218,8 @@ unittest
 {
     with (sandbox)
     {
-        run!"%s --lalr --space --runtime . %s --output-directory %s"(
-            gamma, buildPath("example", "oberon0.eag"), directory)
+        run!"%s %s --space %s --output-directory %s"(
+            gamma, lalr.arguments, buildPath("example", "oberon0.eag"), directory)
             .shouldPassWith("OberonO grammar is single sweep");
         run!"cd %s && %s %s"(directory, dotSlash("OberonO"),
             absolutePath("test/oberon0/BigSample.Mod"))
@@ -232,8 +232,8 @@ unittest
 {
     with (sandbox)
     {
-        run!"%s --lalr --space --runtime . %s --output-directory %s"(
-            gamma, buildPath("example", "oberon0.eag"), directory)
+        run!"%s %s --space %s --output-directory %s"(
+            gamma, lalr.arguments, buildPath("example", "oberon0.eag"), directory)
             .shouldPassWith("OberonO grammar is single sweep");
 
         const result = run!"cd %s && %s %s"(directory, dotSlash("OberonO"),
@@ -250,8 +250,8 @@ unittest
 {
     with (sandbox)
     {
-        run!"%s --lalr --runtime . %s --output-directory %s"(
-            gamma, buildPath("example", "ebnf.eag"), directory)
+        run!"%s %s %s --output-directory %s"(
+            gamma, lalr.arguments, buildPath("example", "ebnf.eag"), directory)
             .shouldPassWith("S grammar is single sweep");
         write(buildPath(directory, "input"), "a, , ab");
         run!"cd %s && %s input"(directory, dotSlash("S"))
