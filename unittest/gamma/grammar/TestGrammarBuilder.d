@@ -1,4 +1,4 @@
-module gamma.testing.TestGrammarBuilder;
+module gamma.grammar.TestGrammarBuilder;
 
 import gamma.grammar.Grammar : Grammar;
 import gamma.grammar.GrammarBuilder : GrammarBuilder;

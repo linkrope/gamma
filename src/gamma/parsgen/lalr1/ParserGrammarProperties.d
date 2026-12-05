@@ -10,7 +10,7 @@ import gamma.parsgen.lalr1.SCCSetComputation;
 import gamma.util.Indexed;
 import log;
 
-version (unittest) import gamma.testing.TestGrammarBuilder : TestGrammarBuilder;
+version (unittest) import gamma.grammar.TestGrammarBuilder : TestGrammarBuilder;
 
 /**
  * Extended grammar properties for LR parser generation.
