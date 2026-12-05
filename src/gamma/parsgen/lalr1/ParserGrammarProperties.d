@@ -10,7 +10,7 @@ import gamma.parsgen.lalr1.SCCSetComputation;
 import gamma.util.Indexed;
 import log;
 
-version (unittest) import gamma.grammar.GrammarBuilder;
+version (unittest) import gamma.testing.TestGrammarBuilder : TestGrammarBuilder;
 
 /**
  * Extended grammar properties for LR parser generation.
@@ -115,18 +115,24 @@ unittest
 {
     with (TestGrammarBuilder())
     {
-        rule("G: E = E | f");
-        rule("E: T | E + T");
-        rule("T: f | T * f");
+        rule("G: E equals E");
+        rule("G: f");
+        rule("E: T");
+        rule("E: E plus T");
+        rule("T: f");
+        rule("T: T times f");
 
-        with (new ParserGrammarProperties(grammar))
+        auto fixtureGrammar = grammar();
+        with (new ParserGrammarProperties(fixtureGrammar))
         {
             auto rightDerivationLeaders(string representation)
             {
-                import std.algorithm : map, sort;
+                import std.algorithm : find, map, sort;
                 import std.array : array;
+                import std.range : front;
 
-                return rightDerivationLeadersOf(buildNonterminal(representation))
+                auto nonterminal = fixtureGrammar.nonterminals.find!(n => n.toString == representation).front;
+                return rightDerivationLeadersOf(nonterminal)
                     .map!(indexed => cast(Symbol) indexed)
                     .map!"a.toString"
                     .array

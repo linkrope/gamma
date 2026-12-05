@@ -19,6 +19,7 @@ package gamma {
     package runtime as gamma.runtime {
         package lr as gamma.runtime.lr {}
     }
+    package testing as gamma.testing {}
     package util as gamma.util {}
 
     gamma.grammar ..> gamma.util
@@ -30,8 +31,10 @@ package gamma {
     gamma.parsgen.lalr1 ..> gamma.input.epsilang
     gamma.parsgen.lalr1 ..> gamma.parsgen
     gamma.parsgen.lalr1 ..> gamma.runtime.lr
+    gamma.parsgen.lalr1 ..[#red]> gamma.testing
     gamma.runtime ..[#red]> gamma.runtime.lr
     gamma.runtime.lr ..> gamma.runtime
+    gamma.testing ..> gamma.grammar
 }
 
 epsilon.soag ..> epsilon
