@@ -31,7 +31,7 @@ struct TestGrammarBuilder
 
     Grammar grammar()
     {
-        return build().grammar;
+        return build.grammar;
     }
 
     BuiltGrammar build()
@@ -50,21 +50,28 @@ struct TestGrammarBuilder
         Nonterminal start;
         string[string] references;
         bool[string] definitions;
+
         foreach (ruleIndex, text; this.rules)
         {
             auto parser = RuleParser(text, ruleIndex + 1);
-            const lhsName = parser.name();
+            const lhsName = parser.name;
+
             if (!isNonterminal(lhsName))
                 parser.fail("expected a nonterminal on the left-hand side");
+
             auto lhs = builder.buildNonterminal(lhsName);
+
             definitions[lhsName] = true;
             if (start is null)
                 start = lhs;
-            parser.colon();
+            parser.colon;
+
             Node[] rhs;
-            while (!parser.done())
+
+            while (!parser.done)
             {
-                const name = parser.name();
+                const name = parser.name;
+
                 if (isNonterminal(name))
                 {
                     rhs ~= new SymbolNode(builder.buildNonterminal(name), Position.init);
@@ -75,7 +82,9 @@ struct TestGrammarBuilder
             }
             builder.add(new Alternative(new LhsNode(lhs, Position.init), rhs, Position.init));
         }
+
         auto grammar = builder.getGrammar(start);
+
         if (grammar is null)
         {
             foreach (name, context; references)
@@ -86,11 +95,14 @@ struct TestGrammarBuilder
 
         Nonterminal[] roots;
         bool[string] seen;
+
         foreach (name; this.lexicalNames)
         {
             if (!isNonterminal(name) || name in seen)
                 throw new GrammarSetupException(format!"invalid or repeated lexical declaration '%s'"(name));
+
             Nonterminal root;
+
             foreach (nonterminal; grammar.nonterminals)
                 if (nonterminal.toString == name)
                     root = nonterminal;
@@ -113,10 +125,12 @@ struct BuiltGrammar
 unittest
 {
     auto fixture = TestGrammarBuilder();
+
     fixture.lexical("Word");
     fixture.rule("Start : Word");
     fixture.rule("Word : letter");
-    auto built = fixture.build();
+    auto built = fixture.build;
+
     assert(built.lexicalRoots.length == 1);
     assert(built.lexicalRoots[0] is built.grammar.nonterminals[1]);
 }
@@ -128,8 +142,11 @@ unittest
     import std.exception : collectException;
 
     auto fixture = TestGrammarBuilder();
+
     fixture.rule("Start: token | other");
-    auto error = collectException!GrammarSetupException(fixture.grammar());
+
+    auto error = collectException!GrammarSetupException(fixture.grammar);
+
     assert(error !is null);
     assert(error.msg.canFind("rule 1, column 14"));
     assert(error.msg.canFind("Start: token | other"));
@@ -142,8 +159,11 @@ unittest
     import std.exception : collectException;
 
     auto fixture = TestGrammarBuilder();
+
     fixture.rule("Start: Missing");
-    auto error = collectException!GrammarSetupException(fixture.grammar());
+
+    auto error = collectException!GrammarSetupException(fixture.grammar);
+
     assert(error !is null);
     assert(error.msg.canFind("rule 1"));
     assert(error.msg.canFind("Missing"));
@@ -170,7 +190,7 @@ private struct RuleParser
 
     bool done()
     {
-        skipWhitespace();
+        skipWhitespace;
         return this.offset == this.text.length;
     }
 
@@ -178,8 +198,10 @@ private struct RuleParser
     {
         import std.ascii : isAlpha, isAlphaNum, isDigit;
 
-        skipWhitespace();
+        skipWhitespace;
+
         const start = this.offset;
+
         if (this.offset == this.text.length)
             fail("expected a symbol name");
         if (this.text[this.offset] == '_')
@@ -203,7 +225,7 @@ private struct RuleParser
 
     void colon()
     {
-        skipWhitespace();
+        skipWhitespace;
         if (this.offset == this.text.length || this.text[this.offset] != ':')
             fail("expected ':'");
         ++this.offset;
@@ -222,11 +244,13 @@ private struct RuleParser
 unittest
 {
     auto fixture = TestGrammarBuilder();
+
     fixture.rule("Start: Item _1");
     fixture.rule("Item: token");
     fixture.rule("_1:");
     fixture.rule("Item: token");
-    auto grammar = fixture.grammar();
+    auto grammar = fixture.grammar;
+
     assert(grammar.startSymbol.toString == "Start");
     assert(grammar.rules.length == 3);
     assert(grammar.ruleOf(grammar.nonterminals[1]).alternatives.length == 2);

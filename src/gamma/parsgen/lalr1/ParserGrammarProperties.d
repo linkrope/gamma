@@ -122,7 +122,8 @@ unittest
         rule("T: f");
         rule("T: T times f");
 
-        auto fixtureGrammar = grammar();
+        auto fixtureGrammar = grammar;
+
         with (new ParserGrammarProperties(fixtureGrammar))
         {
             auto rightDerivationLeaders(string representation)
@@ -132,6 +133,7 @@ unittest
                 import std.range : front;
 
                 auto nonterminal = fixtureGrammar.nonterminals.find!(n => n.toString == representation).front;
+
                 return rightDerivationLeadersOf(nonterminal)
                     .map!(indexed => cast(Symbol) indexed)
                     .map!"a.toString"

@@ -16,12 +16,14 @@ Apply these rules to new and substantially changed code in `src/gamma/`. In `src
 - Name primitive values by their domain and unit. In particular, an index must say what it indexes, such as `lexicalRootIndex`; introduce a small domain type when the value crosses a module boundary.
 - Name mappings for their direction, such as `helpersByTerminal`. Prefer a direct relation or a well-named set over a predicate that scans a mapping to rediscover the relation.
 - Prefer a well-named helper to a comment that narrates a block. Use newspaper order: place a function or type below its last use.
+- Separate groups of declarations from statements with blank lines, both before and after the declarations.
 
 ### D idioms and boundaries
 
 - Make query methods `const`; bind locals as `const` after their initial assignment. Use `immutable` when transitive immutability is part of the value's contract.
 - At an ownership boundary, copy input arrays with `.dup`. Keep owned mutable arrays private: expose a duplicate or a read-only range, never the backing array.
 - Use UFCS for transformations and range pipelines when it reads left-to-right; use member calls for an object's primary protocol.
+- Omit empty parentheses on function and method calls when D permits it.
 - Prefer `.front` to `[0]` when accessing the first element of a range.
 - Prefer `.empty` to `.length == 0` or `.length != 0` when checking whether a range has elements.
 - Keep imports sorted. Use a selective local import (`import module : name;`) in the narrowest scope that needs it; keep shared dependencies at module scope.
