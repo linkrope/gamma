@@ -1,3 +1,40 @@
+/**
+ * Test grammar notation shared by TestGrammarBuilder and TestHyperGrammarBuilder.
+ *
+ * Collect declarations in any order; grammar or build constructs the result.
+ * Each rule is one alternative without a trailing period or |. An empty right
+ * side is allowed, and the first rule supplies the start symbol. Uppercase
+ * names and _ followed by digits are nonterminals; lowercase names are
+ * terminals. Declare lexical roots once with lexical. Duplicate alternatives
+ * are retained, and whitespace is allowed between tokens.
+ *
+ * Use TestHyperGrammarBuilder for affixes. Declare each parameterized
+ * nonterminal once with signature, using + for output and - for input domains.
+ * Omit brackets for zero parameters. Variables are domain names with optional
+ * numeric suffixes and ! for inequality. Composite terms name their domain and
+ * alternative, with children in parentheses when present, for example
+ * Tree.add(Tree1, Tree.leaf). Each nested composite names its domain. The meta
+ * alternatives are inferred; inconsistent child domains or arities are rejected.
+ *
+ * ---
+ * auto fixture = TestHyperGrammarBuilder();
+ * with (fixture)
+ * {
+ *     signature("Start", "<+ Tree>");
+ *     lexical("Word");
+ *     rule("Start<Tree.leaf> : Word");
+ *     rule("Word : letter");
+ * }
+ * auto built = fixture.build;
+ * ---
+ *
+ * build exposes the grammar and lexicalRoots; the hyper builder also exposes
+ * hyperGrammar and metaGrammar. Its grammar view retains hyper nodes; consumers
+ * requiring plain nodes need an explicit projection. Invalid setup raises
+ * GrammarSetupException. For lowering comparisons, use CanonicalGrammar's
+ * assertEqual with the real lowered grammar and an independent expected fixture;
+ * see EBNFConverter_test for examples.
+ */
 module gamma.grammar.TestGrammarBuilder;
 
 import gamma.grammar.Grammar : Grammar;
