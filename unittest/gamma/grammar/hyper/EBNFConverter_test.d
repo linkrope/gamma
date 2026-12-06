@@ -1,6 +1,7 @@
 module gamma.grammar.hyper.EBNFConverter_test;
 
-import gamma.grammar.hyper.PrintingHyperVisitor : toPrettyString;
+import gamma.grammar.hyper.CanonicalGrammar : assertEqual;
+import gamma.grammar.hyper.TestHyperGrammarBuilder : TestHyperGrammarBuilder;
 import gamma.input.epsilang.fixture : fixture;
 import std.string : outdent, strip;
 
@@ -8,22 +9,25 @@ import std.string : outdent, strip;
 unittest
 {
     const source = `
-        n = | '1' n.
+        Tree = 'zero' | 'one' Tree.
 
         S:
-            ( <+ '1': n> '1'
+            ( <+ 'one' 'zero': Tree> 'b'
             ).
         `.outdent.strip;
-    const expected = `
-        S <+ '1' : n>:
-            '1'.
-        `.outdent.strip;
+    auto expected = TestHyperGrammarBuilder();
+
+    with (expected)
+    {
+        signature("S", "<+ Tree>");
+        rule("S <Tree.one(Tree.zero)>: b");
+    }
 
     with (fixture)
     {
         parse(source).pass;
 
-        assert(hyperGrammar.plainHyperGrammar.toPrettyString.strip == expected);
+        assertEqual(hyperGrammar.plainHyperGrammar, expected.build.hyperGrammar);
     }
 }
 
@@ -31,27 +35,28 @@ unittest
 unittest
 {
     const source = `
-        n = | '1' n.
+        Tree = 'zero' | 'one' Tree.
 
-        S <+ n>:
-            <n> ( <+ '1': n> '1'
+        S <+ Tree>:
+            <Tree> ( <+ 'one' 'zero': Tree> 'b'
                 )
             'a'.
         `.outdent.strip;
-    const expected = `
-        S <+ n: n>:
-            _1 <n>
-            'a'.
+    auto expected = TestHyperGrammarBuilder();
 
-        _1 <+ '1' : n>:
-            '1'.
-        `.outdent.strip;
+    with (expected)
+    {
+        signature("S", "<+ Tree>");
+        signature("_1", "<+ Tree>");
+        rule("S <Tree>: _1 <Tree> a");
+        rule("_1 <Tree.one(Tree.zero)>: b");
+    }
 
     with (fixture)
     {
         parse(source).pass;
 
-        assert(hyperGrammar.plainHyperGrammar.toPrettyString.strip == expected);
+        assertEqual(hyperGrammar.plainHyperGrammar, expected.build.hyperGrammar);
     }
 }
 
@@ -59,23 +64,26 @@ unittest
 unittest
 {
     const source = `
-        n = | '1' n.
+        Tree = 'zero' | 'one' Tree.
 
         S:
-            [ <+ '1': n> '1'
-            ] <+ : n>.
+            [ <+ 'one' 'zero': Tree> 'b'
+            ] <+ 'zero': Tree>.
         `.outdent.strip;
-    const expected = `
-        S <+ '1' : n>:
-            '1'.
-        S <+ : n>: .
-        `.outdent.strip;
+    auto expected = TestHyperGrammarBuilder();
+
+    with (expected)
+    {
+        signature("S", "<+ Tree>");
+        rule("S <Tree.one(Tree.zero)>: b");
+        rule("S <Tree.zero>:");
+    }
 
     with (fixture)
     {
         parse(source).pass;
 
-        assert(hyperGrammar.plainHyperGrammar.toPrettyString.strip == expected);
+        assertEqual(hyperGrammar.plainHyperGrammar, expected.build.hyperGrammar);
     }
 }
 
@@ -83,28 +91,29 @@ unittest
 unittest
 {
     const source = `
-        n = | '1' n.
+        Tree = 'zero' | 'one' Tree.
 
-        S <+ n>:
-            <n> [ <+ '1': n> '1'
-                ] <+ : n>
+        S <+ Tree>:
+            <Tree> [ <+ 'one' 'zero': Tree> 'b'
+                ] <+ 'zero': Tree>
             'a'.
         `.outdent.strip;
-    const expected = `
-        S <+ n: n>:
-            _1 <n>
-            'a'.
+    auto expected = TestHyperGrammarBuilder();
 
-        _1 <+ '1' : n>:
-            '1'.
-        _1 <+ : n>: .
-        `.outdent.strip;
+    with (expected)
+    {
+        signature("S", "<+ Tree>");
+        signature("_1", "<+ Tree>");
+        rule("S <Tree>: _1 <Tree> a");
+        rule("_1 <Tree.one(Tree.zero)>: b");
+        rule("_1 <Tree.zero>:");
+    }
 
     with (fixture)
     {
         parse(source).pass;
 
-        assert(hyperGrammar.plainHyperGrammar.toPrettyString.strip == expected);
+        assertEqual(hyperGrammar.plainHyperGrammar, expected.build.hyperGrammar);
     }
 }
 
@@ -112,24 +121,26 @@ unittest
 unittest
 {
     const source = `
-        n = | '1' n.
+        Tree = 'zero' | 'one' Tree.
 
         S:
-            { <+ '1' n: n> '1' <n>
-            } <+ : n>.
+            { <+ 'one' Tree: Tree> 'b' <Tree>
+            } <+ 'zero': Tree>.
         `.outdent.strip;
-    const expected = `
-        S <+ '1' n: n>:
-            '1'
-            S <n>.
-        S <+ : n>: .
-        `.outdent.strip;
+    auto expected = TestHyperGrammarBuilder();
+
+    with (expected)
+    {
+        signature("S", "<+ Tree>");
+        rule("S <Tree.one(Tree)>: b S <Tree>");
+        rule("S <Tree.zero>:");
+    }
 
     with (fixture)
     {
         parse(source).pass;
 
-        assert(hyperGrammar.plainHyperGrammar.toPrettyString.strip == expected);
+        assertEqual(hyperGrammar.plainHyperGrammar, expected.build.hyperGrammar);
     }
 }
 
@@ -137,28 +148,28 @@ unittest
 unittest
 {
     const source = `
-        n = | '1' n.
+        Tree = 'zero' | 'one' Tree.
 
-        S <+ n>:
-            <n> { <+ '1' n: n> '1' <n>
-                } <+ : n>
+        S <+ Tree>:
+            <Tree> { <+ 'one' Tree: Tree> 'b' <Tree>
+                } <+ 'zero': Tree>
             'a'.
         `.outdent.strip;
-    const expected = `
-        S <+ n: n>:
-            _1 <n>
-            'a'.
+    auto expected = TestHyperGrammarBuilder();
 
-        _1 <+ '1' n: n>:
-            '1'
-            _1 <n>.
-        _1 <+ : n>: .
-        `.outdent.strip;
+    with (expected)
+    {
+        signature("S", "<+ Tree>");
+        signature("_1", "<+ Tree>");
+        rule("S <Tree>: _1 <Tree> a");
+        rule("_1 <Tree.one(Tree)>: b _1 <Tree>");
+        rule("_1 <Tree.zero>:");
+    }
 
     with (fixture)
     {
         parse(source).pass;
 
-        assert(hyperGrammar.plainHyperGrammar.toPrettyString.strip == expected);
+        assertEqual(hyperGrammar.plainHyperGrammar, expected.build.hyperGrammar);
     }
 }

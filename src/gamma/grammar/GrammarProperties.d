@@ -13,7 +13,11 @@ import std.algorithm;
 import std.bitmanip : BitArray;
 import std.range;
 
-version (unittest) import gamma.grammar.GrammarBuilder;
+version (unittest)
+{
+    import gamma.grammar.GrammarBuilder : TestGrammarBuilder;
+    import gamma.grammar.TestGrammarBuilder : SharedTestGrammarBuilder = TestGrammarBuilder;
+}
 
 // Requires a (converted) grammar without EBNF expressions. Nonterminals without
 // rules are unproductive and non-nullable, but can still be reachable.
@@ -588,12 +592,26 @@ unittest
 @("compute properties of degenerate grammar")
 unittest
 {
-    with (TestGrammarBuilder())
+    with (SharedTestGrammarBuilder())
     {
         rule("A: A");
-        rule("B: | B");
+        rule("B:");
+        rule("B: B");
 
-        with (new GrammarProperties(grammar))
+        auto fixtureGrammar = grammar;
+
+        auto symbol(string name)
+        {
+            foreach (entry; fixtureGrammar.nonterminals)
+                if (entry.toString == name)
+                    return cast(Symbol) entry;
+            foreach (entry; fixtureGrammar.terminals)
+                if (entry.toString == name)
+                    return cast(Symbol) entry;
+            assert(false, "unknown fixture symbol");
+        }
+
+        with (new GrammarProperties(fixtureGrammar))
         {
             assert(!isNullable(symbol("A")));
             assert(isNullable(symbol("B")));
@@ -613,37 +631,53 @@ unittest
 @("compute properties of grammar from Tremblay and Sorenson")
 unittest
 {
-    with (TestGrammarBuilder())
+    with (SharedTestGrammarBuilder())
     {
-        rule("G: E = E | f");
-        rule("E: T | E + T");
-        rule("T: f | T * f");
+        rule("G: E equals E");
+        rule("G: f");
+        rule("E: T");
+        rule("E: E plus T");
+        rule("T: f");
+        rule("T: T times f");
 
-        with (new GrammarProperties(grammar))
+        auto fixtureGrammar = grammar;
+
+        auto symbol(string name)
+        {
+            foreach (entry; fixtureGrammar.nonterminals)
+                if (entry.toString == name)
+                    return cast(Symbol) entry;
+            foreach (entry; fixtureGrammar.terminals)
+                if (entry.toString == name)
+                    return cast(Symbol) entry;
+            assert(false, "unknown fixture symbol");
+        }
+
+        with (new GrammarProperties(fixtureGrammar))
         {
             assert(!isNullable(symbol("G")));
             assert(!isNullable(symbol("E")));
             assert(!isNullable(symbol("T")));
             assert(!isNullable(symbol("f")));
-            assert(!isNullable(symbol("=")));
-            assert(!isNullable(symbol("+")));
-            assert(!isNullable(symbol("*")));
+            assert(!isNullable(symbol("equals")));
+            assert(!isNullable(symbol("plus")));
+            assert(!isNullable(symbol("times")));
 
             assert(isProductive(symbol("G")));
             assert(isProductive(symbol("E")));
             assert(isProductive(symbol("T")));
             assert(isProductive(symbol("f")));
-            assert(isProductive(symbol("=")));
-            assert(isProductive(symbol("+")));
-            assert(isProductive(symbol("*")));
+            assert(isProductive(symbol("equals")));
+            assert(isProductive(symbol("plus")));
+            assert(isProductive(symbol("times")));
 
             assert(isReachable(symbol("G")));
             assert(isReachable(symbol("E")));
             assert(isReachable(symbol("T")));
             assert(isReachable(symbol("f")));
-            assert(isReachable(symbol("=")));
-            assert(isReachable(symbol("+")));
-            assert(isReachable(symbol("*")));
+            assert(isReachable(symbol("equals")));
+            assert(isReachable(symbol("plus")));
+            assert(isReachable(symbol("times")));
 
             assert(isReduced);
         }

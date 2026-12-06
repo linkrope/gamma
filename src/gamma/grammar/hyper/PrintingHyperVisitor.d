@@ -20,7 +20,7 @@ import gamma.grammar.Rule;
 import gamma.grammar.SymbolNode;
 import std.range;
 
-version (unittest) import gamma.grammar.GrammarBuilder;
+version (unittest) import gamma.grammar.TestGrammarBuilder : TestGrammarBuilder;
 
 public string toPrettyString(Grammar grammar)
 {
@@ -324,8 +324,10 @@ unittest
 
     with (TestGrammarBuilder())
     {
-        rule("A: A |");
-        rule("B: | B");
+        rule("A: A");
+        rule("A:");
+        rule("B:");
+        rule("B: B");
 
         const expected = `
             A:
