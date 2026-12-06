@@ -16,7 +16,7 @@ import std.range;
 version (unittest)
 {
     import gamma.grammar.GrammarBuilder : TestGrammarBuilder;
-    import gamma.grammar.TestGrammarBuilder : SharedTestGrammarBuilder = TestGrammarBuilder;
+    import gamma.grammar.TestGrammarBuilder : fixtureSymbol, SharedTestGrammarBuilder = TestGrammarBuilder;
 }
 
 // Requires a (converted) grammar without EBNF expressions. Nonterminals without
@@ -600,28 +600,17 @@ unittest
 
         auto fixtureGrammar = grammar;
 
-        auto symbol(string name)
-        {
-            foreach (entry; fixtureGrammar.nonterminals)
-                if (entry.toString == name)
-                    return cast(Symbol) entry;
-            foreach (entry; fixtureGrammar.terminals)
-                if (entry.toString == name)
-                    return cast(Symbol) entry;
-            assert(false, "unknown fixture symbol");
-        }
-
         with (new GrammarProperties(fixtureGrammar))
         {
-            assert(!isNullable(symbol("A")));
-            assert(isNullable(symbol("B")));
-            assert(isStrongNullable(symbol("B")));
+            assert(!isNullable(fixtureSymbol(fixtureGrammar, "A")));
+            assert(isNullable(fixtureSymbol(fixtureGrammar, "B")));
+            assert(isStrongNullable(fixtureSymbol(fixtureGrammar, "B")));
 
-            assert(!isProductive(symbol("A")));
-            assert(isProductive(symbol("B")));
+            assert(!isProductive(fixtureSymbol(fixtureGrammar, "A")));
+            assert(isProductive(fixtureSymbol(fixtureGrammar, "B")));
 
-            assert(isReachable(symbol("A")));
-            assert(!isReachable(symbol("B")));
+            assert(isReachable(fixtureSymbol(fixtureGrammar, "A")));
+            assert(!isReachable(fixtureSymbol(fixtureGrammar, "B")));
 
             assert(!isReduced);
         }
@@ -642,42 +631,31 @@ unittest
 
         auto fixtureGrammar = grammar;
 
-        auto symbol(string name)
-        {
-            foreach (entry; fixtureGrammar.nonterminals)
-                if (entry.toString == name)
-                    return cast(Symbol) entry;
-            foreach (entry; fixtureGrammar.terminals)
-                if (entry.toString == name)
-                    return cast(Symbol) entry;
-            assert(false, "unknown fixture symbol");
-        }
-
         with (new GrammarProperties(fixtureGrammar))
         {
-            assert(!isNullable(symbol("G")));
-            assert(!isNullable(symbol("E")));
-            assert(!isNullable(symbol("T")));
-            assert(!isNullable(symbol("f")));
-            assert(!isNullable(symbol("equals")));
-            assert(!isNullable(symbol("plus")));
-            assert(!isNullable(symbol("times")));
+            assert(!isNullable(fixtureSymbol(fixtureGrammar, "G")));
+            assert(!isNullable(fixtureSymbol(fixtureGrammar, "E")));
+            assert(!isNullable(fixtureSymbol(fixtureGrammar, "T")));
+            assert(!isNullable(fixtureSymbol(fixtureGrammar, "f")));
+            assert(!isNullable(fixtureSymbol(fixtureGrammar, "equals")));
+            assert(!isNullable(fixtureSymbol(fixtureGrammar, "plus")));
+            assert(!isNullable(fixtureSymbol(fixtureGrammar, "times")));
 
-            assert(isProductive(symbol("G")));
-            assert(isProductive(symbol("E")));
-            assert(isProductive(symbol("T")));
-            assert(isProductive(symbol("f")));
-            assert(isProductive(symbol("equals")));
-            assert(isProductive(symbol("plus")));
-            assert(isProductive(symbol("times")));
+            assert(isProductive(fixtureSymbol(fixtureGrammar, "G")));
+            assert(isProductive(fixtureSymbol(fixtureGrammar, "E")));
+            assert(isProductive(fixtureSymbol(fixtureGrammar, "T")));
+            assert(isProductive(fixtureSymbol(fixtureGrammar, "f")));
+            assert(isProductive(fixtureSymbol(fixtureGrammar, "equals")));
+            assert(isProductive(fixtureSymbol(fixtureGrammar, "plus")));
+            assert(isProductive(fixtureSymbol(fixtureGrammar, "times")));
 
-            assert(isReachable(symbol("G")));
-            assert(isReachable(symbol("E")));
-            assert(isReachable(symbol("T")));
-            assert(isReachable(symbol("f")));
-            assert(isReachable(symbol("equals")));
-            assert(isReachable(symbol("plus")));
-            assert(isReachable(symbol("times")));
+            assert(isReachable(fixtureSymbol(fixtureGrammar, "G")));
+            assert(isReachable(fixtureSymbol(fixtureGrammar, "E")));
+            assert(isReachable(fixtureSymbol(fixtureGrammar, "T")));
+            assert(isReachable(fixtureSymbol(fixtureGrammar, "f")));
+            assert(isReachable(fixtureSymbol(fixtureGrammar, "equals")));
+            assert(isReachable(fixtureSymbol(fixtureGrammar, "plus")));
+            assert(isReachable(fixtureSymbol(fixtureGrammar, "times")));
 
             assert(isReduced);
         }

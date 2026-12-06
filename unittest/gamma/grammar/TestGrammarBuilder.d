@@ -58,6 +58,20 @@ struct TestGrammarBuilder
     }
 }
 
+/// Finds a symbol in a built fixture grammar by its notation name.
+auto fixtureSymbol(Grammar grammar, string name)
+{
+    import gamma.grammar.Symbol : Symbol;
+
+    foreach (nonterminal; grammar.nonterminals)
+        if (nonterminal.toString == name)
+            return cast(Symbol) nonterminal;
+    foreach (terminal; grammar.terminals)
+        if (terminal.toString == name)
+            return cast(Symbol) terminal;
+    throw new GrammarSetupException("unknown fixture symbol '" ~ name ~ "'");
+}
+
 private void addRule(ref GrammarBuilder builder, string text, size_t ruleNumber, ref Nonterminal start,
     ref string[string] references, ref bool[string] definitions)
 {
