@@ -13,6 +13,7 @@ import gamma.grammar.affixes.Direction : Direction;
 import gamma.grammar.affixes.Signature : Signature;
 import gamma.grammar.affixes.Term : Term;
 import gamma.grammar.affixes.Variable : Variable;
+import gamma.grammar.hyper.GrammarNotationParser : GrammarNotationParser, isNonterminal;
 import gamma.grammar.hyper.HyperGrammar : buildHyperGrammar;
 import gamma.grammar.hyper.HyperLhsNode : HyperLhsNode;
 import gamma.grammar.hyper.HyperSymbolNode : HyperSymbolNode;
@@ -117,6 +118,33 @@ private class HyperGrammarBuilder
     {
         if (input.length == 0)
             throw new GrammarSetupException("no rules were supplied");
+        readSignatures(declarations);
+        parseRules(input, declarations);
+        buildMetaRules;
+        buildHyperRules;
+
+        auto start = this.hyper.buildNonterminal(this.rules[0].lhs.name);
+        auto grammar = this.hyper.getGrammar(start);
+
+        if (grammar is null)
+            throw new GrammarSetupException("undefined hyper nonterminal");
+
+        auto hyperGrammar = buildHyperGrammar(grammar, this.terms);
+
+        if (hyperGrammar is null)
+            throw new GrammarSetupException("invalid hyper grammar or affix flow");
+
+        auto lexicalRoots = findLexicalRoots(grammar, lexicalNames);
+
+        auto metaGrammar = this.meta.getGrammar;
+
+        if (metaGrammar is null)
+            throw new GrammarSetupException("undefined meta domain");
+        return BuiltHyperGrammar(grammar, lexicalRoots, hyperGrammar, metaGrammar);
+    }
+
+    private void readSignatures(string[string] declarations)
+    {
         foreach (name, declaration; declarations)
         {
             auto parser = GrammarNotationParser(declaration, "signature " ~ name);
@@ -150,7 +178,10 @@ private class HyperGrammarBuilder
                 parser.fail("expected a nonterminal name");
             this.signatures[name] = new Signature(directions, domains, Position.init);
         }
+    }
 
+    private void parseRules(string[] input, string[string] declarations)
+    {
         bool[string] definitions;
         string[string] references;
 
@@ -182,6 +213,10 @@ private class HyperGrammarBuilder
         foreach (name; declarations.byKey)
             if (name !in definitions)
                 throw new GrammarSetupException("signature for undefined nonterminal '" ~ name ~ "'");
+    }
+
+    private void buildMetaRules()
+    {
         foreach (ref alternative; this.alternatives)
         {
             Node[] rhs;
@@ -201,6 +236,10 @@ private class HyperGrammarBuilder
 
                 this.meta.add(new Alternative(new LhsNode(domain, Position.init), [], Position.init));
             }
+    }
+
+    private void buildHyperRules()
+    {
         foreach (rule; this.rules)
         {
             auto lhs = this.hyper.buildNonterminal(rule.lhs.name);
@@ -228,18 +267,10 @@ private class HyperGrammarBuilder
             }
             this.hyper.add(new Alternative(lhsNode, rhs, Position.init));
         }
+    }
 
-        auto start = this.hyper.buildNonterminal(this.rules[0].lhs.name);
-        auto grammar = this.hyper.getGrammar(start);
-
-        if (grammar is null)
-            throw new GrammarSetupException("undefined hyper nonterminal");
-
-        auto hyperGrammar = buildHyperGrammar(grammar, this.terms);
-
-        if (hyperGrammar is null)
-            throw new GrammarSetupException("invalid hyper grammar or affix flow");
-
+    private Nonterminal[] findLexicalRoots(Grammar grammar, string[] lexicalNames)
+    {
         Nonterminal[] lexicalRoots;
         bool[string] seen;
 
@@ -259,11 +290,7 @@ private class HyperGrammarBuilder
             lexicalRoots ~= root;
         }
 
-        auto metaGrammar = this.meta.getGrammar;
-
-        if (metaGrammar is null)
-            throw new GrammarSetupException("undefined meta domain");
-        return BuiltHyperGrammar(grammar, lexicalRoots, hyperGrammar, metaGrammar);
+        return lexicalRoots;
     }
 
     bool hasAlternative(string domain)
@@ -337,8 +364,6 @@ private class HyperGrammarBuilder
 
     ParsedTerm parseTerm(ref GrammarNotationParser parser)
     {
-        import std.ascii : isDigit;
-
         auto term = new ParsedTerm;
 
         term.unequal = parser.take('!');
@@ -348,154 +373,76 @@ private class HyperGrammarBuilder
         if (!isNonterminal(domain))
             parser.fail("expected a meta domain");
         if (parser.take('.'))
-        {
-            if (term.unequal)
-                parser.fail("inequality applies only to variables");
-            term.domain = domain;
-            term.composite = true;
-            this.domains[domain] = true;
+            parseComposite(parser, term, domain);
+        else
+            parseVariable(term, domain);
+        return term;
+    }
 
-            const name = parser.name;
+    private void parseComposite(ref GrammarNotationParser parser, ParsedTerm term, string domain)
+    {
+        if (term.unequal)
+            parser.fail("inequality applies only to variables");
+        term.domain = domain;
+        term.composite = true;
+        this.domains[domain] = true;
 
-            if (isNonterminal(name))
-                parser.fail("expected a lowercase alternative name");
+        const name = parser.name;
 
-            const key = domain ~ "." ~ name;
+        if (isNonterminal(name))
+            parser.fail("expected a lowercase alternative name");
 
-            if (auto existing = key in this.alternativeIndexes)
-                term.alternativeIndex = *existing;
-            else
-            {
-                term.alternativeIndex = this.alternatives.length;
-                this.alternativeIndexes[key] = term.alternativeIndex;
-                this.alternatives ~= MetaAlternative(domain, name);
-            }
-            if (parser.take('('))
-            {
-                do
-                    term.children ~= parseTerm(parser);
-                while (parser.take(','));
-                parser.expect(')');
-            }
+        const key = domain ~ "." ~ name;
 
-            string[] children;
-
-            foreach (child; term.children)
-                children ~= child.domain;
-
-            auto alternative = &this.alternatives[term.alternativeIndex];
-
-            // A sentinel distinguishes the first nullary occurrence from an unseen one.
-            if (key in this.seenAlternatives && alternative.children != children)
-                parser.fail("conflicting constructor arity or child domains: " ~ key);
-            alternative.children = children;
-            this.seenAlternatives[key] = true;
-        }
+        if (auto existing = key in this.alternativeIndexes)
+            term.alternativeIndex = *existing;
         else
         {
-            size_t end = domain.length;
-
-            while (end && domain[end - 1].isDigit)
-                --end;
-            term.domain = domain[0 .. end];
-            this.domains[term.domain] = true;
-            if (end != domain.length)
-            {
-                term.hasNumber = true;
-                term.number = domain[end .. $];
-            }
+            term.alternativeIndex = this.alternatives.length;
+            this.alternativeIndexes[key] = term.alternativeIndex;
+            this.alternatives ~= MetaAlternative(domain, name);
         }
-        return term;
+        if (parser.take('('))
+        {
+            do
+                term.children ~= parseTerm(parser);
+            while (parser.take(','));
+            parser.expect(')');
+        }
+
+        string[] children;
+
+        foreach (child; term.children)
+            children ~= child.domain;
+
+        auto alternative = &this.alternatives[term.alternativeIndex];
+
+        // A sentinel distinguishes the first nullary occurrence from an unseen one.
+        if (key in this.seenAlternatives && alternative.children != children)
+            parser.fail("conflicting constructor arity or child domains: " ~ key);
+        alternative.children = children;
+        this.seenAlternatives[key] = true;
+    }
+
+    private void parseVariable(ParsedTerm term, string domain)
+    {
+        import std.ascii : isDigit;
+
+        size_t end = domain.length;
+
+        while (end && domain[end - 1].isDigit)
+            --end;
+        term.domain = domain[0 .. end];
+        this.domains[term.domain] = true;
+        if (end != domain.length)
+        {
+            term.hasNumber = true;
+            term.number = domain[end .. $];
+        }
     }
 
     bool[string] seenAlternatives;
     bool[string] domains;
-}
-
-private bool isNonterminal(string name)
-{
-    return name.length && ((name[0] >= 'A' && name[0] <= 'Z') || name[0] == '_');
-}
-
-private struct GrammarNotationParser
-{
-    string text;
-    string context;
-    size_t offset;
-
-    void skip()
-    {
-        import std.ascii : isWhite;
-
-        while (this.offset < this.text.length && this.text[this.offset].isWhite)
-            ++this.offset;
-    }
-
-    bool done()
-    {
-        skip;
-        return this.offset == this.text.length;
-    }
-
-    bool take(char token)
-    {
-        skip;
-        if (this.offset < this.text.length && this.text[this.offset] == token)
-        {
-            ++this.offset;
-            return true;
-        }
-        return false;
-    }
-
-    void expect(char token)
-    {
-        import std.format : format;
-
-        if (!take(token))
-            fail(format!"expected '%s'"(token));
-    }
-
-    string name()
-    {
-        import std.ascii : isAlpha, isAlphaNum, isDigit;
-
-        skip;
-
-        const start = this.offset;
-
-        if (this.offset < this.text.length && this.text[this.offset] == '_')
-        {
-            ++this.offset;
-            while (this.offset < this.text.length && this.text[this.offset].isDigit)
-                ++this.offset;
-            if (this.offset == start + 1)
-                fail("expected digits after '_'");
-        }
-        else
-        {
-            if (this.offset == this.text.length || !this.text[this.offset].isAlpha)
-                fail("expected a name");
-            ++this.offset;
-            while (this.offset < this.text.length && this.text[this.offset].isAlphaNum)
-                ++this.offset;
-        }
-        return this.text[start .. this.offset];
-    }
-
-    void finish()
-    {
-        if (!done)
-            fail("unexpected input");
-    }
-
-    void fail(string reason)
-    {
-        import std.format : format;
-
-        throw new GrammarSetupException(format!"%s, column %s in '%s': %s"(
-                this.context, this.offset + 1, this.text, reason));
-    }
 }
 
 @("constructs hyper grammar and inferred meta alternatives")

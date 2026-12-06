@@ -36,13 +36,6 @@ struct TestGrammarBuilder
 
     BuiltGrammar build()
     {
-        import gamma.grammar.Alternative : Alternative;
-        import gamma.grammar.LhsNode : LhsNode;
-        import gamma.grammar.Node : Node;
-        import gamma.grammar.SymbolNode : SymbolNode;
-        import gamma.util.Position : Position;
-        import std.format : format;
-
         if (this.rules.length == 0)
             throw new GrammarSetupException("no rules were supplied");
 
@@ -52,67 +45,92 @@ struct TestGrammarBuilder
         bool[string] definitions;
 
         foreach (ruleIndex, text; this.rules)
-        {
-            auto parser = RuleParser(text, ruleIndex + 1);
-            const lhsName = parser.name;
-
-            if (!isNonterminal(lhsName))
-                parser.fail("expected a nonterminal on the left-hand side");
-
-            auto lhs = builder.buildNonterminal(lhsName);
-
-            definitions[lhsName] = true;
-            if (start is null)
-                start = lhs;
-            parser.colon;
-
-            Node[] rhs;
-
-            while (!parser.done)
-            {
-                const name = parser.name;
-
-                if (isNonterminal(name))
-                {
-                    rhs ~= new SymbolNode(builder.buildNonterminal(name), Position.init);
-                    references[name] = format!"rule %s in '%s'"(ruleIndex + 1, text);
-                }
-                else
-                    rhs ~= new SymbolNode(builder.buildTerminal(name), Position.init);
-            }
-            builder.add(new Alternative(new LhsNode(lhs, Position.init), rhs, Position.init));
-        }
+            addRule(builder, text, ruleIndex + 1, start, references, definitions);
 
         auto grammar = builder.getGrammar(start);
 
         if (grammar is null)
-        {
-            foreach (name, context; references)
-                if (name !in definitions)
-                    throw new GrammarSetupException(format!"%s: nonterminal '%s' has no rule"(context, name));
-            assert(false, "undefined nonterminal was not recorded");
-        }
+            reportUndefinedReferences(references, definitions);
 
-        Nonterminal[] roots;
-        bool[string] seen;
+        auto roots = findLexicalRoots(grammar, this.lexicalNames);
 
-        foreach (name; this.lexicalNames)
-        {
-            if (!isNonterminal(name) || name in seen)
-                throw new GrammarSetupException(format!"invalid or repeated lexical declaration '%s'"(name));
-
-            Nonterminal root;
-
-            foreach (nonterminal; grammar.nonterminals)
-                if (nonterminal.toString == name)
-                    root = nonterminal;
-            if (root is null)
-                throw new GrammarSetupException(format!"lexical nonterminal '%s' has no rule"(name));
-            seen[name] = true;
-            roots ~= root;
-        }
         return BuiltGrammar(grammar, roots);
     }
+}
+
+private void addRule(ref GrammarBuilder builder, string text, size_t ruleNumber, ref Nonterminal start,
+    ref string[string] references, ref bool[string] definitions)
+{
+    import gamma.grammar.Alternative : Alternative;
+    import gamma.grammar.LhsNode : LhsNode;
+    import gamma.grammar.Node : Node;
+    import gamma.grammar.SymbolNode : SymbolNode;
+    import gamma.util.Position : Position;
+    import std.format : format;
+
+    auto parser = RuleParser(text, ruleNumber);
+    const lhsName = parser.name;
+
+    if (!isNonterminal(lhsName))
+        parser.fail("expected a nonterminal on the left-hand side");
+
+    auto lhs = builder.buildNonterminal(lhsName);
+
+    definitions[lhsName] = true;
+    if (start is null)
+        start = lhs;
+    parser.colon;
+
+    Node[] rhs;
+
+    while (!parser.done)
+    {
+        const name = parser.name;
+
+        if (isNonterminal(name))
+        {
+            rhs ~= new SymbolNode(builder.buildNonterminal(name), Position.init);
+            references[name] = format!"rule %s in '%s'"(ruleNumber, text);
+        }
+        else
+            rhs ~= new SymbolNode(builder.buildTerminal(name), Position.init);
+    }
+    builder.add(new Alternative(new LhsNode(lhs, Position.init), rhs, Position.init));
+}
+
+private void reportUndefinedReferences(string[string] references, bool[string] definitions)
+{
+    import std.format : format;
+
+    foreach (name, context; references)
+        if (name !in definitions)
+            throw new GrammarSetupException(format!"%s: nonterminal '%s' has no rule"(context, name));
+    assert(false, "undefined nonterminal was not recorded");
+}
+
+private Nonterminal[] findLexicalRoots(Grammar grammar, string[] lexicalNames)
+{
+    import std.format : format;
+
+    Nonterminal[] roots;
+    bool[string] seen;
+
+    foreach (name; lexicalNames)
+    {
+        if (!isNonterminal(name) || name in seen)
+            throw new GrammarSetupException(format!"invalid or repeated lexical declaration '%s'"(name));
+
+        Nonterminal root;
+
+        foreach (nonterminal; grammar.nonterminals)
+            if (nonterminal.toString == name)
+                root = nonterminal;
+        if (root is null)
+            throw new GrammarSetupException(format!"lexical nonterminal '%s' has no rule"(name));
+        seen[name] = true;
+        roots ~= root;
+    }
+    return roots;
 }
 
 struct BuiltGrammar
