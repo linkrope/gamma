@@ -156,10 +156,10 @@ private string canonicalSymbol(SymbolNode symbol)
 
 private bool isFixtureTerminal(string name)
 {
-    import std.ascii : isAlphaNum;
+    import std.ascii : isAlphaNum, isLower;
     import std.algorithm : all;
 
-    return name.length > 0 && name[0] >= 'a' && name[0] <= 'z' && name.all!isAlphaNum;
+    return name.length > 0 && name[0].isLower && name.all!isAlphaNum;
 }
 
 private string symbolName(string name)

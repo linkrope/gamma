@@ -238,9 +238,17 @@ unittest
     assert(error.msg.canFind("Missing"));
 }
 
-private bool isNonterminal(string name)
+/// Whether a name follows the fixture notation for a nonterminal.
+bool isNonterminal(string name)
 {
-    return name.length > 0 && ((name[0] >= 'A' && name[0] <= 'Z') || name[0] == '_');
+    import std.algorithm : all;
+    import std.ascii : isAlphaNum, isDigit, isUpper;
+
+    if (name.length == 0)
+        return false;
+    if (name[0] == '_')
+        return name.length > 1 && name[1 .. $].all!isDigit;
+    return name[0].isUpper && name.all!isAlphaNum;
 }
 
 private struct RuleParser
@@ -323,4 +331,23 @@ unittest
     assert(grammar.startSymbol.toString == "Start");
     assert(grammar.rules.length == 3);
     assert(grammar.ruleOf(grammar.nonterminals[1]).alternatives.length == 2);
+}
+
+@("lexical declarations require valid nonterminal names")
+unittest
+{
+    import std.algorithm : canFind;
+    import std.exception : collectException;
+
+    foreach (name; ["_", "_A", "_1a", "word", "Start!"])
+    {
+        auto fixture = TestGrammarBuilder();
+
+        fixture.rule("Start: token");
+        fixture.lexical(name);
+
+        auto error = collectException!GrammarSetupException(fixture.build);
+
+        assert(error !is null && error.msg.canFind("invalid or repeated lexical declaration"));
+    }
 }

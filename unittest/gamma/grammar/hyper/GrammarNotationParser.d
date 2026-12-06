@@ -2,11 +2,6 @@ module gamma.grammar.hyper.GrammarNotationParser;
 
 import gamma.grammar.TestGrammarBuilder : GrammarSetupException;
 
-bool isNonterminal(string name)
-{
-    return name.length && ((name[0] >= 'A' && name[0] <= 'Z') || name[0] == '_');
-}
-
 struct GrammarNotationParser
 {
     string text;

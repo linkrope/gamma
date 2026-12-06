@@ -7,13 +7,13 @@ import gamma.grammar.LhsNode : LhsNode;
 import gamma.grammar.Node : Node;
 import gamma.grammar.Nonterminal : Nonterminal;
 import gamma.grammar.SymbolNode : SymbolNode;
-import gamma.grammar.TestGrammarBuilder : GrammarSetupException;
+import gamma.grammar.TestGrammarBuilder : GrammarSetupException, isNonterminal;
 import gamma.grammar.affixes.Composite : Composite;
 import gamma.grammar.affixes.Direction : Direction;
 import gamma.grammar.affixes.Signature : Signature;
 import gamma.grammar.affixes.Term : Term;
 import gamma.grammar.affixes.Variable : Variable;
-import gamma.grammar.hyper.GrammarNotationParser : GrammarNotationParser, isNonterminal;
+import gamma.grammar.hyper.GrammarNotationParser : GrammarNotationParser;
 import gamma.grammar.hyper.HyperGrammar : buildHyperGrammar;
 import gamma.grammar.hyper.HyperLhsNode : HyperLhsNode;
 import gamma.grammar.hyper.HyperSymbolNode : HyperSymbolNode;
@@ -276,8 +276,8 @@ private class HyperGrammarBuilder
 
         foreach (name; lexicalNames)
         {
-            if (name in seen)
-                throw new GrammarSetupException("repeated lexical declaration: " ~ name);
+            if (!isNonterminal(name) || name in seen)
+                throw new GrammarSetupException("invalid or repeated lexical declaration: " ~ name);
 
             Nonterminal root;
 
@@ -551,4 +551,34 @@ unittest
 
     assert(alternatives.length == 2);
     assert(cast(HyperLhsNode) alternatives[0].lhs !is null);
+}
+
+@("invalid lexical and signature names identify setup errors")
+unittest
+{
+    import std.algorithm : canFind;
+    import std.exception : collectException;
+
+    foreach (name; ["_", "_A", "_1a", "word", "Start!"])
+    {
+        auto fixture = TestHyperGrammarBuilder();
+
+        fixture.rule("Start: token");
+        fixture.lexical(name);
+
+        auto error = collectException!GrammarSetupException(fixture.build);
+
+        assert(error !is null && error.msg.canFind("invalid or repeated lexical declaration"));
+    }
+    foreach (name; ["_", "_A", "_1a", "Start!"])
+    {
+        auto fixture = TestHyperGrammarBuilder();
+
+        fixture.rule("Start: token");
+        fixture.signature(name, "<+ Tree>");
+
+        auto error = collectException!GrammarSetupException(fixture.build);
+
+        assert(error !is null && error.msg.canFind("expected a nonterminal name"));
+    }
 }

@@ -25,6 +25,7 @@ Apply these rules to new and substantially changed code in `src/gamma/`. In `src
 - Use UFCS for transformations and range pipelines when it reads left-to-right; use member calls for an object's primary protocol.
 - Use `with (object)` when several consecutive operations act on the same object; for example, use `with (fixture)` to set up a test fixture.
 - Omit empty parentheses on function and method calls when D permits it.
+- Use standard-library character classification functions instead of comparisons against character ranges.
 - Prefer `.front` to `[0]` when accessing the first element of a range.
 - Prefer `.empty` to `.length == 0` or `.length != 0` when checking whether a range has elements.
 - Keep imports sorted. Use a selective local import (`import module : name;`) in the narrowest scope that needs it; keep shared dependencies at module scope.
