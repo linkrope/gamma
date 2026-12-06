@@ -15,8 +15,8 @@ import std.range;
 
 version (unittest)
 {
-    import gamma.grammar.GrammarBuilder : TestGrammarBuilder;
-    import gamma.grammar.TestGrammarBuilder : fixtureSymbol, SharedTestGrammarBuilder = TestGrammarBuilder;
+    import gamma.grammar.TestGrammarBuilder : fixtureSymbol, TestGrammarBuilder;
+    import std.typecons : Flag, No, Yes;
 }
 
 // Requires a (converted) grammar without EBNF expressions. Nonterminals without
@@ -548,51 +548,60 @@ public class GrammarProperties
     }
 }
 
+version (unittest) private Grammar grammarWithMissingRule(Flag!"referenced" referenced)
+{
+    import gamma.grammar.LhsNode : LhsNode;
+    import gamma.util.Position : Position;
+
+    auto start = new Nonterminal("S", 0);
+    auto missing = new Nonterminal(referenced ? "Missing" : "Unused", 1);
+    auto terminal = new Terminal("a", 0);
+    auto lhs = new LhsNode(start, Position.init);
+    auto alternatives = [new Alternative(lhs, [new SymbolNode(terminal, Position.init)], Position.init)];
+
+    if (referenced)
+        alternatives ~= new Alternative(lhs, [new SymbolNode(missing, Position.init)], Position.init);
+    return new Grammar([start, missing], [terminal], [new Rule(alternatives)], start);
+}
+
 @("compute properties with an unused nonterminal without a rule")
 unittest
 {
-    with (TestGrammarBuilder())
-    {
-        rule("S: a");
-        buildNonterminal("Unused");
+    auto fixtureGrammar = grammarWithMissingRule(No.referenced);
 
-        with (new GrammarProperties(grammar))
-        {
-            assert(!isStrongNullable(symbol("S")));
-            assert(isProductive(symbol("S")));
-            assert(!isProductive(symbol("Unused")));
-            assert(!isNullable(symbol("Unused")));
-            assert(!isReachable(symbol("Unused")));
-            assert(!isLexicalNonterminal(symbol("Unused")));
-            assert(!isReduced);
-        }
+    with (new GrammarProperties(fixtureGrammar))
+    {
+        assert(!isStrongNullable(fixtureSymbol(fixtureGrammar, "S")));
+        assert(isProductive(fixtureSymbol(fixtureGrammar, "S")));
+        assert(!isProductive(fixtureSymbol(fixtureGrammar, "Unused")));
+        assert(!isNullable(fixtureSymbol(fixtureGrammar, "Unused")));
+        assert(!isReachable(fixtureSymbol(fixtureGrammar, "Unused")));
+        assert(!isLexicalNonterminal(fixtureSymbol(fixtureGrammar, "Unused")));
+        assert(!isReduced);
     }
 }
 
 @("compute properties with a referenced nonterminal without a rule")
 unittest
 {
-    with (TestGrammarBuilder())
-    {
-        rule("S: a | Missing");
+    auto fixtureGrammar = grammarWithMissingRule(Yes.referenced);
 
-        with (new GrammarProperties(grammar))
-        {
-            assert(!isStrongNullable(symbol("S")));
-            assert(isProductive(symbol("S")));
-            assert(!isProductive(symbol("Missing")));
-            assert(!isNullable(symbol("Missing")));
-            assert(isReachable(symbol("Missing")));
-            assert(!isLexicalNonterminal(symbol("Missing")));
-            assert(!isReduced);
-        }
+    with (new GrammarProperties(fixtureGrammar))
+    {
+        assert(!isStrongNullable(fixtureSymbol(fixtureGrammar, "S")));
+        assert(isProductive(fixtureSymbol(fixtureGrammar, "S")));
+        assert(!isProductive(fixtureSymbol(fixtureGrammar, "Missing")));
+        assert(!isNullable(fixtureSymbol(fixtureGrammar, "Missing")));
+        assert(isReachable(fixtureSymbol(fixtureGrammar, "Missing")));
+        assert(!isLexicalNonterminal(fixtureSymbol(fixtureGrammar, "Missing")));
+        assert(!isReduced);
     }
 }
 
 @("compute properties of degenerate grammar")
 unittest
 {
-    with (SharedTestGrammarBuilder())
+    with (TestGrammarBuilder())
     {
         rule("A: A");
         rule("B:");
@@ -620,7 +629,7 @@ unittest
 @("compute properties of grammar from Tremblay and Sorenson")
 unittest
 {
-    with (SharedTestGrammarBuilder())
+    with (TestGrammarBuilder())
     {
         rule("G: E equals E");
         rule("G: f");

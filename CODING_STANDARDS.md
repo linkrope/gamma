@@ -37,6 +37,7 @@ Apply these rules to new and substantially changed code in `src/gamma/`. In `src
 - State internal programmer preconditions with `in` contracts; use `assert` for invariants that follow from this module's own logic.
 - Report malformed user input through the existing diagnostic path (for positioned input, `Position.markError`) and let the caller decide whether compilation continues. Reserve `enforce` for a checked boundary that cannot proceed.
 - Add a focused `unittest` for each behavior change. Add or update a canonical grammar in `example/` when the behavior is observable in generated-compilation output.
+- For grammar-based unit tests, use the [shared grammar builders](unittest/gamma/grammar/README.md). Construct grammar objects directly when testing the builder or malformed grammars the fixtures cannot represent. Use real Epsilang as lowering input and a fixture for the expected result; retain generated-compiler end-to-end coverage where generated behavior matters.
 - Write multi-line expected text as `` `...`.outdent.strip ``.
 - Run the narrowest relevant test while iterating, then `dub test --config=example` for changes affecting the compiler pipeline.
 - Update architecture documentation when a change invalidates a documented current boundary or invariant.
