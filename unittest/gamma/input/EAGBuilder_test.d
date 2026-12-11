@@ -24,8 +24,7 @@ unittest
 
     assert(hyperGrammar !is null);
 
-    auto eag = EAG(parser.buildMetaGrammar, hyperGrammar, hyperGrammar.plainHyperGrammar,
-        parser.getLexicalMetaNonterminals, parser.getLexicalHyperNonterminals).toEAG;
+    auto eag = EAG(parser.buildMetaGrammar, hyperGrammar, hyperGrammar.plainHyperGrammar).toEAG;
     auto sig = eag.HNont[eag.StartSym].Sig;
 
     assert(eag.DomBuf[sig] > 0);

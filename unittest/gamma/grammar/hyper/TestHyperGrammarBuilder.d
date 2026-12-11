@@ -1,0 +1,585 @@
+module gamma.grammar.hyper.TestHyperGrammarBuilder;
+
+import gamma.grammar.Alternative : Alternative;
+import gamma.grammar.Grammar : Grammar;
+import gamma.grammar.GrammarBuilder : GrammarBuilder;
+import gamma.grammar.LhsNode : LhsNode;
+import gamma.grammar.Node : Node;
+import gamma.grammar.Nonterminal : Nonterminal;
+import gamma.grammar.SymbolNode : SymbolNode;
+import gamma.grammar.TestGrammarBuilder : GrammarSetupException, isNonterminal;
+import gamma.grammar.affixes.Composite : Composite;
+import gamma.grammar.affixes.Direction : Direction;
+import gamma.grammar.affixes.Signature : Signature;
+import gamma.grammar.affixes.Term : Term;
+import gamma.grammar.affixes.Variable : Variable;
+import gamma.grammar.hyper.GrammarNotationParser : GrammarNotationParser;
+import gamma.grammar.hyper.HyperGrammar : buildHyperGrammar;
+import gamma.grammar.hyper.HyperLhsNode : HyperLhsNode;
+import gamma.grammar.hyper.HyperSymbolNode : HyperSymbolNode;
+import gamma.grammar.hyper.Params : Params;
+import gamma.util.Position : Position;
+import std.typecons : Nullable, nullable;
+
+import gamma.grammar.hyper.HyperGrammar : HyperGrammar;
+
+struct BuiltHyperGrammar
+{
+    Grammar grammar;
+    HyperGrammar hyperGrammar;
+    Grammar metaGrammar;
+}
+
+struct TestHyperGrammarBuilder
+{
+    private string[] rules;
+    private string[] lexicalNames;
+    private string[string] signatures;
+
+    void rule(string text)
+    {
+        this.rules ~= text;
+    }
+
+    void lexical(string name)
+    {
+        this.lexicalNames ~= name;
+    }
+
+    void signature(string name, string declaration)
+    {
+        if (name in this.signatures)
+            throw new GrammarSetupException("repeated signature for " ~ name);
+        this.signatures[name] = declaration;
+    }
+
+    BuiltHyperGrammar build()
+    {
+        return buildTestHyperGrammar(this.rules, this.lexicalNames, this.signatures);
+    }
+
+    Grammar grammar()
+    {
+        return build.grammar;
+    }
+}
+
+BuiltHyperGrammar buildTestHyperGrammar(string[] rules, string[] lexicalNames, string[string] declarations)
+{
+    auto builder = new HyperGrammarBuilder;
+
+    return builder.build(rules, lexicalNames, declarations);
+}
+
+private class ParsedTerm
+{
+    string domain;
+    string number;
+    bool hasNumber;
+    bool unequal;
+    bool composite;
+    size_t alternativeIndex;
+    ParsedTerm[] children;
+}
+
+private struct MetaAlternative
+{
+    string domain;
+    string name;
+    string[] children;
+    Alternative alternative;
+}
+
+private struct ParsedSymbol
+{
+    string name;
+    ParsedTerm[] terms;
+    string context;
+}
+
+private struct ParsedRule
+{
+    ParsedSymbol lhs;
+    ParsedSymbol[] rhs;
+}
+
+private class HyperGrammarBuilder
+{
+    GrammarBuilder hyper;
+    GrammarBuilder meta;
+    Signature[string] signatures;
+    MetaAlternative[] alternatives;
+    size_t[string] alternativeIndexes;
+    ParsedRule[] rules;
+    Term[][] terms;
+
+    BuiltHyperGrammar build(string[] input, string[] lexicalNames, string[string] declarations)
+    {
+        if (input.length == 0)
+            throw new GrammarSetupException("no rules were supplied");
+        readSignatures(declarations);
+        parseRules(input, declarations);
+        buildMetaRules;
+        buildHyperRules;
+
+        auto start = this.hyper.buildNonterminal(this.rules[0].lhs.name);
+        auto grammar = this.hyper.getGrammar(start);
+
+        if (grammar is null)
+            throw new GrammarSetupException("undefined hyper nonterminal");
+
+        foreach (root; findLexicalRoots(grammar, lexicalNames))
+            this.hyper.star(root);
+        grammar = this.hyper.getGrammar(start);
+
+        auto hyperGrammar = buildHyperGrammar(grammar, this.terms);
+
+        if (hyperGrammar is null)
+            throw new GrammarSetupException("invalid hyper grammar or affix flow");
+
+        auto metaGrammar = this.meta.getGrammar;
+
+        if (metaGrammar is null)
+            throw new GrammarSetupException("undefined meta domain");
+        return BuiltHyperGrammar(grammar, hyperGrammar, metaGrammar);
+    }
+
+    private void readSignatures(string[string] declarations)
+    {
+        foreach (name, declaration; declarations)
+        {
+            auto parser = GrammarNotationParser(declaration, "signature " ~ name);
+            Direction[] directions;
+            Nonterminal[] domains;
+
+            parser.expect('<');
+            do
+            {
+                Direction direction;
+
+                if (parser.take('+'))
+                    direction = Direction.output;
+                else if (parser.take('-'))
+                    direction = Direction.input;
+                else
+                    parser.fail("expected '+' or '-'");
+
+                const domain = parser.name;
+
+                if (!isNonterminal(domain))
+                    parser.fail("expected a meta domain");
+                directions ~= direction;
+                domains ~= this.meta.buildNonterminal(domain);
+                this.domains[domain] = true;
+            }
+            while (parser.take(','));
+            parser.expect('>');
+            parser.finish;
+            if (!isNonterminal(name))
+                parser.fail("expected a nonterminal name");
+            this.signatures[name] = new Signature(directions, domains, Position.init);
+        }
+    }
+
+    private void parseRules(string[] input, string[string] declarations)
+    {
+        bool[string] definitions;
+        string[string] references;
+
+        foreach (index, line; input)
+        {
+            import std.format : format;
+
+            auto parser = GrammarNotationParser(line, format!"rule %s"(index + 1));
+            ParsedRule rule;
+
+            rule.lhs = parseSymbol(parser);
+            if (!isNonterminal(rule.lhs.name))
+                parser.fail("expected a nonterminal on the left-hand side");
+            definitions[rule.lhs.name] = true;
+            parser.expect(':');
+            while (!parser.done)
+            {
+                auto symbol = parseSymbol(parser);
+
+                if (isNonterminal(symbol.name))
+                    references[symbol.name] = format!"rule %s in '%s'"(index + 1, line);
+                rule.rhs ~= symbol;
+            }
+            this.rules ~= rule;
+        }
+        foreach (name, context; references)
+            if (name !in definitions)
+                throw new GrammarSetupException(context ~ ": nonterminal '" ~ name ~ "' has no rule");
+        foreach (name; declarations.byKey)
+            if (name !in definitions)
+                throw new GrammarSetupException("signature for undefined nonterminal '" ~ name ~ "'");
+    }
+
+    private void buildMetaRules()
+    {
+        foreach (ref alternative; this.alternatives)
+        {
+            Node[] rhs;
+            auto lhs = this.meta.buildNonterminal(alternative.domain);
+
+            rhs ~= new SymbolNode(this.meta.buildTerminal(alternative.name), Position.init);
+            foreach (child; alternative.children)
+                rhs ~= new SymbolNode(this.meta.buildNonterminal(child), Position.init);
+            alternative.alternative = new Alternative(new LhsNode(lhs, Position.init), rhs, Position.init);
+            this.meta.add(alternative.alternative);
+        }
+        // Domains used only by variables still need a navigable meta rule.
+        foreach (name; this.domains.byKey)
+            if (!hasAlternative(name))
+            {
+                auto domain = this.meta.buildNonterminal(name);
+
+                this.meta.add(new Alternative(new LhsNode(domain, Position.init), [], Position.init));
+            }
+    }
+
+    private void buildHyperRules()
+    {
+        foreach (rule; this.rules)
+        {
+            auto lhs = this.hyper.buildNonterminal(rule.lhs.name);
+            auto signature = this.signatures.get(rule.lhs.name, null);
+            auto params = buildParams(rule.lhs, signature);
+            auto lhsNode = new HyperLhsNode(lhs, signature, params, Position.init);
+            Node[] rhs;
+
+            foreach (symbol; rule.rhs)
+            {
+                if (isNonterminal(symbol.name))
+                {
+                    auto nonterminal = this.hyper.buildNonterminal(symbol.name);
+
+                    rhs ~= new HyperSymbolNode(nonterminal,
+                        buildParams(symbol, this.signatures.get(symbol.name, null)), Position.init);
+                }
+                else
+                {
+                    if (symbol.terms.length)
+                        throw new GrammarSetupException(symbol.context ~ ": terminal cannot have parameters: " ~ symbol
+                                .name);
+                    rhs ~= new SymbolNode(this.hyper.buildTerminal(symbol.name), Position.init);
+                }
+            }
+            this.hyper.add(new Alternative(lhsNode, rhs, Position.init));
+        }
+    }
+
+    private Nonterminal[] findLexicalRoots(Grammar grammar, string[] lexicalNames)
+    {
+        Nonterminal[] lexicalRoots;
+        bool[string] seen;
+
+        foreach (name; lexicalNames)
+        {
+            if (!isNonterminal(name) || name in seen)
+                throw new GrammarSetupException("invalid or repeated lexical declaration: " ~ name);
+
+            Nonterminal root;
+
+            foreach (nonterminal; grammar.nonterminals)
+                if (nonterminal.toString == name)
+                    root = nonterminal;
+            if (root is null)
+                throw new GrammarSetupException("undefined lexical nonterminal: " ~ name);
+            seen[name] = true;
+            lexicalRoots ~= root;
+        }
+
+        return lexicalRoots;
+    }
+
+    bool hasAlternative(string domain)
+    {
+        foreach (alternative; this.alternatives)
+            if (alternative.domain == domain)
+                return true;
+        return false;
+    }
+
+    Params buildParams(ParsedSymbol symbol, Signature signature)
+    {
+        if (signature is null && symbol.terms.length == 0)
+            return null;
+        if (signature is null || signature.length != symbol.terms.length)
+            throw new GrammarSetupException(symbol.context ~ ": parameter count differs from signature for " ~ symbol
+                    .name);
+
+        Term[] values;
+
+        foreach (index, term; symbol.terms)
+        {
+            if (term.domain != signature.domains[index].toString)
+                throw new GrammarSetupException(symbol.context ~ ": parameter domain differs from signature for " ~ symbol
+                        .name);
+            values ~= materialize(term);
+        }
+
+        const key = this.terms.length;
+
+        this.terms ~= values;
+        return new Params(key, Position.init);
+    }
+
+    Term materialize(ParsedTerm term)
+    {
+        if (!term.composite)
+        {
+            Nullable!string number;
+
+            if (term.hasNumber)
+                number = term.number.nullable;
+            return new Variable(term.unequal, this.meta.buildNonterminal(term.domain), number, Position.init);
+        }
+
+        Term[] children;
+
+        foreach (child; term.children)
+            children ~= materialize(child);
+        return new Composite(this.alternatives[term.alternativeIndex].alternative, children);
+    }
+
+    ParsedSymbol parseSymbol(ref GrammarNotationParser parser)
+    {
+        import std.format : format;
+
+        ParsedSymbol symbol;
+
+        parser.skip;
+        symbol.context = format!"%s, column %s in '%s'"(parser.context, parser.offset + 1, parser.text);
+        symbol.name = parser.name;
+        if (parser.take('<'))
+        {
+            do
+                symbol.terms ~= parseTerm(parser);
+            while (parser.take(','));
+            parser.expect('>');
+        }
+        return symbol;
+    }
+
+    ParsedTerm parseTerm(ref GrammarNotationParser parser)
+    {
+        auto term = new ParsedTerm;
+
+        term.unequal = parser.take('!');
+
+        auto domain = parser.name;
+
+        if (!isNonterminal(domain))
+            parser.fail("expected a meta domain");
+        if (parser.take('.'))
+            parseComposite(parser, term, domain);
+        else
+            parseVariable(term, domain);
+        return term;
+    }
+
+    private void parseComposite(ref GrammarNotationParser parser, ParsedTerm term, string domain)
+    {
+        if (term.unequal)
+            parser.fail("inequality applies only to variables");
+        term.domain = domain;
+        term.composite = true;
+        this.domains[domain] = true;
+
+        const name = parser.name;
+
+        if (isNonterminal(name))
+            parser.fail("expected a lowercase alternative name");
+
+        const key = domain ~ "." ~ name;
+
+        if (auto existing = key in this.alternativeIndexes)
+            term.alternativeIndex = *existing;
+        else
+        {
+            term.alternativeIndex = this.alternatives.length;
+            this.alternativeIndexes[key] = term.alternativeIndex;
+            this.alternatives ~= MetaAlternative(domain, name);
+        }
+        if (parser.take('('))
+        {
+            do
+                term.children ~= parseTerm(parser);
+            while (parser.take(','));
+            parser.expect(')');
+        }
+
+        string[] children;
+
+        foreach (child; term.children)
+            children ~= child.domain;
+
+        auto alternative = &this.alternatives[term.alternativeIndex];
+
+        // A sentinel distinguishes the first nullary occurrence from an unseen one.
+        if (key in this.seenAlternatives && alternative.children != children)
+            parser.fail("conflicting constructor arity or child domains: " ~ key);
+        alternative.children = children;
+        this.seenAlternatives[key] = true;
+    }
+
+    private void parseVariable(ParsedTerm term, string domain)
+    {
+        import std.ascii : isDigit;
+
+        size_t end = domain.length;
+
+        while (end && domain[end - 1].isDigit)
+            --end;
+        term.domain = domain[0 .. end];
+        this.domains[term.domain] = true;
+        if (end != domain.length)
+        {
+            term.hasNumber = true;
+            term.number = domain[end .. $];
+        }
+    }
+
+    bool[string] seenAlternatives;
+    bool[string] domains;
+}
+
+@("constructs hyper grammar and inferred meta alternatives")
+unittest
+{
+    auto builder = TestHyperGrammarBuilder();
+
+    with (builder)
+    {
+        rule("Start<Tree.add(Tree.leaf, Tree.leaf)>:");
+        signature("Start", "<+ Tree>");
+    }
+
+    auto built = builder.build;
+
+    assert(built.hyperGrammar !is null);
+    assert(built.metaGrammar.rules.length == 1);
+    assert(built.metaGrammar.rules[0].alternatives.length == 2);
+}
+
+@("rejects conflicting inferred meta alternatives")
+unittest
+{
+    import std.algorithm : canFind;
+    import std.exception : collectException;
+
+    auto builder = TestHyperGrammarBuilder();
+
+    with (builder)
+    {
+        signature("Start", "<+ Tree>");
+        rule("Start<Tree.add(Tree.leaf)>:");
+        rule("Start<Tree.add(Tree.leaf, Tree.leaf)>:");
+    }
+
+    auto error = collectException!GrammarSetupException(builder.build);
+
+    assert(error !is null);
+    assert(error.msg.canFind("conflicting"));
+    assert(error.msg.canFind("rule 2"));
+}
+
+@("accepts numbered and unequal variables")
+unittest
+{
+    auto builder = TestHyperGrammarBuilder();
+
+    with (builder)
+    {
+        signature("Start", "<- Tree, - Tree>");
+        rule("Start<Tree1, !Tree1>: token");
+    }
+
+    assert(builder.build.hyperGrammar !is null);
+}
+
+@("plain grammars provide both grammar views")
+unittest
+{
+    auto builder = TestHyperGrammarBuilder();
+
+    builder.rule("Start: token");
+
+    auto built = builder.build;
+
+    assert(built.hyperGrammar !is null);
+    assert(built.hyperGrammar.grammar is built.grammar);
+}
+
+@("rejects a constructor with inconsistent child domains")
+unittest
+{
+    import std.algorithm : canFind;
+    import std.exception : collectException;
+
+    auto builder = TestHyperGrammarBuilder();
+
+    with (builder)
+    {
+        signature("Start", "<+ Tree>");
+        rule("Start<Tree.node(Tree.leaf)>:");
+        rule("Start<Tree.node(Other.leaf)>:");
+    }
+
+    auto error = collectException!GrammarSetupException(builder.build);
+
+    assert(error !is null && error.msg.canFind("conflicting"));
+}
+
+@("a grammar view retains affixes and duplicate alternatives")
+unittest
+{
+    import gamma.grammar.hyper.HyperLhsNode : HyperLhsNode;
+
+    auto builder = TestHyperGrammarBuilder();
+
+    with (builder)
+    {
+        rule("Start<Tree.leaf>:");
+        rule("Start<Tree.leaf>:");
+        signature("Start", "<+ Tree>");
+    }
+
+    auto grammar = builder.grammar;
+    auto alternatives = grammar.ruleOf(grammar.startSymbol).alternatives;
+
+    assert(alternatives.length == 2);
+    assert(cast(HyperLhsNode) alternatives[0].lhs !is null);
+}
+
+@("invalid lexical and signature names identify setup errors")
+unittest
+{
+    import std.algorithm : canFind;
+    import std.exception : collectException;
+
+    foreach (name; ["_", "_A", "_1a", "word", "Start!"])
+    {
+        auto fixture = TestHyperGrammarBuilder();
+
+        fixture.rule("Start: token");
+        fixture.lexical(name);
+
+        auto error = collectException!GrammarSetupException(fixture.build);
+
+        assert(error !is null && error.msg.canFind("invalid or repeated lexical declaration"));
+    }
+    foreach (name; ["_", "_A", "_1a", "Start!"])
+    {
+        auto fixture = TestHyperGrammarBuilder();
+
+        fixture.rule("Start: token");
+        fixture.signature(name, "<+ Tree>");
+
+        auto error = collectException!GrammarSetupException(fixture.build);
+
+        assert(error !is null && error.msg.canFind("expected a nonterminal name"));
+    }
+}

@@ -10,7 +10,7 @@ import gamma.parsgen.lalr1.SCCSetComputation;
 import gamma.util.Indexed;
 import log;
 
-version (unittest) import gamma.grammar.GrammarBuilder;
+version (unittest) import gamma.grammar.TestGrammarBuilder : TestGrammarBuilder;
 
 /**
  * Extended grammar properties for LR parser generation.
@@ -113,30 +113,41 @@ public class ParserGrammarProperties : GrammarProperties
 @("compute right-derivation leaders of grammar from Tremblay and Sorenson")
 unittest
 {
-    with (TestGrammarBuilder())
+    Grammar testGrammar()
     {
-        rule("G: E = E | f");
-        rule("E: T | E + T");
-        rule("T: f | T * f");
-
-        with (new ParserGrammarProperties(grammar))
+        with (TestGrammarBuilder())
         {
-            auto rightDerivationLeaders(string representation)
-            {
-                import std.algorithm : map, sort;
-                import std.array : array;
+            rule("G: E equals E");
+            rule("G: f");
+            rule("E: T");
+            rule("E: E add T");
+            rule("T: f");
+            rule("T: T mul f");
 
-                return rightDerivationLeadersOf(buildNonterminal(representation))
-                    .map!(indexed => cast(Symbol) indexed)
-                    .map!"a.toString"
-                    .array
-                    .sort
-                    .array;
-            }
-
-            assert(rightDerivationLeaders("G") == ["E", "G", "T"]);
-            assert(rightDerivationLeaders("E") == ["E", "T"]);
-            assert(rightDerivationLeaders("T") == ["T"]);
+            return grammar;
         }
     }
+
+    auto grammar = testGrammar;
+    auto properties = new ParserGrammarProperties(grammar);
+
+    auto rightDerivationLeaders(string representation)
+    {
+        import std.algorithm : find, map, sort;
+        import std.array : array;
+        import std.range : front;
+
+        auto nonterminal = grammar.nonterminals.find!(n => n.toString == representation).front;
+
+        return properties.rightDerivationLeadersOf(nonterminal)
+            .map!(indexed => cast(Symbol) indexed)
+            .map!"a.toString"
+            .array
+            .sort
+            .array;
+    }
+
+    assert(rightDerivationLeaders("G") == ["E", "G", "T"]);
+    assert(rightDerivationLeaders("E") == ["E", "T"]);
+    assert(rightDerivationLeaders("T") == ["T"]);
 }

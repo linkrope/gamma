@@ -20,8 +20,6 @@ import gamma.grammar.Rule;
 import gamma.grammar.SymbolNode;
 import std.range;
 
-version (unittest) import gamma.grammar.GrammarBuilder;
-
 public string toPrettyString(Grammar grammar)
 {
     import std.array : appender;
@@ -42,6 +40,38 @@ public string toPrettyString(HyperGrammar hyperGrammar)
 
     visitor.visit(hyperGrammar.grammar);
     return writer[];
+}
+
+@("pretty printing")
+unittest
+{
+    import gamma.grammar.TestGrammarBuilder : TestGrammarBuilder;
+    import std.string : outdent, stripLeft;
+
+    Grammar testGrammar()
+    {
+        with (TestGrammarBuilder())
+        {
+            rule("A: A");
+            rule("A:");
+            rule("B:");
+            rule("B: B");
+
+            return grammar;
+        }
+    }
+
+    const expected = `
+        A:
+            A.
+        A: .
+
+        B: .
+        B:
+            B.
+        `.outdent.stripLeft;
+
+    assert(testGrammar.toPrettyString == expected);
 }
 
 public auto printingHyperVisitor(Writer)(Writer writer, Term[][] termsByKey = null)
@@ -315,30 +345,6 @@ private bool hasContent(Alternative alternative)
         if (repetitionAlternative.params !is null)
             return true;
     return false;
-}
-
-@("pretty printing")
-unittest
-{
-    import std.string : outdent, stripLeft;
-
-    with (TestGrammarBuilder())
-    {
-        rule("A: A |");
-        rule("B: | B");
-
-        const expected = `
-            A:
-                A.
-            A: .
-
-            B: .
-            B:
-                B.
-            `.outdent.stripLeft;
-
-        assert(grammar.toPrettyString == expected);
-    }
 }
 
 private void write(Writer)(Writer writer, Term term)
