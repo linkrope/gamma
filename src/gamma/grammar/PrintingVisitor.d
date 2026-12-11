@@ -93,7 +93,7 @@ unittest
     import gamma.grammar.TestGrammarBuilder : TestGrammarBuilder;
     import std.string : outdent, stripLeft;
 
-    Grammar testGrammar()
+    auto testGrammar()
     {
         with (TestGrammarBuilder())
         {

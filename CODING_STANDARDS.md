@@ -25,6 +25,7 @@ Apply these rules to new and substantially changed code in `src/gamma/`. In `src
 - Use UFCS for transformations and range pipelines when it reads left-to-right; use member calls for an object's primary protocol.
 - Use `with (object)` when several consecutive operations act on the same object; for example, use `with (fixture)` to set up a test fixture.
 - Omit empty parentheses on function and method calls when D permits it.
+- Prefer `format!"...%s..."(value)` to concatenating string literals and values with `~`.
 - Use standard-library character classification functions instead of comparisons against character ranges.
 - Prefer `.front` to `[0]` when accessing the first element of a range.
 - Prefer `.empty` to `.length == 0` or `.length != 0` when checking whether a range has elements.
@@ -36,7 +37,8 @@ Apply these rules to new and substantially changed code in `src/gamma/`. In `src
 ### Invariants, diagnostics, and tests
 
 - State internal programmer preconditions with `in` contracts; use `assert` for invariants that follow from this module's own logic.
-- Report malformed user input through the existing diagnostic path (for positioned input, `Position.markError`) and let the caller decide whether compilation continues. Reserve `enforce` for a checked boundary that cannot proceed.
+- Report malformed user input through the existing diagnostic path (for positioned input, `Position.markError`) and let the caller decide whether compilation continues.
+- Use `enforce(condition, message)` for a boundary check whose only failure action is to throw. Use `enforce!ExceptionType(condition, message)` when the check requires a specific exception type.
 - Add a focused `unittest` for each behavior change. Add or update a canonical grammar in `example/` when the behavior is observable in generated-compilation output.
 - For grammar-based unit tests, use the [shared grammar builders](unittest/gamma/grammar/TestGrammarBuilder.d). Construct grammar objects directly when testing the builder or malformed grammars the fixtures cannot represent. Use real Epsilang as lowering input and a fixture for the expected result; retain generated-compiler end-to-end coverage where generated behavior matters.
 - Write multi-line expected text as `` `...`.outdent.strip ``.

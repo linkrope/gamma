@@ -113,7 +113,7 @@ public class ParserGrammarProperties : GrammarProperties
 @("compute right-derivation leaders of grammar from Tremblay and Sorenson")
 unittest
 {
-    Grammar testGrammar()
+    auto testGrammar()
     {
         with (TestGrammarBuilder())
         {

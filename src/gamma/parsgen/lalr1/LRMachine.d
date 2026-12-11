@@ -394,7 +394,7 @@ private int itemSetPartitioner(LRItem i1, LRItem i2)
 @("compute LR(0) machine")
 unittest
 {
-    import gamma.grammar.TestGrammarBuilder : fixtureSymbol, TestGrammarBuilder;
+    import gamma.grammar.TestGrammarBuilder : symbolByName, TestGrammarBuilder;
     import std.conv : to;
 
     auto testGrammar()
@@ -412,9 +412,9 @@ unittest
         }
     }
 
-    auto grammarProperties = new GrammarProperties(testGrammar);
+    auto properties = new GrammarProperties(testGrammar);
 
-    with (new LRMachine(grammarProperties.grammar, grammarProperties))
+    with (new LRMachine(properties.grammar, properties))
     {
         computeLR0Machine;
 
@@ -429,9 +429,9 @@ unittest
             `T -> . T mul f`,
             `E -> . E add T`
         ]);
-        assert(getTransition(states[0], fixtureSymbol(grammar, "f")).to == states[1]);
-        assert(getTransition(states[0], fixtureSymbol(grammar, "E")).to == states[2]);
-        assert(getTransition(states[0], fixtureSymbol(grammar, "T")).to == states[3]);
+        assert(getTransition(states[0], properties.grammar.symbolByName("f")).to == states[1]);
+        assert(getTransition(states[0], properties.grammar.symbolByName("E")).to == states[2]);
+        assert(getTransition(states[0], properties.grammar.symbolByName("T")).to == states[3]);
         // state 1
         assert(states[1].orderedClosureItems.to!(string[]) == [
             `T => f .`,
@@ -441,22 +441,22 @@ unittest
             `G -> E . equals E`,
             `E -> E . add T`,
         ]);
-        assert(getTransition(states[2], fixtureSymbol(grammar, "add")).to == states[4]);
-        assert(getTransition(states[2], fixtureSymbol(grammar, "equals")).to == states[5]);
+        assert(getTransition(states[2], properties.grammar.symbolByName("add")).to == states[4]);
+        assert(getTransition(states[2], properties.grammar.symbolByName("equals")).to == states[5]);
         // state 3
         assert(states[3].orderedClosureItems.to!(string[]) == [
             `E => T .`,
             `T -> T . mul f`,
         ]);
-        assert(getTransition(states[3], fixtureSymbol(grammar, "mul")).to == states[6]);
+        assert(getTransition(states[3], properties.grammar.symbolByName("mul")).to == states[6]);
         // state 4
         assert(states[4].orderedClosureItems.to!(string[]) == [
             `E -> E add . T`,
             `T => . f`,
             `T -> . T mul f`,
         ]);
-        assert(getTransition(states[4], fixtureSymbol(grammar, "f")).to == states[1]);
-        assert(getTransition(states[4], fixtureSymbol(grammar, "T")).to == states[7]);
+        assert(getTransition(states[4], properties.grammar.symbolByName("f")).to == states[1]);
+        assert(getTransition(states[4], properties.grammar.symbolByName("T")).to == states[7]);
         // state 5
         assert(states[5].orderedClosureItems.to!(string[]) == [
             `G -> E equals . E`,
@@ -465,26 +465,26 @@ unittest
             `T -> . T mul f`,
             `E -> . E add T`,
         ]);
-        assert(getTransition(states[5], fixtureSymbol(grammar, "f")).to == states[1]);
-        assert(getTransition(states[5], fixtureSymbol(grammar, "E")).to == states[8]);
-        assert(getTransition(states[5], fixtureSymbol(grammar, "T")).to == states[3]);
+        assert(getTransition(states[5], properties.grammar.symbolByName("f")).to == states[1]);
+        assert(getTransition(states[5], properties.grammar.symbolByName("E")).to == states[8]);
+        assert(getTransition(states[5], properties.grammar.symbolByName("T")).to == states[3]);
         // state 6
         assert(states[6].orderedClosureItems.to!(string[]) == [
             `T -> T mul . f`,
         ]);
-        assert(getTransition(states[6], fixtureSymbol(grammar, "f")).to == states[9]);
+        assert(getTransition(states[6], properties.grammar.symbolByName("f")).to == states[9]);
         // state 7
         assert(states[7].orderedClosureItems.to!(string[]) == [
             `E -> E add T .`,
             `T -> T . mul f`,
         ]);
-        assert(getTransition(states[7], fixtureSymbol(grammar, "mul")).to == states[6]);
+        assert(getTransition(states[7], properties.grammar.symbolByName("mul")).to == states[6]);
         // state 8
         assert(states[8].orderedClosureItems.to!(string[]) == [
             `G -> E equals E .`,
             `E -> E . add T`,
         ]);
-        assert(getTransition(states[8], fixtureSymbol(grammar, "add")).to == states[4]);
+        assert(getTransition(states[8], properties.grammar.symbolByName("add")).to == states[4]);
         // state 9
         assert(states[9].orderedClosureItems.to!(string[]) == [
             `T -> T mul f .`,

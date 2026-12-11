@@ -1,6 +1,6 @@
 module gamma.grammar.hyper.GrammarNotationParser;
 
-import gamma.grammar.TestGrammarBuilder : GrammarSetupException;
+import gamma.grammar.TestGrammarBuilder : GrammarBuilderException;
 
 struct GrammarNotationParser
 {
@@ -78,7 +78,7 @@ struct GrammarNotationParser
     {
         import std.format : format;
 
-        throw new GrammarSetupException(format!"%s, column %s in '%s': %s"(
+        throw new GrammarBuilderException(format!"%s, column %s in '%s': %s"(
                 this.context, this.offset + 1, this.text, reason));
     }
 }

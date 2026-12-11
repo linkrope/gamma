@@ -13,7 +13,7 @@ import std.algorithm;
 import std.bitmanip : BitArray;
 import std.range;
 
-version (unittest) import gamma.grammar.TestGrammarBuilder : fixtureSymbol, TestGrammarBuilder;
+version (unittest) import gamma.grammar.TestGrammarBuilder : symbolByName, TestGrammarBuilder;
 
 // Requires a (converted) grammar without EBNF expressions. Nonterminals without
 // rules are unproductive and non-nullable, but can still be reachable.
@@ -547,7 +547,7 @@ public class GrammarProperties
 @("compute properties with an unused nonterminal without a rule")
 unittest
 {
-    Grammar testGrammar()
+    auto testGrammar()
     {
         with (TestGrammarBuilder())
         {
@@ -558,12 +558,11 @@ unittest
         }
     }
 
-    auto grammar = testGrammar;
-    auto start = fixtureSymbol(grammar, "S");
-    auto unused = fixtureSymbol(grammar, "Unused");
-
-    with (new GrammarProperties(grammar))
+    with (new GrammarProperties(testGrammar))
     {
+        auto start = grammar.symbolByName("S");
+        auto unused = grammar.symbolByName("Unused");
+
         assert(!isStrongNullable(start));
         assert(isProductive(start));
         assert(!isProductive(unused));
@@ -577,7 +576,7 @@ unittest
 @("compute properties with a referenced nonterminal without a rule")
 unittest
 {
-    Grammar testGrammar()
+    auto testGrammar()
     {
         with (TestGrammarBuilder())
         {
@@ -588,12 +587,11 @@ unittest
         }
     }
 
-    auto grammar = testGrammar;
-    auto start = fixtureSymbol(grammar, "S");
-    auto missing = fixtureSymbol(grammar, "Missing");
-
-    with (new GrammarProperties(grammar))
+    with (new GrammarProperties(testGrammar))
     {
+        auto start = grammar.symbolByName("S");
+        auto missing = grammar.symbolByName("Missing");
+
         assert(!isStrongNullable(start));
         assert(isProductive(start));
         assert(!isProductive(missing));
@@ -607,7 +605,7 @@ unittest
 @("compute properties of degenerate grammar")
 unittest
 {
-    Grammar testGrammar()
+    auto testGrammar()
     {
         with (TestGrammarBuilder())
         {
@@ -621,15 +619,15 @@ unittest
 
     with (new GrammarProperties(testGrammar))
     {
-        assert(!isNullable(fixtureSymbol(grammar, "A")));
-        assert(isNullable(fixtureSymbol(grammar, "B")));
-        assert(isStrongNullable(fixtureSymbol(grammar, "B")));
+        assert(!isNullable(grammar.symbolByName("A")));
+        assert(isNullable(grammar.symbolByName("B")));
+        assert(isStrongNullable(grammar.symbolByName("B")));
 
-        assert(!isProductive(fixtureSymbol(grammar, "A")));
-        assert(isProductive(fixtureSymbol(grammar, "B")));
+        assert(!isProductive(grammar.symbolByName("A")));
+        assert(isProductive(grammar.symbolByName("B")));
 
-        assert(isReachable(fixtureSymbol(grammar, "A")));
-        assert(!isReachable(fixtureSymbol(grammar, "B")));
+        assert(isReachable(grammar.symbolByName("A")));
+        assert(!isReachable(grammar.symbolByName("B")));
 
         assert(!isReduced);
     }
@@ -638,7 +636,7 @@ unittest
 @("compute properties of grammar from Tremblay and Sorenson")
 unittest
 {
-    Grammar testGrammar()
+    auto testGrammar()
     {
         with (TestGrammarBuilder())
         {
@@ -655,29 +653,29 @@ unittest
 
     with (new GrammarProperties(testGrammar))
     {
-        assert(!isNullable(fixtureSymbol(grammar, "G")));
-        assert(!isNullable(fixtureSymbol(grammar, "E")));
-        assert(!isNullable(fixtureSymbol(grammar, "T")));
-        assert(!isNullable(fixtureSymbol(grammar, "f")));
-        assert(!isNullable(fixtureSymbol(grammar, "equals")));
-        assert(!isNullable(fixtureSymbol(grammar, "plus")));
-        assert(!isNullable(fixtureSymbol(grammar, "times")));
+        assert(!isNullable(grammar.symbolByName("G")));
+        assert(!isNullable(grammar.symbolByName("E")));
+        assert(!isNullable(grammar.symbolByName("T")));
+        assert(!isNullable(grammar.symbolByName("f")));
+        assert(!isNullable(grammar.symbolByName("equals")));
+        assert(!isNullable(grammar.symbolByName("plus")));
+        assert(!isNullable(grammar.symbolByName("times")));
 
-        assert(isProductive(fixtureSymbol(grammar, "G")));
-        assert(isProductive(fixtureSymbol(grammar, "E")));
-        assert(isProductive(fixtureSymbol(grammar, "T")));
-        assert(isProductive(fixtureSymbol(grammar, "f")));
-        assert(isProductive(fixtureSymbol(grammar, "equals")));
-        assert(isProductive(fixtureSymbol(grammar, "plus")));
-        assert(isProductive(fixtureSymbol(grammar, "times")));
+        assert(isProductive(grammar.symbolByName("G")));
+        assert(isProductive(grammar.symbolByName("E")));
+        assert(isProductive(grammar.symbolByName("T")));
+        assert(isProductive(grammar.symbolByName("f")));
+        assert(isProductive(grammar.symbolByName("equals")));
+        assert(isProductive(grammar.symbolByName("plus")));
+        assert(isProductive(grammar.symbolByName("times")));
 
-        assert(isReachable(fixtureSymbol(grammar, "G")));
-        assert(isReachable(fixtureSymbol(grammar, "E")));
-        assert(isReachable(fixtureSymbol(grammar, "T")));
-        assert(isReachable(fixtureSymbol(grammar, "f")));
-        assert(isReachable(fixtureSymbol(grammar, "equals")));
-        assert(isReachable(fixtureSymbol(grammar, "plus")));
-        assert(isReachable(fixtureSymbol(grammar, "times")));
+        assert(isReachable(grammar.symbolByName("G")));
+        assert(isReachable(grammar.symbolByName("E")));
+        assert(isReachable(grammar.symbolByName("T")));
+        assert(isReachable(grammar.symbolByName("f")));
+        assert(isReachable(grammar.symbolByName("equals")));
+        assert(isReachable(grammar.symbolByName("plus")));
+        assert(isReachable(grammar.symbolByName("times")));
 
         assert(isReduced);
     }

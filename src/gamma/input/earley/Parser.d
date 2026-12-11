@@ -157,7 +157,7 @@ unittest
     assert(term is null);
 }
 
-version (unittest) private Grammar testGrammar()
+version (unittest) private auto testGrammar()
 {
     import gamma.grammar.TestGrammarBuilder : TestGrammarBuilder;
 

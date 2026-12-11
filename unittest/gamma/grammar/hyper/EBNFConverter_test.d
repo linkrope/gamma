@@ -9,10 +9,10 @@ import std.string : outdent, strip;
 unittest
 {
     const source = `
-        Tree = 'Tree.zero' | 'Tree.one(' Tree ')'.
+        Count = 'Count.zero' | 'Count.inc(' Count ')'.
 
         S:
-            ( <+ 'Tree.one(' 'Tree.zero' ')': Tree> 'b'
+            ( <+ 'Count.inc(' 'Count.zero' ')': Count> 'b'
             ).
         `.outdent.strip;
     auto expected = TestHyperGrammarBuilder();
@@ -20,15 +20,15 @@ unittest
     with (expected)
     {
         nonterminal("_1");
-        signature("S", "<+ Tree>");
-        rule("S <Tree.one(Tree.zero)>: b");
+        signature("S", "<+ Count>");
+        rule("S <Count.inc(Count.zero)>: b");
     }
 
     with (fixture)
     {
         parse(source).pass;
 
-        assertEqual(hyperGrammar.plainHyperGrammar, expected.build.hyperGrammar);
+        assertEqual(hyperGrammar.plainHyperGrammar, expected.hyperGrammar);
     }
 }
 
@@ -36,10 +36,10 @@ unittest
 unittest
 {
     const source = `
-        Tree = 'Tree.zero' | 'Tree.one(' Tree ')'.
+        Count = 'Count.zero' | 'Count.inc(' Count ')'.
 
-        S <+ Tree>:
-            <Tree> ( <+ 'Tree.one(' 'Tree.zero' ')': Tree> 'b'
+        S <+ Count>:
+            <Count> ( <+ 'Count.inc(' 'Count.zero' ')': Count> 'b'
                 )
             'a'.
         `.outdent.strip;
@@ -47,17 +47,17 @@ unittest
 
     with (expected)
     {
-        signature("S", "<+ Tree>");
-        signature("_1", "<+ Tree>");
-        rule("S <Tree>: _1 <Tree> a");
-        rule("_1 <Tree.one(Tree.zero)>: b");
+        signature("S", "<+ Count>");
+        signature("_1", "<+ Count>");
+        rule("S <Count>: _1 <Count> a");
+        rule("_1 <Count.inc(Count.zero)>: b");
     }
 
     with (fixture)
     {
         parse(source).pass;
 
-        assertEqual(hyperGrammar.plainHyperGrammar, expected.build.hyperGrammar);
+        assertEqual(hyperGrammar.plainHyperGrammar, expected.hyperGrammar);
     }
 }
 
@@ -65,27 +65,27 @@ unittest
 unittest
 {
     const source = `
-        Tree = 'Tree.zero' | 'Tree.one(' Tree ')'.
+        Count = 'Count.zero' | 'Count.inc(' Count ')'.
 
         S:
-            [ <+ 'Tree.one(' 'Tree.zero' ')': Tree> 'b'
-            ] <+ 'Tree.zero': Tree>.
+            [ <+ 'Count.inc(' 'Count.zero' ')': Count> 'b'
+            ] <+ 'Count.zero': Count>.
         `.outdent.strip;
     auto expected = TestHyperGrammarBuilder();
 
     with (expected)
     {
         nonterminal("_1");
-        signature("S", "<+ Tree>");
-        rule("S <Tree.one(Tree.zero)>: b");
-        rule("S <Tree.zero>:");
+        signature("S", "<+ Count>");
+        rule("S <Count.inc(Count.zero)>: b");
+        rule("S <Count.zero>:");
     }
 
     with (fixture)
     {
         parse(source).pass;
 
-        assertEqual(hyperGrammar.plainHyperGrammar, expected.build.hyperGrammar);
+        assertEqual(hyperGrammar.plainHyperGrammar, expected.hyperGrammar);
     }
 }
 
@@ -93,29 +93,29 @@ unittest
 unittest
 {
     const source = `
-        Tree = 'Tree.zero' | 'Tree.one(' Tree ')'.
+        Count = 'Count.zero' | 'Count.inc(' Count ')'.
 
-        S <+ Tree>:
-            <Tree> [ <+ 'Tree.one(' 'Tree.zero' ')': Tree> 'b'
-                ] <+ 'Tree.zero': Tree>
+        S <+ Count>:
+            <Count> [ <+ 'Count.inc(' 'Count.zero' ')': Count> 'b'
+                ] <+ 'Count.zero': Count>
             'a'.
         `.outdent.strip;
     auto expected = TestHyperGrammarBuilder();
 
     with (expected)
     {
-        signature("S", "<+ Tree>");
-        signature("_1", "<+ Tree>");
-        rule("S <Tree>: _1 <Tree> a");
-        rule("_1 <Tree.one(Tree.zero)>: b");
-        rule("_1 <Tree.zero>:");
+        signature("S", "<+ Count>");
+        signature("_1", "<+ Count>");
+        rule("S <Count>: _1 <Count> a");
+        rule("_1 <Count.inc(Count.zero)>: b");
+        rule("_1 <Count.zero>:");
     }
 
     with (fixture)
     {
         parse(source).pass;
 
-        assertEqual(hyperGrammar.plainHyperGrammar, expected.build.hyperGrammar);
+        assertEqual(hyperGrammar.plainHyperGrammar, expected.hyperGrammar);
     }
 }
 
@@ -123,27 +123,27 @@ unittest
 unittest
 {
     const source = `
-        Tree = 'Tree.zero' | 'Tree.one(' Tree ')'.
+        Count = 'Count.zero' | 'Count.inc(' Count ')'.
 
         S:
-            { <+ 'Tree.one(' Tree ')': Tree> 'b' <Tree>
-            } <+ 'Tree.zero': Tree>.
+            { <+ 'Count.inc(' Count ')': Count> 'b' <Count>
+            } <+ 'Count.zero': Count>.
         `.outdent.strip;
     auto expected = TestHyperGrammarBuilder();
 
     with (expected)
     {
         nonterminal("_1");
-        signature("S", "<+ Tree>");
-        rule("S <Tree.one(Tree)>: b S <Tree>");
-        rule("S <Tree.zero>:");
+        signature("S", "<+ Count>");
+        rule("S <Count.inc(Count)>: b S <Count>");
+        rule("S <Count.zero>:");
     }
 
     with (fixture)
     {
         parse(source).pass;
 
-        assertEqual(hyperGrammar.plainHyperGrammar, expected.build.hyperGrammar);
+        assertEqual(hyperGrammar.plainHyperGrammar, expected.hyperGrammar);
     }
 }
 
@@ -151,28 +151,28 @@ unittest
 unittest
 {
     const source = `
-        Tree = 'Tree.zero' | 'Tree.one(' Tree ')'.
+        Count = 'Count.zero' | 'Count.inc(' Count ')'.
 
-        S <+ Tree>:
-            <Tree> { <+ 'Tree.one(' Tree ')': Tree> 'b' <Tree>
-                } <+ 'Tree.zero': Tree>
+        S <+ Count>:
+            <Count> { <+ 'Count.inc(' Count ')': Count> 'b' <Count>
+                } <+ 'Count.zero': Count>
             'a'.
         `.outdent.strip;
     auto expected = TestHyperGrammarBuilder();
 
     with (expected)
     {
-        signature("S", "<+ Tree>");
-        signature("_1", "<+ Tree>");
-        rule("S <Tree>: _1 <Tree> a");
-        rule("_1 <Tree.one(Tree)>: b _1 <Tree>");
-        rule("_1 <Tree.zero>:");
+        signature("S", "<+ Count>");
+        signature("_1", "<+ Count>");
+        rule("S <Count>: _1 <Count> a");
+        rule("_1 <Count.inc(Count)>: b _1 <Count>");
+        rule("_1 <Count.zero>:");
     }
 
     with (fixture)
     {
         parse(source).pass;
 
-        assertEqual(hyperGrammar.plainHyperGrammar, expected.build.hyperGrammar);
+        assertEqual(hyperGrammar.plainHyperGrammar, expected.hyperGrammar);
     }
 }

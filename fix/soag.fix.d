@@ -4,6 +4,7 @@ import io : Position;
 import log;
 import runtime;
 import Stacks = epsilon.soag.listacks;
+import std.exception : enforce;
 import std.stdio;
 
 const nil = -1;
@@ -78,8 +79,7 @@ void TraverseSyntaxTree(TreeType[] Tree1, Position[] PosTree1, long ErrCounter, 
     IndexType StartSymbol;
     HeapType V1;
 
-    if (HyperArityMask != hyperArityMask)
-        throw new Exception("internal error: wrong arity mask");
+    enforce(HyperArityMask == hyperArityMask, "internal error: wrong arity mask");
     Tree = Tree1;
     PosTree = PosTree1;
     ErrorCounter = ErrCounter;

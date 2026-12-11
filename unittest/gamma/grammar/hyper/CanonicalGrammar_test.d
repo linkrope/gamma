@@ -76,7 +76,7 @@ unittest
         auto meta = parser.buildMetaGrammar;
 
         assert(meta.nonterminals[0] in meta.starredNonterminals);
-        assertEqual(hyperGrammar.plainHyperGrammar, expected.build.hyperGrammar);
+        assertEqual(hyperGrammar.plainHyperGrammar, expected.hyperGrammar);
     }
 }
 
@@ -100,7 +100,7 @@ unittest
         rule("A: a");
         rule("B: b");
     }
-    assertEqual(actual.build.hyperGrammar, expected.build.hyperGrammar);
+    assertEqual(actual.hyperGrammar, expected.hyperGrammar);
 }
 
 @("comparison reports every changed line and preserves duplicates")
@@ -125,12 +125,12 @@ unittest
         rule("A: a");
     }
 
-    auto builtActual = actual.build;
-    auto builtExpected = expected.build;
+    auto actualHyperGrammar = actual.hyperGrammar;
+    auto expectedHyperGrammar = expected.hyperGrammar;
     string message;
 
     try
-        assertEqual(builtActual.hyperGrammar, builtExpected.hyperGrammar);
+        assertEqual(actualHyperGrammar, expectedHyperGrammar);
     catch (AssertError error)
         message = error.msg;
     assert(message.canFind("+lexical A"));
@@ -162,7 +162,7 @@ unittest
     string message;
 
     try
-        assertEqual(actual.build.hyperGrammar, expected.build.hyperGrammar);
+        assertEqual(actual.hyperGrammar, expected.hyperGrammar);
     catch (AssertError error)
         message = error.msg;
     assert(message.canFind("signature Start <+ Tree>"));
@@ -192,8 +192,55 @@ unittest
     with (fixture)
     {
         parse(source).pass;
-        assertEqual(hyperGrammar.plainHyperGrammar, expected.build.hyperGrammar);
+        assertEqual(hyperGrammar.plainHyperGrammar, expected.hyperGrammar);
     }
+}
+
+@("compare the plain grammar view of real lowering")
+unittest
+{
+    import gamma.input.epsilang.fixture : fixture;
+    import std.string : outdent, strip;
+
+    const source = `
+        Tree = 'Tree.leaf'.
+        Start: [ 'a' ].
+        `.outdent.strip;
+    auto expected = TestHyperGrammarBuilder();
+
+    with (expected)
+    {
+        nonterminal("_1");
+        rule("Start:");
+        rule("Start: a");
+    }
+    with (fixture)
+    {
+        parse(source).pass;
+        assertEqual(hyperGrammar.plainHyperGrammar.grammar, expected.grammar);
+    }
+}
+
+@("different meta alternatives with the same affix form compare equal")
+unittest
+{
+    import gamma.input.epsilang.fixture : fixture;
+    import std.string : outdent, strip;
+
+    const first = `
+        Tree = 'a' 'b'.
+        Start <+ 'a' 'b': Tree>: 'a'.
+        `.outdent.strip;
+    const second = `
+        Tree = 'ab'.
+        Start <+ 'ab': Tree>: 'a'.
+        `.outdent.strip;
+    auto firstFixture = fixture;
+    auto secondFixture = fixture;
+
+    firstFixture.parse(first).pass;
+    secondFixture.parse(second).pass;
+    assertEqual(firstFixture.hyperGrammar, secondFixture.hyperGrammar);
 }
 
 @("canonical output renders empty and punctuated affix forms")
@@ -288,6 +335,6 @@ unittest
     with (fixture)
     {
         parse(source).pass;
-        assertEqual(hyperGrammar.plainHyperGrammar, expected.build.hyperGrammar);
+        assertEqual(hyperGrammar.plainHyperGrammar, expected.hyperGrammar);
     }
 }

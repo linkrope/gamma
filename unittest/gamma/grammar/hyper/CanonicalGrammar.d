@@ -14,6 +14,7 @@ import gamma.grammar.hyper.HyperLhsNode : HyperLhsNode;
 import gamma.grammar.hyper.HyperSymbolNode : HyperSymbolNode;
 import gamma.grammar.hyper.Params : Params;
 import std.algorithm : sort;
+import std.format : format;
 import std.string : join;
 
 /// Compare plain grammars.
@@ -40,7 +41,7 @@ private void assertCanonicalEqual(string actualText, string expectedText, string
         auto output = appender!string;
 
         diff(output, expectedText, actualText);
-        throw new AssertError("grammars differ (expected - / actual +):\n" ~ output.data, file, line);
+        throw new AssertError(format!"grammars differ (expected - / actual +):\n%s"(output.data), file, line);
     }
 }
 
@@ -67,17 +68,17 @@ private string canonicalGrammar(Grammar grammar, HyperGrammar hyper)
     string[] otherLines = null;
 
     foreach (root; grammar.starredNonterminals.byKey)
-        declarations ~= "lexical " ~ root.toString;
+        declarations ~= format!"lexical %s"(root);
     foreach (nonterminal; grammar.nonterminals)
         if (grammar.ruleOf(nonterminal) is null)
-            declarations ~= "nonterminal " ~ nonterminal.toString;
+            declarations ~= format!"nonterminal %s"(nonterminal);
     foreach (rule; grammar.rules)
     {
         const name = rule.lhs.nonterminal.toString;
         auto lhs = cast(HyperLhsNode) rule.lhs;
 
         if (hyper !is null && lhs !is null && lhs.signature !is null && !lhs.signature.isEmpty)
-            declarations ~= "signature " ~ name ~ " " ~ lhs.signature.toString;
+            declarations ~= format!"signature %s %s"(name, lhs.signature);
 
         string[] lines = null;
 
@@ -107,7 +108,7 @@ private string prettyAlternative(HyperGrammar grammar, Alternative alternative)
         auto symbol = cast(SymbolNode) node;
 
         assert(symbol !is null);
-        line ~= " " ~ prettySymbol(symbol);
+        line ~= format!" %s"(prettySymbol(symbol));
         if (grammar !is null)
             if (auto hyper = cast(HyperSymbolNode) symbol)
                 line ~= prettyParams(grammar, hyper.params);
@@ -124,7 +125,7 @@ private string prettyParams(HyperGrammar grammar, Params params)
 
     foreach (term; grammar.terms(params.key))
         values ~= quoteAffix(prettyTerm(term));
-    return " <" ~ values.join(", ") ~ ">";
+    return format!" <%s>"(values.join(", "));
 }
 
 private string prettyTerm(Term term)
