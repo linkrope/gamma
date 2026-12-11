@@ -3,6 +3,51 @@ module gamma.grammar.hyper.CanonicalGrammar_test;
 import gamma.grammar.hyper.CanonicalGrammar : assertEqual;
 import gamma.grammar.hyper.TestHyperGrammarBuilder : TestHyperGrammarBuilder;
 
+@("compare plain grammars including rule-less nonterminals")
+unittest
+{
+    import gamma.grammar.TestGrammarBuilder : TestGrammarBuilder;
+    import gamma.grammar.hyper.CanonicalGrammar : canonical;
+    import std.string : outdent, strip;
+
+    auto builder = TestGrammarBuilder();
+
+    with (builder)
+    {
+        rule("Start: Missing");
+        nonterminal("Unused");
+    }
+
+    const expected = `
+        nonterminal Missing
+        nonterminal Unused
+        Start: Missing
+        `.outdent.strip;
+
+    assert(canonical(builder.grammar) == expected);
+}
+
+@("compare plain and hyper views of test grammars")
+unittest
+{
+    import gamma.grammar.TestGrammarBuilder : TestGrammarBuilder;
+
+    auto plain = TestGrammarBuilder();
+    auto hyper = TestHyperGrammarBuilder();
+
+    with (plain)
+    {
+        rule("Start: Missing");
+        nonterminal("Unused");
+    }
+    with (hyper)
+    {
+        rule("Start: Missing");
+        nonterminal("Unused");
+    }
+    assertEqual(hyper.grammar, plain.grammar);
+}
+
 @("starred declarations survive parsing and lowering")
 unittest
 {
@@ -18,6 +63,7 @@ unittest
 
     with (expected)
     {
+        nonterminal("_2");
         rule("Start: Word");
         rule("Word:");
         rule("Word: a");
@@ -120,8 +166,8 @@ unittest
     catch (AssertError error)
         message = error.msg;
     assert(message.canFind("signature Start <+ Tree>"));
-    assert(message.canFind("-Start <Tree.add(Tree.right, Tree.left)>:"));
-    assert(message.canFind("+Start <Tree.add(Tree.left, Tree.right)>:"));
+    assert(message.canFind(`-Start <"Tree.add(Tree.right, Tree.left)">:`));
+    assert(message.canFind(`+Start <"Tree.add(Tree.left, Tree.right)">:`));
 }
 
 @("compare real nested lowering with an expected hyper grammar")
@@ -131,8 +177,8 @@ unittest
     import std.string : outdent, strip;
 
     const source = `
-        Tree = 'leaf' | 'branch' Tree Tree.
-        Start <+ Tree>: <Tree> ( <+ 'branch' 'leaf' 'leaf': Tree> 'a' ) 'b'.
+        Tree = 'Tree.leaf' | 'Tree.branch(' Tree ', ' Tree ')'.
+        Start <+ Tree>: <Tree> ( <+ 'Tree.branch(' 'Tree.leaf' ', ' 'Tree.leaf' ')': Tree> 'a' ) 'b'.
         `.outdent.strip;
     auto expected = TestHyperGrammarBuilder();
 
@@ -150,34 +196,74 @@ unittest
     }
 }
 
-@("comparison rejects meta alternatives without an identifying terminal")
+@("canonical output renders empty and punctuated affix forms")
 unittest
 {
     import gamma.input.epsilang.fixture : fixture;
-    import std.algorithm : canFind;
+    import gamma.grammar.hyper.CanonicalGrammar : canonical;
     import std.string : outdent, strip;
 
     const source = `
-        Tree = .
-        Start <+ : Tree>: 'a'.
+        Tree = 'prefix,' Tree '"' | .
+        Start <+ 'prefix,' '"': Tree>: 'a'.
         `.outdent.strip;
-    auto expected = TestHyperGrammarBuilder();
-    string message;
+    const expected = `
+        signature Start <+ Tree>
+        Start <"prefix,\"">: a
+        `.outdent.strip;
 
-    with (expected)
-    {
-        signature("Start", "<+ Tree>");
-        rule("Start <Tree.leaf>: a");
-    }
     with (fixture)
     {
         parse(source).pass;
-        try
-            assertEqual(hyperGrammar.plainHyperGrammar, expected.build.hyperGrammar);
-        catch (Exception error)
-            message = error.msg;
+        assert(canonical(hyperGrammar.plainHyperGrammar) == expected);
     }
-    assert(message.canFind("unsupported meta alternative"));
+}
+
+@("canonical output quotes each affix form and decodes escapes")
+unittest
+{
+    import gamma.input.epsilang.fixture : fixture;
+    import gamma.grammar.hyper.CanonicalGrammar : canonical;
+    import std.string : join, outdent, strip;
+
+    const source = `
+        Tree = 'a,b' | 'line\n"quote"' | .
+        Start <+ 'a,b': Tree, + 'line\n"quote"': Tree, + : Tree>: 'a'.
+        `.outdent.strip;
+    const expected = `
+        signature Start <+ Tree, + Tree, + Tree>
+        Start <"a,b", "line\n\"quote\"", "">: a
+        `.outdent.strip;
+
+    with (fixture)
+    {
+        parse(source);
+        assert(parser.getErrorCount == 0, diagnostics.join("\n"));
+        assert(canonical(hyperGrammar.plainHyperGrammar) == expected);
+    }
+}
+
+@("canonical output decodes hexadecimal terminal escapes")
+unittest
+{
+    import gamma.input.epsilang.fixture : fixture;
+    import gamma.grammar.hyper.CanonicalGrammar : canonical;
+    import std.string : outdent, strip;
+
+    const source = `
+        Tree = '\x41\u0042'.
+        Start <+ '\x41\u0042': Tree>: 'a'.
+        `.outdent.strip;
+    const expected = `
+        signature Start <+ Tree>
+        Start <"AB">: a
+        `.outdent.strip;
+
+    with (fixture)
+    {
+        parse(source).pass;
+        assert(canonical(hyperGrammar.plainHyperGrammar) == expected);
+    }
 }
 
 @("compare real direct option lowering with an expected hyper grammar")
@@ -187,13 +273,14 @@ unittest
     import std.string : outdent, strip;
 
     const source = `
-        Tree = 'leaf' | 'empty'.
-        Start: [ <+ 'leaf': Tree> 'a' ] <+ 'empty': Tree>.
+        Tree = 'Tree.leaf' | 'Tree.empty'.
+        Start: [ <+ 'Tree.leaf': Tree> 'a' ] <+ 'Tree.empty': Tree>.
         `.outdent.strip;
     auto expected = TestHyperGrammarBuilder();
 
     with (expected)
     {
+        nonterminal("_1");
         signature("Start", "<+ Tree>");
         rule("Start <Tree.empty>:");
         rule("Start <Tree.leaf>: a");

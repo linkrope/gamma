@@ -34,6 +34,7 @@ struct TestHyperGrammarBuilder
 {
     private string[] rules;
     private string[] lexicalNames;
+    private string[] nonterminalNames;
     private string[string] signatures;
 
     void rule(string text)
@@ -46,6 +47,14 @@ struct TestHyperGrammarBuilder
         this.lexicalNames ~= name;
     }
 
+    void nonterminal(string name)
+    {
+        import std.exception : enforce;
+
+        enforce!GrammarSetupException(isNonterminal(name), "invalid nonterminal declaration '" ~ name ~ "'");
+        this.nonterminalNames ~= name;
+    }
+
     void signature(string name, string declaration)
     {
         if (name in this.signatures)
@@ -55,7 +64,7 @@ struct TestHyperGrammarBuilder
 
     BuiltHyperGrammar build()
     {
-        return buildTestHyperGrammar(this.rules, this.lexicalNames, this.signatures);
+        return buildTestHyperGrammar(this.rules, this.lexicalNames, this.signatures, this.nonterminalNames);
     }
 
     Grammar grammar()
@@ -64,11 +73,11 @@ struct TestHyperGrammarBuilder
     }
 }
 
-BuiltHyperGrammar buildTestHyperGrammar(string[] rules, string[] lexicalNames, string[string] declarations)
+BuiltHyperGrammar buildTestHyperGrammar(string[] rules, string[] lexicalNames, string[string] declarations, string[] nonterminalNames = null)
 {
     auto builder = new HyperGrammarBuilder;
 
-    return builder.build(rules, lexicalNames, declarations);
+    return builder.build(rules, lexicalNames, declarations, nonterminalNames);
 }
 
 private class ParsedTerm
@@ -113,7 +122,7 @@ private class HyperGrammarBuilder
     ParsedRule[] rules;
     Term[][] terms;
 
-    BuiltHyperGrammar build(string[] input, string[] lexicalNames, string[string] declarations)
+    BuiltHyperGrammar build(string[] input, string[] lexicalNames, string[string] declarations, string[] nonterminalNames)
     {
         if (input.length == 0)
             throw new GrammarSetupException("no rules were supplied");
@@ -121,16 +130,15 @@ private class HyperGrammarBuilder
         parseRules(input, declarations);
         buildMetaRules;
         buildHyperRules;
+        foreach (name; nonterminalNames)
+            this.hyper.buildNonterminal(name);
 
         auto start = this.hyper.buildNonterminal(this.rules[0].lhs.name);
-        auto grammar = this.hyper.getGrammar(start);
-
-        if (grammar is null)
-            throw new GrammarSetupException("undefined hyper nonterminal");
+        auto grammar = this.hyper.buildGrammar(start);
 
         foreach (root; findLexicalRoots(grammar, lexicalNames))
             this.hyper.star(root);
-        grammar = this.hyper.getGrammar(start);
+        grammar = this.hyper.buildGrammar(start);
 
         auto hyperGrammar = buildHyperGrammar(grammar, this.terms);
 
@@ -184,7 +192,6 @@ private class HyperGrammarBuilder
     private void parseRules(string[] input, string[string] declarations)
     {
         bool[string] definitions;
-        string[string] references;
 
         foreach (index, line; input)
         {
@@ -202,15 +209,10 @@ private class HyperGrammarBuilder
             {
                 auto symbol = parseSymbol(parser);
 
-                if (isNonterminal(symbol.name))
-                    references[symbol.name] = format!"rule %s in '%s'"(index + 1, line);
                 rule.rhs ~= symbol;
             }
             this.rules ~= rule;
         }
-        foreach (name, context; references)
-            if (name !in definitions)
-                throw new GrammarSetupException(context ~ ": nonterminal '" ~ name ~ "' has no rule");
         foreach (name; declarations.byKey)
             if (name !in definitions)
                 throw new GrammarSetupException("signature for undefined nonterminal '" ~ name ~ "'");
@@ -223,9 +225,20 @@ private class HyperGrammarBuilder
             Node[] rhs;
             auto lhs = this.meta.buildNonterminal(alternative.domain);
 
-            rhs ~= new SymbolNode(this.meta.buildTerminal(alternative.name), Position.init);
+            const prefix = alternative.domain ~ "." ~ alternative.name;
+
+            rhs ~= new SymbolNode(this.meta.buildTerminal(prefix), Position.init);
+
+            string separator = "(";
+
             foreach (child; alternative.children)
+            {
+                rhs ~= new SymbolNode(this.meta.buildTerminal(separator), Position.init);
                 rhs ~= new SymbolNode(this.meta.buildNonterminal(child), Position.init);
+                separator = ", ";
+            }
+            if (alternative.children.length)
+                rhs ~= new SymbolNode(this.meta.buildTerminal(")"), Position.init);
             alternative.alternative = new Alternative(new LhsNode(lhs, Position.init), rhs, Position.init);
             this.meta.add(alternative.alternative);
         }

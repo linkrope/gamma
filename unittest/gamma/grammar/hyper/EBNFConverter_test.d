@@ -9,16 +9,17 @@ import std.string : outdent, strip;
 unittest
 {
     const source = `
-        Tree = 'zero' | 'one' Tree.
+        Tree = 'Tree.zero' | 'Tree.one(' Tree ')'.
 
         S:
-            ( <+ 'one' 'zero': Tree> 'b'
+            ( <+ 'Tree.one(' 'Tree.zero' ')': Tree> 'b'
             ).
         `.outdent.strip;
     auto expected = TestHyperGrammarBuilder();
 
     with (expected)
     {
+        nonterminal("_1");
         signature("S", "<+ Tree>");
         rule("S <Tree.one(Tree.zero)>: b");
     }
@@ -35,10 +36,10 @@ unittest
 unittest
 {
     const source = `
-        Tree = 'zero' | 'one' Tree.
+        Tree = 'Tree.zero' | 'Tree.one(' Tree ')'.
 
         S <+ Tree>:
-            <Tree> ( <+ 'one' 'zero': Tree> 'b'
+            <Tree> ( <+ 'Tree.one(' 'Tree.zero' ')': Tree> 'b'
                 )
             'a'.
         `.outdent.strip;
@@ -64,16 +65,17 @@ unittest
 unittest
 {
     const source = `
-        Tree = 'zero' | 'one' Tree.
+        Tree = 'Tree.zero' | 'Tree.one(' Tree ')'.
 
         S:
-            [ <+ 'one' 'zero': Tree> 'b'
-            ] <+ 'zero': Tree>.
+            [ <+ 'Tree.one(' 'Tree.zero' ')': Tree> 'b'
+            ] <+ 'Tree.zero': Tree>.
         `.outdent.strip;
     auto expected = TestHyperGrammarBuilder();
 
     with (expected)
     {
+        nonterminal("_1");
         signature("S", "<+ Tree>");
         rule("S <Tree.one(Tree.zero)>: b");
         rule("S <Tree.zero>:");
@@ -91,11 +93,11 @@ unittest
 unittest
 {
     const source = `
-        Tree = 'zero' | 'one' Tree.
+        Tree = 'Tree.zero' | 'Tree.one(' Tree ')'.
 
         S <+ Tree>:
-            <Tree> [ <+ 'one' 'zero': Tree> 'b'
-                ] <+ 'zero': Tree>
+            <Tree> [ <+ 'Tree.one(' 'Tree.zero' ')': Tree> 'b'
+                ] <+ 'Tree.zero': Tree>
             'a'.
         `.outdent.strip;
     auto expected = TestHyperGrammarBuilder();
@@ -121,16 +123,17 @@ unittest
 unittest
 {
     const source = `
-        Tree = 'zero' | 'one' Tree.
+        Tree = 'Tree.zero' | 'Tree.one(' Tree ')'.
 
         S:
-            { <+ 'one' Tree: Tree> 'b' <Tree>
-            } <+ 'zero': Tree>.
+            { <+ 'Tree.one(' Tree ')': Tree> 'b' <Tree>
+            } <+ 'Tree.zero': Tree>.
         `.outdent.strip;
     auto expected = TestHyperGrammarBuilder();
 
     with (expected)
     {
+        nonterminal("_1");
         signature("S", "<+ Tree>");
         rule("S <Tree.one(Tree)>: b S <Tree>");
         rule("S <Tree.zero>:");
@@ -148,11 +151,11 @@ unittest
 unittest
 {
     const source = `
-        Tree = 'zero' | 'one' Tree.
+        Tree = 'Tree.zero' | 'Tree.one(' Tree ')'.
 
         S <+ Tree>:
-            <Tree> { <+ 'one' Tree: Tree> 'b' <Tree>
-                } <+ 'zero': Tree>
+            <Tree> { <+ 'Tree.one(' Tree ')': Tree> 'b' <Tree>
+                } <+ 'Tree.zero': Tree>
             'a'.
         `.outdent.strip;
     auto expected = TestHyperGrammarBuilder();

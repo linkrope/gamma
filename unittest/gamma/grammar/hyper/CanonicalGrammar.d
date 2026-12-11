@@ -3,7 +3,7 @@ module gamma.grammar.hyper.CanonicalGrammar;
 import core.exception : AssertError;
 
 import gamma.grammar.Alternative : Alternative;
-import gamma.grammar.Nonterminal : Nonterminal;
+import gamma.grammar.Grammar : Grammar;
 import gamma.grammar.SymbolNode : SymbolNode;
 import gamma.grammar.Terminal : Terminal;
 import gamma.grammar.affixes.Composite : Composite;
@@ -16,27 +16,49 @@ import gamma.grammar.hyper.Params : Params;
 import std.algorithm : sort;
 import std.string : join;
 
+/// Compare plain grammars.
+public void assertEqual(Grammar actual, Grammar expected,
+    string file = __FILE__, size_t line = __LINE__)
+{
+    assertCanonicalEqual(canonical(actual), canonical(expected), file, line);
+}
+
 /// Compare lowered hyper grammars, including their starred nonterminals.
 public void assertEqual(HyperGrammar actual, HyperGrammar expected,
     string file = __FILE__, size_t line = __LINE__)
 {
-    const actualText = canonical(actual);
-    const expectedText = canonical(expected);
+    assertCanonicalEqual(canonical(actual), canonical(expected), file, line);
+}
 
+private void assertCanonicalEqual(string actualText, string expectedText, string file, size_t line)
+{
     if (actualText != expectedText)
     {
         import diff : diff;
         import std.array : appender;
 
-        auto output = appender!string();
+        auto output = appender!string;
 
         diff(output, expectedText, actualText);
-        throw new AssertError("hyper grammars differ (expected - / actual +):\n" ~ output.data, file, line);
+        throw new AssertError("grammars differ (expected - / actual +):\n" ~ output.data, file, line);
     }
 }
 
+public string canonical(Grammar grammar)
+in (grammar !is null && grammar.isPlain && grammar.startSymbol !is null
+    && grammar.ruleOf(grammar.startSymbol) !is null)
+{
+    return canonicalGrammar(grammar, null);
+}
+
 public string canonical(HyperGrammar grammar)
-in (grammar !is null && grammar.grammar.isPlain)
+in (grammar !is null && grammar.grammar.isPlain && grammar.startSymbol !is null
+    && grammar.grammar.ruleOf(grammar.startSymbol) !is null)
+{
+    return canonicalGrammar(grammar.grammar, grammar);
+}
+
+private string canonicalGrammar(Grammar grammar, HyperGrammar hyper)
 {
     import std.range : chain;
 
@@ -46,18 +68,21 @@ in (grammar !is null && grammar.grammar.isPlain)
 
     foreach (root; grammar.starredNonterminals.byKey)
         declarations ~= "lexical " ~ root.toString;
-    foreach (rule; grammar.grammar.rules)
+    foreach (nonterminal; grammar.nonterminals)
+        if (grammar.ruleOf(nonterminal) is null)
+            declarations ~= "nonterminal " ~ nonterminal.toString;
+    foreach (rule; grammar.rules)
     {
         const name = rule.lhs.nonterminal.toString;
         auto lhs = cast(HyperLhsNode) rule.lhs;
 
-        if (lhs !is null && lhs.signature !is null && !lhs.signature.isEmpty)
+        if (hyper !is null && lhs !is null && lhs.signature !is null && !lhs.signature.isEmpty)
             declarations ~= "signature " ~ name ~ " " ~ lhs.signature.toString;
 
         string[] lines = null;
 
         foreach (alternative; rule.alternatives)
-            lines ~= canonicalAlternative(grammar, alternative);
+            lines ~= prettyAlternative(hyper, alternative);
         lines.sort;
         if (rule.lhs.nonterminal is grammar.startSymbol)
             startLines = lines;
@@ -69,28 +94,28 @@ in (grammar !is null && grammar.grammar.isPlain)
     return chain(declarations, startLines, otherLines).join("\n");
 }
 
-private string canonicalAlternative(HyperGrammar grammar, Alternative alternative)
+private string prettyAlternative(HyperGrammar grammar, Alternative alternative)
 {
     auto lhs = cast(HyperLhsNode) alternative.lhs;
     string line = alternative.lhs.nonterminal.toString;
 
-    if (lhs !is null)
-        line ~= canonicalParams(grammar, lhs.params);
+    if (grammar !is null && lhs !is null)
+        line ~= prettyParams(grammar, lhs.params);
     line ~= ":";
     foreach (node; alternative.rhs)
     {
         auto symbol = cast(SymbolNode) node;
 
-        if (symbol is null)
-            throw new Exception("canonical grammar encountered an unlowered node");
-        line ~= " " ~ canonicalSymbol(symbol);
-        if (auto hyper = cast(HyperSymbolNode) symbol)
-            line ~= canonicalParams(grammar, hyper.params);
+        assert(symbol !is null);
+        line ~= " " ~ prettySymbol(symbol);
+        if (grammar !is null)
+            if (auto hyper = cast(HyperSymbolNode) symbol)
+                line ~= prettyParams(grammar, hyper.params);
     }
     return line;
 }
 
-private string canonicalParams(HyperGrammar grammar, Params params)
+private string prettyParams(HyperGrammar grammar, Params params)
 {
     if (params is null)
         return "";
@@ -98,55 +123,123 @@ private string canonicalParams(HyperGrammar grammar, Params params)
     string[] values;
 
     foreach (term; grammar.terms(params.key))
-        values ~= canonicalTerm(term);
+        values ~= quoteAffix(prettyTerm(term));
     return " <" ~ values.join(", ") ~ ">";
 }
 
-private string canonicalTerm(Term term)
+private string prettyTerm(Term term)
 {
     if (auto variable = cast(Variable) term)
         return variable.toString;
-    if (auto composite = cast(Composite) term)
-        return canonicalComposite(composite);
-    throw new Exception("unsupported affix term in canonical grammar");
-}
 
-private string canonicalComposite(Composite composite)
-{
-    auto alternative = composite.alternative;
-    auto rhs = alternative.rhs;
+    auto composite = cast(Composite) term;
 
-    if (rhs.length != composite.terms.length + 1)
-        throw new Exception("unsupported meta alternative: expected a name followed by child domains");
+    assert(composite !is null);
 
-    auto head = cast(SymbolNode) rhs[0];
+    string result;
+    size_t childIndex = 0;
 
-    if (head is null || cast(Terminal) head.symbol is null)
-        throw new Exception("unsupported meta alternative: expected an identifying terminal");
-    foreach (node; rhs[1 .. $])
+    foreach (node; composite.alternative.rhs)
     {
         auto symbol = cast(SymbolNode) node;
 
-        if (symbol is null || cast(Nonterminal) symbol.symbol is null)
-            throw new Exception("unsupported meta alternative: expected child domains");
+        assert(symbol !is null);
+        if (cast(Terminal) symbol.symbol !is null)
+            result ~= terminalValue(symbol.symbol.toString);
+        else
+            result ~= prettyTerm(composite.terms[childIndex++]);
     }
-
-    string[] children;
-
-    foreach (child; composite.terms)
-        children ~= canonicalTerm(child);
-
-    const name = symbolName(head.symbol.toString);
-
-    if (!isFixtureTerminal(name))
-        throw new Exception("unsupported meta alternative name: " ~ head.symbol.toString);
-
-    const domain = alternative.lhs.nonterminal.toString;
-
-    return domain ~ "." ~ name ~ (children.length ? "(" ~ children.join(", ") ~ ")" : "");
+    assert(childIndex == composite.terms.length);
+    return result;
 }
 
-private string canonicalSymbol(SymbolNode symbol)
+private string quoteAffix(string value)
+{
+    import std.json : JSONValue;
+
+    return JSONValue(value).toString;
+}
+
+private string terminalValue(string spelling)
+{
+    import std.conv : to;
+
+    if (spelling.length < 2 || (spelling[0] != '\'' && spelling[0] != '"' && spelling[0] != '`')
+        || spelling[$ - 1] != spelling[0])
+        return spelling;
+
+    const contents = spelling[1 .. $ - 1];
+
+    if (spelling[0] == '`')
+        return contents;
+
+    string result;
+
+    for (size_t index = 0; index < contents.length; ++index)
+    {
+        if (contents[index] != '\\')
+            result ~= contents[index];
+        else
+        {
+            ++index;
+            assert(index < contents.length);
+            switch (contents[index])
+            {
+                case 'n':
+                    result ~= '\n';
+                    break;
+                case 'r':
+                    result ~= '\r';
+                    break;
+                case 't':
+                    result ~= '\t';
+                    break;
+                case 'b':
+                    result ~= '\b';
+                    break;
+                case 'f':
+                    result ~= '\f';
+                    break;
+                case 'v':
+                    result ~= '\v';
+                    break;
+                case 'a':
+                    result ~= '\a';
+                    break;
+                case '0':
+                    result ~= '\0';
+                    break;
+                case 'x':
+                    result ~= cast(char) escapedNumber(contents, index, 2);
+                    break;
+                case 'u':
+                    result ~= (cast(dchar) escapedNumber(contents, index, 4)).to!string;
+                    break;
+                case 'U':
+                    result ~= (cast(dchar) escapedNumber(contents, index, 8)).to!string;
+                    break;
+                default:
+                    result ~= contents[index];
+                    break;
+            }
+        }
+    }
+    return result;
+}
+
+private uint escapedNumber(string contents, ref size_t index, size_t digits)
+{
+    import std.conv : to;
+
+    assert(index + digits < contents.length);
+
+    const codePoint = contents[index + 1 .. index + 1 + digits].to!uint(16);
+
+    index += digits;
+    return codePoint;
+}
+
+private string prettySymbol(SymbolNode symbol)
 {
     const name = symbol.symbol.toString;
 
