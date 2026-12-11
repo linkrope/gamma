@@ -1,5 +1,7 @@
 module diff;
 
+import std.algorithm.comparison : EditOp;
+
 /**
  * Writes a line diff, marking removed lines with '-' and added lines with '+'.
  * Unchanged lines are prefixed with a space. Each output line ends with a newline.
@@ -8,72 +10,6 @@ void diff(Writer)(ref Writer writer, string expected, string actual)
 {
     import std.range : back, empty, front, popBack, popFront;
     import std.string : split;
-
-    void writeLine(char marker, string line)
-    {
-        import std.range : put;
-
-        writer.put(marker);
-        writer.put(line);
-        writer.put('\n');
-    }
-
-    void writeChanges(const(string)[] before, const(string)[] after)
-    {
-        import std.algorithm.comparison : EditOp, levenshteinDistanceAndPath;
-
-        // For better alignment, consider the customizable path costs in
-        // https://github.com/funkwerk-mobility/dshould/blob/master/src/dshould/stringcmp.d
-        const path = levenshteinDistanceAndPath(before, after)[1];
-        size_t beforeIndex = 0;
-        size_t afterIndex = 0;
-
-        size_t pathIndex = 0;
-
-        while (pathIndex < path.length)
-        {
-            if (pathIndex + 1 < path.length && path[pathIndex] == EditOp.substitute
-                && path[pathIndex + 1] == EditOp.substitute)
-            {
-                if (before[beforeIndex + 1] == after[afterIndex])
-                {
-                    writeLine('-', before[beforeIndex++]);
-                    writeLine(' ', before[beforeIndex++]);
-                    ++afterIndex;
-                    writeLine('+', after[afterIndex++]);
-                    pathIndex += 2;
-                    continue;
-                }
-                if (before[beforeIndex] == after[afterIndex + 1])
-                {
-                    writeLine('+', after[afterIndex++]);
-                    writeLine(' ', before[beforeIndex++]);
-                    ++afterIndex;
-                    writeLine('-', before[beforeIndex++]);
-                    pathIndex += 2;
-                    continue;
-                }
-            }
-
-            final switch (path[pathIndex++])
-            {
-                case EditOp.none:
-                    writeLine(' ', before[beforeIndex++]);
-                    ++afterIndex;
-                    break;
-                case EditOp.substitute:
-                    writeLine('-', before[beforeIndex++]);
-                    writeLine('+', after[afterIndex++]);
-                    break;
-                case EditOp.remove:
-                    writeLine('-', before[beforeIndex++]);
-                    break;
-                case EditOp.insert:
-                    writeLine('+', after[afterIndex++]);
-                    break;
-            }
-        }
-    }
 
     const originalBefore = expected.split("\n");
     const originalAfter = actual.split("\n");
@@ -96,10 +32,88 @@ void diff(Writer)(ref Writer writer, string expected, string actual)
     }
 
     foreach (line; originalBefore[0 .. commonPrefixLength])
-        writeLine(' ', line);
-    writeChanges(before, after);
+        writer.writeLine(' ', line);
+    writer.writeChanges(before, after);
     foreach (line; originalBefore[$ - commonSuffixLength .. $])
-        writeLine(' ', line);
+        writer.writeLine(' ', line);
+}
+
+private void writeChanges(Writer)(ref Writer writer, const(string)[] before, const(string)[] after)
+{
+    import std.algorithm.comparison : levenshteinDistanceAndPath;
+
+    // For better alignment, consider the customizable path costs in
+    // https://github.com/funkwerk-mobility/dshould/blob/master/src/dshould/stringcmp.d
+    const path = levenshteinDistanceAndPath(before, after)[1];
+    size_t beforeIndex = 0;
+    size_t afterIndex = 0;
+
+    size_t pathIndex = 0;
+
+    while (pathIndex < path.length)
+    {
+        const shiftedLineWritten = writer.writeShiftedSubstitutions(before[beforeIndex .. $],
+            after[afterIndex .. $], path[pathIndex .. $]);
+
+        if (shiftedLineWritten)
+        {
+            beforeIndex += 2;
+            afterIndex += 2;
+            pathIndex += 2;
+            continue;
+        }
+
+        final switch (path[pathIndex++])
+        {
+            case EditOp.none:
+                writer.writeLine(' ', before[beforeIndex++]);
+                ++afterIndex;
+                break;
+            case EditOp.substitute:
+                writer.writeLine('-', before[beforeIndex++]);
+                writer.writeLine('+', after[afterIndex++]);
+                break;
+            case EditOp.remove:
+                writer.writeLine('-', before[beforeIndex++]);
+                break;
+            case EditOp.insert:
+                writer.writeLine('+', after[afterIndex++]);
+                break;
+        }
+    }
+}
+
+private bool writeShiftedSubstitutions(Writer)(ref Writer writer,
+    const(string)[] before, const(string)[] after, const(EditOp)[] path)
+{
+    if (path.length < 2 || path[0] != EditOp.substitute || path[1] != EditOp.substitute)
+        return false;
+
+    if (before[1] == after[0])
+    {
+        writer.writeLine('-', before[0]);
+        writer.writeLine(' ', before[1]);
+        writer.writeLine('+', after[1]);
+    }
+    else if (before[0] == after[1])
+    {
+        writer.writeLine('+', after[0]);
+        writer.writeLine(' ', before[0]);
+        writer.writeLine('-', before[1]);
+    }
+    else
+        return false;
+
+    return true;
+}
+
+private void writeLine(Writer)(ref Writer writer, char marker, string line)
+{
+    import std.range : put;
+
+    writer.put(marker);
+    writer.put(line);
+    writer.put('\n');
 }
 
 @("diff compares single lines")
