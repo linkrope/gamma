@@ -10,12 +10,6 @@ import gamma.grammar.SymbolNode;
 import gamma.grammar.Terminal;
 import std.range;
 
-version (unittest)
-{
-    import gamma.grammar.Node;
-    import gamma.util.Position;
-}
-
 public struct GrammarBuilder
 {
     package(gamma.grammar) Nonterminal[string] nonterminalMap;
@@ -29,6 +23,13 @@ public struct GrammarBuilder
     package(gamma.grammar) Alternative[][] alternativesMap;
 
     private bool[Nonterminal] undefinedNonterminals;
+
+    private bool[Nonterminal] starredNonterminals;
+
+    public void star(Nonterminal nonterminal)
+    {
+        this.starredNonterminals[nonterminal] = true;
+    }
 
     public Nonterminal buildNonterminal(string representation)
     {
@@ -87,14 +88,15 @@ public struct GrammarBuilder
     @("build well-formed grammar")
     unittest
     {
+        import io : UndefPos;
+
         with (GrammarBuilder())
         {
-            Position position;
             auto a = buildNonterminal("A");
             auto b = buildNonterminal("B");
 
-            add(new Alternative(new LhsNode(a, position), [new SymbolNode(b, position)], position));
-            add(new Alternative(new LhsNode(b, position), [], position));
+            add(new Alternative(new LhsNode(a, UndefPos), [new SymbolNode(b, UndefPos)], UndefPos));
+            add(new Alternative(new LhsNode(b, UndefPos), [], UndefPos));
 
             assert(grammarIsWellDefined);
         }
@@ -131,14 +133,14 @@ public struct GrammarBuilder
     @("mark position as having an error")
     unittest
     {
+        import io : UndefPos;
+
         with (GrammarBuilder())
         {
-            Position position;
             Nonterminal A = buildNonterminal("A");
             Nonterminal B = buildNonterminal("B");
-            Node[] rhs = [new SymbolNode(B, position)];
 
-            add(new Alternative(new LhsNode(A, position), rhs, position));
+            add(new Alternative(new LhsNode(A, UndefPos), [new SymbolNode(B, UndefPos)], UndefPos));
 
             markErrors;
 
@@ -159,11 +161,17 @@ public struct GrammarBuilder
         if (!grammarIsWellDefined)
             return null;
 
-        Rule[] rules;
+        return buildGrammar(startSymbol);
+    }
+
+    package(gamma.grammar) Grammar buildGrammar(Nonterminal startSymbol)
+    {
+        Rule[] rules = null;
 
         foreach (alternatives; alternativesMap)
             if (!alternatives.empty)
                 rules ~= new Rule(alternatives);
-        return new Grammar(this.nonterminals, this.terminals, rules, startSymbol);
+
+        return new Grammar(this.nonterminals, this.terminals, rules, startSymbol, this.starredNonterminals);
     }
 }

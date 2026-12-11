@@ -5,7 +5,8 @@
  * Each rule is one alternative without a trailing period or |. An empty right
  * side is allowed, and the first rule supplies the start symbol. Uppercase
  * names and _ followed by digits are nonterminals; lowercase names are
- * terminals. Declare lexical roots once with lexical. Duplicate alternatives
+ * terminals. Declare additional nonterminals with nonterminal and lexical roots
+ * with lexical. Nonterminals may have no rules. Duplicate alternatives
  * are retained, and whitespace is allowed between tokens.
  *
  * Use TestHyperGrammarBuilder for affixes. Declare each parameterized
@@ -28,7 +29,7 @@
  * auto built = fixture.build;
  * ---
  *
- * build exposes the grammar and lexicalRoots; the hyper builder also exposes
+ * build exposes the grammar; the hyper builder also exposes
  * hyperGrammar and metaGrammar. Its grammar view retains hyper nodes; consumers
  * requiring plain nodes need an explicit projection. Invalid setup raises
  * GrammarSetupException. For lowering comparisons, use CanonicalGrammar's
@@ -40,13 +41,14 @@ module gamma.grammar.TestGrammarBuilder;
 import gamma.grammar.Grammar : Grammar;
 import gamma.grammar.GrammarBuilder : GrammarBuilder;
 import gamma.grammar.Nonterminal : Nonterminal;
+import std.exception : enforce;
 
 /// A malformed test fixture, as distinct from a failure in the system under test.
 class GrammarSetupException : Exception
 {
-    this(string message)
+    this(string message, string file = __FILE__, size_t line = __LINE__)
     {
-        super("Grammar fixture setup: " ~ message);
+        super("Grammar fixture setup: " ~ message, file, line);
     }
 }
 
@@ -55,6 +57,7 @@ struct TestGrammarBuilder
 {
     private string[] rules;
     private string[] lexicalNames;
+    private string[] nonterminalNames;
 
     void rule(string text)
     {
@@ -66,6 +69,13 @@ struct TestGrammarBuilder
         this.lexicalNames ~= name;
     }
 
+    void nonterminal(string name)
+    {
+        enforce!GrammarSetupException(isNonterminal(name), "invalid nonterminal declaration '" ~ name ~ "'");
+
+        this.nonterminalNames ~= name;
+    }
+
     Grammar grammar()
     {
         return build.grammar;
@@ -73,25 +83,21 @@ struct TestGrammarBuilder
 
     BuiltGrammar build()
     {
-        if (this.rules.length == 0)
-            throw new GrammarSetupException("no rules were supplied");
+        enforce!GrammarSetupException(this.rules.length != 0, "no rules were supplied");
 
         GrammarBuilder builder;
         Nonterminal start;
-        string[string] references;
-        bool[string] definitions;
-
         foreach (ruleIndex, text; this.rules)
-            addRule(builder, text, ruleIndex + 1, start, references, definitions);
+            addRule(builder, text, ruleIndex + 1, start);
+        foreach (name; this.nonterminalNames)
+            builder.buildNonterminal(name);
 
-        auto grammar = builder.getGrammar(start);
-
-        if (grammar is null)
-            reportUndefinedReferences(references, definitions);
-
+        auto grammar = builder.buildGrammar(start);
         auto roots = findLexicalRoots(grammar, this.lexicalNames);
 
-        return BuiltGrammar(grammar, roots);
+        foreach (root; roots)
+            builder.star(root);
+        return BuiltGrammar(builder.buildGrammar(start));
     }
 }
 
@@ -109,15 +115,13 @@ auto fixtureSymbol(Grammar grammar, string name)
     throw new GrammarSetupException("unknown fixture symbol '" ~ name ~ "'");
 }
 
-private void addRule(ref GrammarBuilder builder, string text, size_t ruleNumber, ref Nonterminal start,
-    ref string[string] references, ref bool[string] definitions)
+private void addRule(ref GrammarBuilder builder, string text, size_t ruleNumber, ref Nonterminal start)
 {
     import gamma.grammar.Alternative : Alternative;
     import gamma.grammar.LhsNode : LhsNode;
     import gamma.grammar.Node : Node;
     import gamma.grammar.SymbolNode : SymbolNode;
     import gamma.util.Position : Position;
-    import std.format : format;
 
     auto parser = RuleParser(text, ruleNumber);
     const lhsName = parser.name;
@@ -127,7 +131,6 @@ private void addRule(ref GrammarBuilder builder, string text, size_t ruleNumber,
 
     auto lhs = builder.buildNonterminal(lhsName);
 
-    definitions[lhsName] = true;
     if (start is null)
         start = lhs;
     parser.colon;
@@ -139,24 +142,11 @@ private void addRule(ref GrammarBuilder builder, string text, size_t ruleNumber,
         const name = parser.name;
 
         if (isNonterminal(name))
-        {
             rhs ~= new SymbolNode(builder.buildNonterminal(name), Position.init);
-            references[name] = format!"rule %s in '%s'"(ruleNumber, text);
-        }
         else
             rhs ~= new SymbolNode(builder.buildTerminal(name), Position.init);
     }
     builder.add(new Alternative(new LhsNode(lhs, Position.init), rhs, Position.init));
-}
-
-private void reportUndefinedReferences(string[string] references, bool[string] definitions)
-{
-    import std.format : format;
-
-    foreach (name, context; references)
-        if (name !in definitions)
-            throw new GrammarSetupException(format!"%s: nonterminal '%s' has no rule"(context, name));
-    assert(false, "undefined nonterminal was not recorded");
 }
 
 private Nonterminal[] findLexicalRoots(Grammar grammar, string[] lexicalNames)
@@ -168,16 +158,17 @@ private Nonterminal[] findLexicalRoots(Grammar grammar, string[] lexicalNames)
 
     foreach (name; lexicalNames)
     {
-        if (!isNonterminal(name) || name in seen)
-            throw new GrammarSetupException(format!"invalid or repeated lexical declaration '%s'"(name));
+        enforce!GrammarSetupException(isNonterminal(name) && name !in seen,
+            format!"invalid or repeated lexical declaration '%s'"(name));
 
         Nonterminal root;
 
         foreach (nonterminal; grammar.nonterminals)
             if (nonterminal.toString == name)
                 root = nonterminal;
-        if (root is null)
-            throw new GrammarSetupException(format!"lexical nonterminal '%s' has no rule"(name));
+
+        enforce!GrammarSetupException(root !is null, format!"lexical nonterminal '%s' has no rule"(name));
+
         seen[name] = true;
         roots ~= root;
     }
@@ -187,7 +178,6 @@ private Nonterminal[] findLexicalRoots(Grammar grammar, string[] lexicalNames)
 struct BuiltGrammar
 {
     Grammar grammar;
-    Nonterminal[] lexicalRoots;
 }
 
 @("lexical declarations can precede rules")
@@ -200,8 +190,8 @@ unittest
     fixture.rule("Word : letter");
     auto built = fixture.build;
 
-    assert(built.lexicalRoots.length == 1);
-    assert(built.lexicalRoots[0] is built.grammar.nonterminals[1]);
+    assert(built.grammar.starredNonterminals.length == 1);
+    assert(built.grammar.nonterminals[1] in built.grammar.starredNonterminals);
 }
 
 @("fixture syntax errors identify their rule and position")
@@ -221,21 +211,26 @@ unittest
     assert(error.msg.canFind("Start: token | other"));
 }
 
-@("undefined nonterminals are reported as fixture setup errors")
+@("nonterminals without rules are retained")
 unittest
 {
-    import std.algorithm : canFind;
-    import std.exception : collectException;
+    Grammar testGrammar()
+    {
+        with (TestGrammarBuilder())
+        {
+            rule("Start: Missing");
+            nonterminal("Unused");
 
-    auto fixture = TestGrammarBuilder();
+            return grammar;
+        }
+    }
 
-    fixture.rule("Start: Missing");
-
-    auto error = collectException!GrammarSetupException(fixture.grammar);
-
-    assert(error !is null);
-    assert(error.msg.canFind("rule 1"));
-    assert(error.msg.canFind("Missing"));
+    with (testGrammar)
+    {
+        assert(nonterminals.length == 3);
+        assert(ruleOf(nonterminals[1]) is null);
+        assert(ruleOf(nonterminals[2]) is null);
+    }
 }
 
 /// Whether a name follows the fixture notation for a nonterminal.

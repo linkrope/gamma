@@ -63,7 +63,7 @@ public LexerGrammar toLexerGrammar(EAG eag,
     size_t[][Nonterminal] lexicalNonterminalOwners = null;
     Nonterminal[Terminal] helpersByTerminal = null;
     Nonterminal[Nonterminal] lexicalNonterminals = null;
-    bool[Nonterminal] lexicalRoots = eag.lexicalHyperNonterminals;
+    bool[Nonterminal] lexicalRoots = eag.plainHyperGrammar.starredNonterminals;
 
     if (parsesLexicalNonterminals)
         lexicalRoots = null;

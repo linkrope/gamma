@@ -15,10 +15,6 @@ struct EAG
     HyperGrammar hyperEBNFGrammar;
 
     HyperGrammar plainHyperGrammar;
-
-    bool[Nonterminal] lexicalMetaNonterminals;
-
-    bool[Nonterminal] lexicalHyperNonterminals;
 }
 
 class Analyzer
@@ -71,7 +67,7 @@ class Analyzer
         }
 
         this.hyperGrammarProperties =
-            new GrammarProperties(this.plainHyperGrammar_, this.parser.getLexicalHyperNonterminals);
+            new GrammarProperties(this.plainHyperGrammar_, this.plainHyperGrammar_.starredNonterminals);
         if (this.hyperGrammarProperties.isReduced)
         {
             trace!"hyper grammar is reduced";
@@ -114,8 +110,7 @@ class Analyzer
             }
         }
 
-        return EAG(metaGrammar, hyperEBNFGrammar, this.plainHyperGrammar_,
-            this.parser.getLexicalMetaNonterminals, this.parser.getLexicalHyperNonterminals);
+        return EAG(metaGrammar, hyperEBNFGrammar, this.plainHyperGrammar_);
     }
 
     private void checkStartSymbolSignature()

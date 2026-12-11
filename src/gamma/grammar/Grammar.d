@@ -16,9 +16,12 @@ public class Grammar
 
     private Nonterminal startSymbol_;
 
+    private bool[Nonterminal] starredNonterminals_;
+
     private bool isPlain_;
 
-    public this(Nonterminal[] nonterminals, Terminal[] terminals, Rule[] rules, Nonterminal startSymbol)
+    public this(Nonterminal[] nonterminals, Terminal[] terminals, Rule[] rules, Nonterminal startSymbol,
+        bool[Nonterminal] starredNonterminals = null)
     {
         import gamma.grammar.SymbolNode : SymbolNode;
         import std.algorithm : all;
@@ -29,6 +32,7 @@ public class Grammar
         foreach (rule; rules)
             this.rules_[rule.alternatives.front.lhs.nonterminal.index] = rule;
         this.startSymbol_ = startSymbol;
+        this.starredNonterminals_ = starredNonterminals.dup;
         this.isPlain_ = rules
             .all!(rule => rule.alternatives
                     .all!(alternative => alternative.rhs
@@ -61,6 +65,11 @@ public class Grammar
     public Nonterminal startSymbol()
     {
         return this.startSymbol_;
+    }
+
+    public bool[Nonterminal] starredNonterminals()
+    {
+        return this.starredNonterminals_.dup;
     }
 
     /**

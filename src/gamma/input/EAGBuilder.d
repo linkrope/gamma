@@ -224,6 +224,8 @@ private class EAGBuilder
 
     private void buildMeta()
     {
+        const starredNonterminals = this.eag.metaGrammar.starredNonterminals;
+
         foreach (rule; this.eag.metaGrammar.rules)
         {
             if (rule is null)
@@ -233,7 +235,7 @@ private class EAGBuilder
             const lhsSym = internMNont(nonterminal.toString);
 
             this.mNont[lhsSym].IsToken = this.mNont[lhsSym].IsToken
-                || nonterminal in this.eag.lexicalMetaNonterminals;
+                || nonterminal in starredNonterminals;
 
             foreach (alternative; rule.alternatives)
             {
@@ -266,6 +268,8 @@ private class EAGBuilder
         if (this.eag.hyperEBNFGrammar is null)
             return;
 
+        const starredNonterminals = this.eag.hyperEBNFGrammar.starredNonterminals;
+
         // A direct named EBNF definition uses the operator alternatives at the
         // named nonterminal, so its generated anonymous helper is omitted.
         bool[Nonterminal] omittedDirectOperatorHelpers;
@@ -292,7 +296,7 @@ private class EAGBuilder
 
             this.hNont[gammaSym].IsToken =
                 this.hNont[gammaSym].IsToken ||
-                (nonterminal in this.eag.lexicalHyperNonterminals) !is null;
+                (nonterminal in starredNonterminals) !is null;
 
             if (auto op = rule.directNamedOperator)
             {
@@ -847,7 +851,7 @@ private class EAGBuilder
             return;
 
         auto grammar = this.eag.plainHyperGrammar;
-        auto lexicalNonterminals = this.eag.lexicalHyperNonterminals;
+        auto lexicalNonterminals = this.eag.plainHyperGrammar.starredNonterminals;
         auto properties = new GrammarProperties(grammar, lexicalNonterminals);
 
         this.reachableHNonterminals.length = this.hNont.length;

@@ -14,31 +14,37 @@ import gamma.grammar.hyper.HyperLhsNode : HyperLhsNode;
 import gamma.grammar.hyper.HyperSymbolNode : HyperSymbolNode;
 import gamma.grammar.hyper.Params : Params;
 import std.algorithm : sort;
-import std.string : join, split;
+import std.string : join;
 
-/// Compare lowered hyper grammars, optionally including their lexical roots.
-void assertEqual(HyperGrammar actual, HyperGrammar expected,
-    Nonterminal[] actualLexical = null, Nonterminal[] expectedLexical = null,
+/// Compare lowered hyper grammars, including their starred nonterminals.
+public void assertEqual(HyperGrammar actual, HyperGrammar expected,
     string file = __FILE__, size_t line = __LINE__)
 {
-    const actualText = canonical(actual, actualLexical);
-    const expectedText = canonical(expected, expectedLexical);
+    const actualText = canonical(actual);
+    const expectedText = canonical(expected);
 
     if (actualText != expectedText)
-        throw new AssertError("hyper grammars differ (expected - / actual +):\n" ~ lineDiff(expectedText, actualText),
-            file, line);
+    {
+        import diff : diff;
+        import std.array : appender;
+
+        auto output = appender!string();
+
+        diff(output, expectedText, actualText);
+        throw new AssertError("hyper grammars differ (expected - / actual +):\n" ~ output.data, file, line);
+    }
 }
 
-string canonical(HyperGrammar grammar, Nonterminal[] lexicalRoots = null)
+public string canonical(HyperGrammar grammar)
+in (grammar !is null && grammar.grammar.isPlain)
 {
-    if (grammar is null || !grammar.grammar.isPlain)
-        throw new Exception("canonical grammar requires a lowered hyper grammar");
+    import std.range : chain;
 
-    string[] declarations;
-    string[] startLines;
-    string[] otherLines;
+    string[] declarations = null;
+    string[] startLines = null;
+    string[] otherLines = null;
 
-    foreach (root; lexicalRoots)
+    foreach (root; grammar.starredNonterminals.byKey)
         declarations ~= "lexical " ~ root.toString;
     foreach (rule; grammar.grammar.rules)
     {
@@ -48,7 +54,7 @@ string canonical(HyperGrammar grammar, Nonterminal[] lexicalRoots = null)
         if (lhs !is null && lhs.signature !is null && !lhs.signature.isEmpty)
             declarations ~= "signature " ~ name ~ " " ~ lhs.signature.toString;
 
-        string[] lines;
+        string[] lines = null;
 
         foreach (alternative; rule.alternatives)
             lines ~= canonicalAlternative(grammar, alternative);
@@ -60,7 +66,7 @@ string canonical(HyperGrammar grammar, Nonterminal[] lexicalRoots = null)
     }
     declarations.sort;
     otherLines.sort;
-    return (declarations ~ startLines ~ otherLines).join("\n");
+    return chain(declarations, startLines, otherLines).join("\n");
 }
 
 private string canonicalAlternative(HyperGrammar grammar, Alternative alternative)
@@ -167,43 +173,4 @@ private string symbolName(string name)
     if (name.length >= 2 && (name[0] == '\'' || name[0] == '"' || name[0] == '`') && name[$ - 1] == name[0])
         return name[1 .. $ - 1];
     return name;
-}
-
-// The insertion/deletion path follows dshould's multiline Levenshtein diff,
-// with a single combined view and no terminal colors.
-private string lineDiff(string expected, string actual)
-{
-    auto before = expected.split("\n");
-    auto after = actual.split("\n");
-    auto costs = new size_t[]((before.length + 1) * (after.length + 1));
-    const columns = after.length + 1;
-
-    foreach_reverse (i; 0 .. before.length + 1)
-        foreach_reverse (j; 0 .. after.length + 1)
-        {
-            if (i == before.length)
-                costs[i * columns + j] = after.length - j;
-            else if (j == after.length)
-                costs[i * columns + j] = before.length - i;
-            else if (before[i] == after[j])
-                costs[i * columns + j] = costs[(i + 1) * columns + j + 1];
-            else
-                costs[i * columns + j] = 1 + (costs[(i + 1) * columns + j] < costs[i * columns + j + 1]
-                        ? costs[(i + 1) * columns + j] : costs[i * columns + j + 1]);
-        }
-
-    string[] lines;
-    size_t i;
-    size_t j;
-
-    while (i < before.length || j < after.length)
-    {
-        if (i < before.length && j < after.length && before[i] == after[j])
-            lines ~= " " ~ before[i++];
-        else if (i < before.length && (j == after.length || costs[(i + 1) * columns + j] <= costs[i * columns + j + 1]))
-            lines ~= "-" ~ before[i++];
-        else
-            lines ~= "+" ~ after[j++];
-    }
-    return lines.join("\n");
 }

@@ -38,7 +38,7 @@ public ParserGrammar toParserGrammar(EAG eag,
     import gamma.grammar.PrintingVisitor : toPrettyString;
 
     auto hyperGrammarProperties = new GrammarProperties(eag.plainHyperGrammar,
-        eag.lexicalHyperNonterminals);
+        eag.plainHyperGrammar.starredNonterminals);
 
     bool isTerminal(Symbol symbol)
     {

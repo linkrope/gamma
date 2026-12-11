@@ -26,7 +26,6 @@ import gamma.grammar.hyper.HyperGrammar : HyperGrammar;
 struct BuiltHyperGrammar
 {
     Grammar grammar;
-    Nonterminal[] lexicalRoots;
     HyperGrammar hyperGrammar;
     Grammar metaGrammar;
 }
@@ -129,18 +128,20 @@ private class HyperGrammarBuilder
         if (grammar is null)
             throw new GrammarSetupException("undefined hyper nonterminal");
 
+        foreach (root; findLexicalRoots(grammar, lexicalNames))
+            this.hyper.star(root);
+        grammar = this.hyper.getGrammar(start);
+
         auto hyperGrammar = buildHyperGrammar(grammar, this.terms);
 
         if (hyperGrammar is null)
             throw new GrammarSetupException("invalid hyper grammar or affix flow");
 
-        auto lexicalRoots = findLexicalRoots(grammar, lexicalNames);
-
         auto metaGrammar = this.meta.getGrammar;
 
         if (metaGrammar is null)
             throw new GrammarSetupException("undefined meta domain");
-        return BuiltHyperGrammar(grammar, lexicalRoots, hyperGrammar, metaGrammar);
+        return BuiltHyperGrammar(grammar, hyperGrammar, metaGrammar);
     }
 
     private void readSignatures(string[string] declarations)

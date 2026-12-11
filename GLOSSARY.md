@@ -7,7 +7,9 @@ hyper grammars.
 
 **Lexical nonterminal**:
 A nonterminal that recognizes one lexical token in source input.
-_Avoid_: Starred nonterminal
+
+**Starred nonterminal**:
+A nonterminal explicitly marked with `*` in a grammar declaration.
 
 **Terminal**:
 A literal token written in the grammar and matched directly in source input.

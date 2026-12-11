@@ -3,6 +3,37 @@ module gamma.grammar.hyper.CanonicalGrammar_test;
 import gamma.grammar.hyper.CanonicalGrammar : assertEqual;
 import gamma.grammar.hyper.TestHyperGrammarBuilder : TestHyperGrammarBuilder;
 
+@("starred declarations survive parsing and lowering")
+unittest
+{
+    import gamma.input.epsilang.fixture : fixture;
+    import std.string : outdent, strip;
+
+    const source = `
+        tree* = 'leaf'.
+        Start: Word.
+        Word*: [ 'a' ].
+        `.outdent.strip;
+    auto expected = TestHyperGrammarBuilder();
+
+    with (expected)
+    {
+        rule("Start: Word");
+        rule("Word:");
+        rule("Word: a");
+        lexical("Word");
+    }
+    with (fixture)
+    {
+        parse(source).pass;
+
+        auto meta = parser.buildMetaGrammar;
+
+        assert(meta.nonterminals[0] in meta.starredNonterminals);
+        assertEqual(hyperGrammar.plainHyperGrammar, expected.build.hyperGrammar);
+    }
+}
+
 @("canonical comparison ignores rule and alternative order")
 unittest
 {
@@ -53,7 +84,7 @@ unittest
     string message;
 
     try
-        assertEqual(builtActual.hyperGrammar, builtExpected.hyperGrammar, builtActual.lexicalRoots);
+        assertEqual(builtActual.hyperGrammar, builtExpected.hyperGrammar);
     catch (AssertError error)
         message = error.msg;
     assert(message.canFind("+lexical A"));
