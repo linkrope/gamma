@@ -2,11 +2,21 @@ module diff;
 
 import std.algorithm.comparison : EditOp;
 
+public string diff(string expected, string actual)
+{
+    import std.array : appender;
+
+    auto writer = appender!string;
+
+    writer.diff(expected, actual);
+    return writer.data;
+}
+
 /**
  * Writes a line diff, marking removed lines with '-' and added lines with '+'.
  * Unchanged lines are prefixed with a space. Each output line ends with a newline.
  */
-void diff(Writer)(ref Writer writer, string expected, string actual)
+public void diff(Writer)(ref Writer writer, string expected, string actual)
 {
     import std.range : back, empty, front, popBack, popFront;
     import std.string : split;

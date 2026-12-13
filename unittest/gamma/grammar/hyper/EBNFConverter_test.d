@@ -15,20 +15,23 @@ unittest
             ( <+ 'Count.inc(' 'Count.zero' ')': Count> 'b'
             ).
         `.outdent.strip;
-    auto expected = TestHyperGrammarBuilder();
 
-    with (expected)
+    auto expected()
     {
-        nonterminal("_1");
-        signature("S", "<+ Count>");
-        rule("S <Count.inc(Count.zero)>: b");
+        with (TestHyperGrammarBuilder())
+        {
+            nonterminal("_1");
+            signature("S", "<+ Count>");
+            rule("S <Count.inc(Count.zero)>", "b");
+            return hyperGrammar;
+        }
     }
 
     with (fixture)
     {
         parse(source).pass;
 
-        assertEqual(hyperGrammar.plainHyperGrammar, expected.hyperGrammar);
+        assertEqual(hyperGrammar.plainHyperGrammar, expected);
     }
 }
 
@@ -43,21 +46,24 @@ unittest
                 )
             'a'.
         `.outdent.strip;
-    auto expected = TestHyperGrammarBuilder();
 
-    with (expected)
+    auto expected()
     {
-        signature("S", "<+ Count>");
-        signature("_1", "<+ Count>");
-        rule("S <Count>: _1 <Count> a");
-        rule("_1 <Count.inc(Count.zero)>: b");
+        with (TestHyperGrammarBuilder())
+        {
+            signature("S", "<+ Count>");
+            signature("_1", "<+ Count>");
+            rule("S <Count>", "_1 <Count> a");
+            rule("_1 <Count.inc(Count.zero)>", "b");
+            return hyperGrammar;
+        }
     }
 
     with (fixture)
     {
         parse(source).pass;
 
-        assertEqual(hyperGrammar.plainHyperGrammar, expected.hyperGrammar);
+        assertEqual(hyperGrammar.plainHyperGrammar, expected);
     }
 }
 
@@ -71,21 +77,24 @@ unittest
             [ <+ 'Count.inc(' 'Count.zero' ')': Count> 'b'
             ] <+ 'Count.zero': Count>.
         `.outdent.strip;
-    auto expected = TestHyperGrammarBuilder();
 
-    with (expected)
+    auto expected()
     {
-        nonterminal("_1");
-        signature("S", "<+ Count>");
-        rule("S <Count.inc(Count.zero)>: b");
-        rule("S <Count.zero>:");
+        with (TestHyperGrammarBuilder())
+        {
+            nonterminal("_1");
+            signature("S", "<+ Count>");
+            rule("S <Count.inc(Count.zero)>", "b");
+            rule("S <Count.zero>");
+            return hyperGrammar;
+        }
     }
 
     with (fixture)
     {
         parse(source).pass;
 
-        assertEqual(hyperGrammar.plainHyperGrammar, expected.hyperGrammar);
+        assertEqual(hyperGrammar.plainHyperGrammar, expected);
     }
 }
 
@@ -100,22 +109,25 @@ unittest
                 ] <+ 'Count.zero': Count>
             'a'.
         `.outdent.strip;
-    auto expected = TestHyperGrammarBuilder();
 
-    with (expected)
+    auto expected()
     {
-        signature("S", "<+ Count>");
-        signature("_1", "<+ Count>");
-        rule("S <Count>: _1 <Count> a");
-        rule("_1 <Count.inc(Count.zero)>: b");
-        rule("_1 <Count.zero>:");
+        with (TestHyperGrammarBuilder())
+        {
+            signature("S", "<+ Count>");
+            signature("_1", "<+ Count>");
+            rule("S <Count>", "_1 <Count> a");
+            rule("_1 <Count.inc(Count.zero)>", "b");
+            rule("_1 <Count.zero>");
+            return hyperGrammar;
+        }
     }
 
     with (fixture)
     {
         parse(source).pass;
 
-        assertEqual(hyperGrammar.plainHyperGrammar, expected.hyperGrammar);
+        assertEqual(hyperGrammar.plainHyperGrammar, expected);
     }
 }
 
@@ -129,21 +141,24 @@ unittest
             { <+ 'Count.inc(' Count ')': Count> 'b' <Count>
             } <+ 'Count.zero': Count>.
         `.outdent.strip;
-    auto expected = TestHyperGrammarBuilder();
 
-    with (expected)
+    auto expected()
     {
-        nonterminal("_1");
-        signature("S", "<+ Count>");
-        rule("S <Count.inc(Count)>: b S <Count>");
-        rule("S <Count.zero>:");
+        with (TestHyperGrammarBuilder())
+        {
+            nonterminal("_1");
+            signature("S", "<+ Count>");
+            rule("S <Count.inc(Count)>", "b S <Count>");
+            rule("S <Count.zero>");
+            return hyperGrammar;
+        }
     }
 
     with (fixture)
     {
         parse(source).pass;
 
-        assertEqual(hyperGrammar.plainHyperGrammar, expected.hyperGrammar);
+        assertEqual(hyperGrammar.plainHyperGrammar, expected);
     }
 }
 
@@ -158,21 +173,60 @@ unittest
                 } <+ 'Count.zero': Count>
             'a'.
         `.outdent.strip;
-    auto expected = TestHyperGrammarBuilder();
 
-    with (expected)
+    auto expected()
     {
-        signature("S", "<+ Count>");
-        signature("_1", "<+ Count>");
-        rule("S <Count>: _1 <Count> a");
-        rule("_1 <Count.inc(Count)>: b _1 <Count>");
-        rule("_1 <Count.zero>:");
+        with (TestHyperGrammarBuilder())
+        {
+            signature("S", "<+ Count>");
+            signature("_1", "<+ Count>");
+            rule("S <Count>", "_1 <Count> a");
+            rule("_1 <Count.inc(Count)>", "b _1 <Count>");
+            rule("_1 <Count.zero>");
+            return hyperGrammar;
+        }
     }
 
     with (fixture)
     {
         parse(source).pass;
 
-        assertEqual(hyperGrammar.plainHyperGrammar, expected.hyperGrammar);
+        assertEqual(hyperGrammar.plainHyperGrammar, expected);
+    }
+}
+
+@("starred declarations survive parsing and lowering")
+unittest
+{
+    import std.range : front;
+
+    const source = `
+        tree* = 'leaf'.
+        Start: Word.
+        Word*: [ 'a' ].
+        `.outdent.strip;
+
+    auto expected()
+    {
+        with (TestHyperGrammarBuilder())
+        {
+            nonterminal("_2");
+            rule("Start", "Word");
+            rule("Word");
+            rule("Word", "a");
+            lexical("Word");
+
+            return hyperGrammar;
+        }
+    }
+
+    with (fixture)
+    {
+        parse(source).pass;
+
+        auto meta = parser.buildMetaGrammar;
+
+        assert(meta.nonterminals.front in meta.starredNonterminals);
+        assertEqual(hyperGrammar.plainHyperGrammar, expected);
     }
 }

@@ -2,11 +2,13 @@
  * Test grammar notation shared by TestGrammarBuilder and TestHyperGrammarBuilder.
  *
  * Collect declarations in any order; grammar constructs the result.
- * Each rule is one alternative without a trailing period or |. An empty right
- * side is allowed, and the first rule supplies the start symbol. Uppercase
- * names and _ followed by digits are nonterminals; lowercase names are
- * terminals. Declare additional nonterminals with nonterminal and lexical roots
- * with lexical. Nonterminals may have no rules. Duplicate alternatives
+ * Each rule takes a left side and an optional right side for one alternative.
+ * Omit the right side for an empty alternative. The first rule supplies the start symbol.
+ * Nonterminal names contain Unicode letters and start with an uppercase letter. Anonymous
+ * nonterminals use _ followed by Unicode numeric characters. Other names starting with a Unicode letter
+ * are terminals and are stored
+ * in single quotes. Declare additional nonterminals with nonterminal and starred
+ * nonterminals with lexical. Nonterminals may have no rules. Duplicate alternatives
  * are retained, and whitespace is allowed between tokens.
  *
  * Use TestHyperGrammarBuilder for affixes. Declare each parameterized
@@ -22,8 +24,8 @@
  * {
  *     signature("Start", "<+ Tree>");
  *     lexical("Word");
- *     rule("Start<Tree.leaf> : Word");
- *     rule("Word : letter");
+ *     rule("Start<Tree.leaf>", "Word");
+ *     rule("Word", "letter");
  *     auto built = hyperGrammar;
  * }
  * ---
@@ -40,7 +42,9 @@ module gamma.grammar.TestGrammarBuilder;
 import gamma.grammar.Grammar : Grammar;
 import gamma.grammar.GrammarBuilder : GrammarBuilder;
 import gamma.grammar.Nonterminal : Nonterminal;
+import io : Input;
 import std.exception : enforce;
+import std.range : empty;
 
 /// A malformed test fixture, as distinct from a failure in the system under test.
 class GrammarBuilderException : Exception
@@ -51,16 +55,22 @@ class GrammarBuilderException : Exception
     }
 }
 
+struct RuleText
+{
+    string lhs;
+    string rhs;
+}
+
 /// Collects one plain grammar alternative per rule call.
 struct TestGrammarBuilder
 {
-    private string[] rules;
+    private RuleText[] rules;
     private string[] lexicalNames;
     private string[] nonterminalNames;
 
-    void rule(string text)
+    void rule(string lhs, string rhs = "")
     {
-        this.rules ~= text;
+        this.rules ~= RuleText(lhs, rhs);
     }
 
     void lexical(string name)
@@ -70,15 +80,13 @@ struct TestGrammarBuilder
 
     void nonterminal(string name)
     {
-        enforce!GrammarBuilderException(isNonterminal(name), "invalid nonterminal declaration '" ~ name ~ "'");
+        enforce!GrammarBuilderException(name.isNonterminalName, "invalid nonterminal declaration '" ~ name ~ "'");
 
         this.nonterminalNames ~= name;
     }
 
     Grammar grammar()
     {
-        import std.range : empty;
-
         enforce!GrammarBuilderException(!this.rules.empty, "no rules were supplied");
 
         GrammarBuilder builder;
@@ -88,17 +96,13 @@ struct TestGrammarBuilder
         foreach (name; this.nonterminalNames)
             builder.buildNonterminal(name);
 
-        auto grammar = builder.buildGrammar(start);
-        auto roots = findLexicalRoots(grammar, this.lexicalNames);
-
-        foreach (root; roots)
-            builder.star(root);
+        builder.markStarredNonterminals(this.lexicalNames);
         return builder.buildGrammar(start);
     }
 }
 
 /// Finds a grammar symbol by its notation name.
-auto symbolByName(Grammar grammar, string name)
+auto symbol(Grammar grammar, string name)
 {
     import gamma.grammar.Symbol : Symbol;
 
@@ -106,69 +110,78 @@ auto symbolByName(Grammar grammar, string name)
         if (nonterminal.toString == name)
             return cast(Symbol) nonterminal;
     foreach (terminal; grammar.terminals)
-        if (terminal.toString == name)
+        if (terminal.toString == name.terminalRepresentation)
             return cast(Symbol) terminal;
     throw new GrammarBuilderException("unknown grammar symbol '" ~ name ~ "'");
 }
 
-private void addRule(ref GrammarBuilder builder, string text, size_t ruleNumber, ref Nonterminal start)
+/// Quotes terminal text produced by the test grammar notation.
+package(gamma.grammar) string terminalRepresentation(string text)
+{
+    import std.format : format;
+
+    return format!"'%s'"(text);
+}
+
+private void addRule(ref GrammarBuilder builder, RuleText text, size_t ruleNumber, ref Nonterminal start)
 {
     import gamma.grammar.Alternative : Alternative;
     import gamma.grammar.LhsNode : LhsNode;
     import gamma.grammar.Node : Node;
     import gamma.grammar.SymbolNode : SymbolNode;
     import gamma.util.Position : Position;
+    import std.format : format;
 
-    auto parser = RuleParser(text, ruleNumber);
-    const lhsName = parser.name;
+    auto parser = GrammarNotationParser(text.lhs, format!"rule %s left-hand side"(ruleNumber));
+    const lhsToken = parser.expectName;
 
-    if (!isNonterminal(lhsName))
+    parser.lexer.popFront;
+
+    if (!lhsToken.isNonterminal)
         parser.fail("expected a nonterminal on the left-hand side");
 
-    auto lhs = builder.buildNonterminal(lhsName);
+    parser.finish;
+
+    auto lhs = builder.buildNonterminal(lhsToken.text);
 
     if (start is null)
         start = lhs;
-    parser.colon;
+    parser = GrammarNotationParser(text.rhs, format!"rule %s right-hand side"(ruleNumber));
 
     Node[] rhs;
 
-    while (!parser.done)
+    while (!parser.lexer.empty)
     {
-        const name = parser.name;
+        const token = parser.expectName;
 
-        if (isNonterminal(name))
-            rhs ~= new SymbolNode(builder.buildNonterminal(name), Position.init);
+        parser.lexer.popFront;
+        if (token.isNonterminal)
+            rhs ~= new SymbolNode(builder.buildNonterminal(token.text), Position.init);
         else
-            rhs ~= new SymbolNode(builder.buildTerminal(name), Position.init);
+            rhs ~= new SymbolNode(builder.buildTerminal(token.text.terminalRepresentation), Position.init);
     }
     builder.add(new Alternative(new LhsNode(lhs, Position.init), rhs, Position.init));
 }
 
-private Nonterminal[] findLexicalRoots(Grammar grammar, string[] lexicalNames)
+package(gamma.grammar) void markStarredNonterminals(ref GrammarBuilder builder, string[] lexicalNames)
 {
     import std.format : format;
 
-    Nonterminal[] roots;
-    bool[string] seen;
+    bool[string] seen = null;
 
     foreach (name; lexicalNames)
     {
-        enforce!GrammarBuilderException(isNonterminal(name) && name !in seen,
+        enforce!GrammarBuilderException(name.isNonterminalName && name !in seen,
             format!"invalid or repeated lexical declaration '%s'"(name));
 
-        Nonterminal root;
+        auto nonterminal = builder.nonterminalMap.get(name, null);
 
-        foreach (nonterminal; grammar.nonterminals)
-            if (nonterminal.toString == name)
-                root = nonterminal;
-
-        enforce!GrammarBuilderException(root !is null, format!"lexical nonterminal '%s' has no rule"(name));
+        enforce!GrammarBuilderException(nonterminal !is null,
+            format!"undefined lexical nonterminal '%s'"(name));
 
         seen[name] = true;
-        roots ~= root;
+        builder.star(nonterminal);
     }
-    return roots;
 }
 
 @("lexical declarations can precede rules")
@@ -179,8 +192,8 @@ unittest
         with (TestGrammarBuilder())
         {
             lexical("Word");
-            rule("Start : Word");
-            rule("Word : letter");
+            rule("Start", "Word");
+            rule("Word", "letter");
 
             return grammar;
         }
@@ -201,13 +214,13 @@ unittest
 
     with (TestGrammarBuilder())
     {
-        rule("Start: token | other");
+        rule("Start", "token | other");
 
         auto error = collectException!GrammarBuilderException(grammar);
 
         assert(error !is null);
-        assert(error.msg.canFind("rule 1, column 14"));
-        assert(error.msg.canFind("Start: token | other"));
+        assert(error.msg.canFind("rule 1 right-hand side\nstring:1:7"));
+        assert(error.msg.canFind("token | other"));
     }
 }
 
@@ -218,7 +231,7 @@ unittest
     {
         with (TestGrammarBuilder())
         {
-            rule("Start: Missing");
+            rule("Start", "Missing");
             nonterminal("Unused");
 
             return grammar;
@@ -233,84 +246,212 @@ unittest
     }
 }
 
-/// Whether a name follows the fixture notation for a nonterminal.
-bool isNonterminal(string name)
+package(gamma) struct Token
 {
-    import std.algorithm : all;
-    import std.ascii : isAlphaNum, isDigit, isUpper;
-    import std.range : empty, front;
+    enum Kind
+    {
+        other,
+        terminal,
+        nonterminal,
+        anonymous,
+        number,
+    }
 
-    if (name.empty)
-        return false;
-    if (name.front == '_')
-        return name.length > 1 && name[1 .. $].all!isDigit;
-    return name.front.isUpper && name.all!isAlphaNum;
+    Kind kind;
+    string text;
+
+    bool isTerminal() const
+    {
+        return this.kind == Kind.terminal;
+    }
+
+    bool isNonterminal() const
+    {
+        return this.kind == Kind.nonterminal || this.kind == Kind.anonymous;
+    }
 }
 
-private struct RuleParser
+package(gamma) struct TestGrammarLexer
 {
-    string text;
-    size_t ruleNumber;
-    size_t offset;
+    private string text;
+    private Input input;
+    private Input tokenStart;
+    private Token token;
 
-    void skipWhitespace()
+    this(string text)
     {
-        import std.ascii : isWhite;
-
-        while (this.offset < this.text.length && this.text[this.offset].isWhite)
-            ++this.offset;
+        this.text = text;
+        this.input = Input("string", text);
+        readToken;
     }
 
-    bool done()
+    bool empty() const
     {
-        skipWhitespace;
-        return this.offset == this.text.length;
+        return this.token.text.empty;
     }
 
-    string name()
+    Token front() const
     {
-        import std.ascii : isAlpha, isAlphaNum, isDigit;
+        return this.token;
+    }
 
-        skipWhitespace;
+    auto position() const
+    {
+        return this.tokenStart.position;
+    }
 
-        const start = this.offset;
+    void popFront()
+    in (!empty)
+    {
+        readToken;
+    }
 
-        if (this.offset == this.text.length)
-            fail("expected a symbol name");
-        if (this.text[this.offset] == '_')
+    private void readToken()
+    {
+        import std.uni : isAlpha, isNumber, isWhite;
+
+        while (this.input.front.isWhite)
+            this.input.popFront;
+
+        this.tokenStart = this.input;
+
+        const start = this.input.index;
+
+        if (this.input.empty)
         {
-            ++this.offset;
-            while (this.offset < this.text.length && this.text[this.offset].isDigit)
-                ++this.offset;
-            if (this.offset == start + 1)
-                fail("expected digits after '_'");
+            this.token = Token(Token.Kind.other, null);
+            return;
         }
-        else if (this.text[this.offset].isAlpha)
-        {
-            ++this.offset;
-            while (this.offset < this.text.length && this.text[this.offset].isAlphaNum)
-                ++this.offset;
-        }
+
+        const character = this.input.front;
+        Token.Kind kind;
+
+        if (character == '_')
+            kind = readAnonymous;
+        else if (character.isNumber)
+            kind = readNumber;
+        else if (character.isAlpha)
+            kind = readName;
         else
-            fail("expected a symbol name");
-        return this.text[start .. this.offset];
+        {
+            kind = Token.Kind.other;
+            this.input.popFront;
+        }
+        this.token = Token(kind, this.text[start .. this.input.index]);
     }
 
-    void colon()
+    private Token.Kind readAnonymous()
     {
-        skipWhitespace;
-        if (this.offset == this.text.length || this.text[this.offset] != ':')
-            fail("expected ':'");
-        ++this.offset;
+        this.input.popFront;
+
+        const digits = this.input.index;
+
+        readNumber;
+        return this.input.index > digits ? Token.Kind.anonymous : Token.Kind.other;
+    }
+
+    private Token.Kind readNumber()
+    {
+        import std.uni : isNumber;
+
+        while (this.input.front.isNumber)
+            this.input.popFront;
+        return Token.Kind.number;
+    }
+
+    private Token.Kind readName()
+    {
+        import std.uni : isAlpha, isNumber, isUpper;
+
+        const kind = this.input.front.isUpper ? Token.Kind.nonterminal : Token.Kind.terminal;
+
+        for (auto character = this.input.front; character.isAlpha || (kind == Token.Kind.terminal && character.isNumber);
+            character = this.input.front)
+            this.input.popFront;
+        return kind;
+    }
+}
+
+package(gamma.grammar) bool isNonterminalName(string text)
+{
+    auto lexer = TestGrammarLexer(text);
+    const token = lexer.front;
+
+    return token.isNonterminal && token.text.length == text.length;
+}
+
+package(gamma) struct GrammarNotationParser
+{
+    private string context;
+    TestGrammarLexer lexer;
+
+    this(string text, string context)
+    {
+        this.context = context;
+        this.lexer = TestGrammarLexer(text);
+    }
+
+    void expect(string spelling)
+    {
+        import std.format : format;
+
+        if (this.lexer.front.text != spelling)
+            fail(format!"expected '%s'"(spelling));
+    }
+
+    Token expectName(string diagnostic = "expected a name")
+    {
+        const token = this.lexer.front;
+
+        if (!token.isTerminal && !token.isNonterminal)
+            fail(diagnostic);
+        return token;
+    }
+
+    void finish()
+    {
+        if (!this.lexer.empty)
+            fail("unexpected input");
+    }
+
+    string diagnosticContext() const
+    {
+        import std.format : format;
+
+        return format!"%s\n%s"(this.context, this.lexer.position);
     }
 
     void fail(string reason)
     {
         import std.format : format;
 
-        throw new GrammarBuilderException(format!"rule %s, column %s in '%s': %s"(
-                this.ruleNumber, this.offset + 1, this.text, reason));
+        throw new GrammarBuilderException(format!"%s\n%s"(reason, diagnosticContext));
     }
+}
+
+@("tokenize anonymous nonterminals and variable numbers separately")
+unittest
+{
+    import std.algorithm : equal, map;
+
+    const expected = [Token.Kind.nonterminal, Token.Kind.number, Token.Kind.anonymous,
+        Token.Kind.terminal];
+
+    assert(TestGrammarLexer("Tree١٢\u00A0_١ terminal2").map!(token => token.kind).equal(expected));
+}
+
+@("locate a token after a multibyte character on the second line")
+unittest
+{
+    import gamma.util.Position : Position;
+
+    auto lexer = TestGrammarLexer("skip\nä Ä12");
+    const expected = Position("string", 2, 3, "ä Ä12");
+
+    lexer.popFront;
+    lexer.popFront;
+
+    assert(lexer.position == expected);
 }
 
 @("builds separate and duplicate alternatives")
@@ -320,10 +461,10 @@ unittest
     {
         with (TestGrammarBuilder())
         {
-            rule("Start: Item _1");
-            rule("Item: token");
-            rule("_1:");
-            rule("Item: token");
+            rule("Start", "Item _1");
+            rule("Item", "token");
+            rule("_1");
+            rule("Item", "token");
 
             return grammar;
         }
@@ -347,7 +488,7 @@ unittest
     {
         with (TestGrammarBuilder())
         {
-            rule("Start: token");
+            rule("Start", "token");
             lexical(name);
 
             auto error = collectException!GrammarBuilderException(grammar);

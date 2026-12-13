@@ -13,7 +13,7 @@ import std.algorithm;
 import std.bitmanip : BitArray;
 import std.range;
 
-version (unittest) import gamma.grammar.TestGrammarBuilder : symbolByName, TestGrammarBuilder;
+version (unittest) import gamma.grammar.TestGrammarBuilder : symbol, TestGrammarBuilder;
 
 // Requires a (converted) grammar without EBNF expressions. Nonterminals without
 // rules are unproductive and non-nullable, but can still be reachable.
@@ -551,7 +551,7 @@ unittest
     {
         with (TestGrammarBuilder())
         {
-            rule("S: a");
+            rule("S", "a");
             nonterminal("Unused");
 
             return grammar;
@@ -560,8 +560,8 @@ unittest
 
     with (new GrammarProperties(testGrammar))
     {
-        auto start = grammar.symbolByName("S");
-        auto unused = grammar.symbolByName("Unused");
+        auto start = grammar.symbol("S");
+        auto unused = grammar.symbol("Unused");
 
         assert(!isStrongNullable(start));
         assert(isProductive(start));
@@ -580,8 +580,8 @@ unittest
     {
         with (TestGrammarBuilder())
         {
-            rule("S: a");
-            rule("S: Missing");
+            rule("S", "a");
+            rule("S", "Missing");
 
             return grammar;
         }
@@ -589,8 +589,8 @@ unittest
 
     with (new GrammarProperties(testGrammar))
     {
-        auto start = grammar.symbolByName("S");
-        auto missing = grammar.symbolByName("Missing");
+        auto start = grammar.symbol("S");
+        auto missing = grammar.symbol("Missing");
 
         assert(!isStrongNullable(start));
         assert(isProductive(start));
@@ -609,9 +609,9 @@ unittest
     {
         with (TestGrammarBuilder())
         {
-            rule("A: A");
-            rule("B:");
-            rule("B: B");
+            rule("A", "A");
+            rule("B");
+            rule("B", "B");
 
             return grammar;
         }
@@ -619,15 +619,15 @@ unittest
 
     with (new GrammarProperties(testGrammar))
     {
-        assert(!isNullable(grammar.symbolByName("A")));
-        assert(isNullable(grammar.symbolByName("B")));
-        assert(isStrongNullable(grammar.symbolByName("B")));
+        assert(!isNullable(grammar.symbol("A")));
+        assert(isNullable(grammar.symbol("B")));
+        assert(isStrongNullable(grammar.symbol("B")));
 
-        assert(!isProductive(grammar.symbolByName("A")));
-        assert(isProductive(grammar.symbolByName("B")));
+        assert(!isProductive(grammar.symbol("A")));
+        assert(isProductive(grammar.symbol("B")));
 
-        assert(isReachable(grammar.symbolByName("A")));
-        assert(!isReachable(grammar.symbolByName("B")));
+        assert(isReachable(grammar.symbol("A")));
+        assert(!isReachable(grammar.symbol("B")));
 
         assert(!isReduced);
     }
@@ -640,12 +640,12 @@ unittest
     {
         with (TestGrammarBuilder())
         {
-            rule("G: E equals E");
-            rule("G: f");
-            rule("E: T");
-            rule("E: E plus T");
-            rule("T: f");
-            rule("T: T times f");
+            rule("G", "E equals E");
+            rule("G", "f");
+            rule("E", "T");
+            rule("E", "E plus T");
+            rule("T", "f");
+            rule("T", "T times f");
 
             return grammar;
         }
@@ -653,29 +653,29 @@ unittest
 
     with (new GrammarProperties(testGrammar))
     {
-        assert(!isNullable(grammar.symbolByName("G")));
-        assert(!isNullable(grammar.symbolByName("E")));
-        assert(!isNullable(grammar.symbolByName("T")));
-        assert(!isNullable(grammar.symbolByName("f")));
-        assert(!isNullable(grammar.symbolByName("equals")));
-        assert(!isNullable(grammar.symbolByName("plus")));
-        assert(!isNullable(grammar.symbolByName("times")));
+        assert(!isNullable(grammar.symbol("G")));
+        assert(!isNullable(grammar.symbol("E")));
+        assert(!isNullable(grammar.symbol("T")));
+        assert(!isNullable(grammar.symbol("f")));
+        assert(!isNullable(grammar.symbol("equals")));
+        assert(!isNullable(grammar.symbol("plus")));
+        assert(!isNullable(grammar.symbol("times")));
 
-        assert(isProductive(grammar.symbolByName("G")));
-        assert(isProductive(grammar.symbolByName("E")));
-        assert(isProductive(grammar.symbolByName("T")));
-        assert(isProductive(grammar.symbolByName("f")));
-        assert(isProductive(grammar.symbolByName("equals")));
-        assert(isProductive(grammar.symbolByName("plus")));
-        assert(isProductive(grammar.symbolByName("times")));
+        assert(isProductive(grammar.symbol("G")));
+        assert(isProductive(grammar.symbol("E")));
+        assert(isProductive(grammar.symbol("T")));
+        assert(isProductive(grammar.symbol("f")));
+        assert(isProductive(grammar.symbol("equals")));
+        assert(isProductive(grammar.symbol("plus")));
+        assert(isProductive(grammar.symbol("times")));
 
-        assert(isReachable(grammar.symbolByName("G")));
-        assert(isReachable(grammar.symbolByName("E")));
-        assert(isReachable(grammar.symbolByName("T")));
-        assert(isReachable(grammar.symbolByName("f")));
-        assert(isReachable(grammar.symbolByName("equals")));
-        assert(isReachable(grammar.symbolByName("plus")));
-        assert(isReachable(grammar.symbolByName("times")));
+        assert(isReachable(grammar.symbol("G")));
+        assert(isReachable(grammar.symbol("E")));
+        assert(isReachable(grammar.symbol("T")));
+        assert(isReachable(grammar.symbol("f")));
+        assert(isReachable(grammar.symbol("equals")));
+        assert(isReachable(grammar.symbol("plus")));
+        assert(isReachable(grammar.symbol("times")));
 
         assert(isReduced);
     }

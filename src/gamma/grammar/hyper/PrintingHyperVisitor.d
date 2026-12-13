@@ -9,16 +9,22 @@ import gamma.grammar.Alternative;
 import gamma.grammar.Grammar;
 import gamma.grammar.hyper.Group;
 import gamma.grammar.hyper.HyperGrammar;
+import gamma.grammar.hyper.HyperLhsNode : HyperLhsNode;
 import gamma.grammar.hyper.HyperVisitor;
 import gamma.grammar.hyper.Option;
 import gamma.grammar.hyper.Params;
 import gamma.grammar.hyper.Repetition;
 import gamma.grammar.hyper.RepetitionAlternative;
 import gamma.grammar.Node;
-import gamma.grammar.Nonterminal;
 import gamma.grammar.Rule;
 import gamma.grammar.SymbolNode;
 import std.range;
+
+version (unittest)
+{
+    import diff : diff;
+    import std.string : outdent, stripLeft;
+}
 
 public string toPrettyString(Grammar grammar)
 {
@@ -46,16 +52,15 @@ public string toPrettyString(HyperGrammar hyperGrammar)
 unittest
 {
     import gamma.grammar.TestGrammarBuilder : TestGrammarBuilder;
-    import std.string : outdent, stripLeft;
 
     auto testGrammar()
     {
         with (TestGrammarBuilder())
         {
-            rule("A: A");
-            rule("A:");
-            rule("B:");
-            rule("B: B");
+            rule("A", "A");
+            rule("A");
+            rule("B");
+            rule("B", "B");
 
             return grammar;
         }
@@ -71,7 +76,34 @@ unittest
             B.
         `.outdent.stripLeft;
 
-    assert(testGrammar.toPrettyString == expected);
+    const actual = testGrammar.toPrettyString;
+
+    assert(actual == expected, "\n" ~ diff(expected, actual));
+}
+
+@("pretty printing preserves terminal delimiters and spaces in affix forms")
+unittest
+{
+    import gamma.grammar.hyper.TestHyperGrammarBuilder : TestHyperGrammarBuilder;
+
+    auto testGrammar()
+    {
+        with (TestHyperGrammarBuilder())
+        {
+            signature("Start", "<+ Tree>");
+            rule("Start<Tree.inc(Tree.zero)>", "a");
+
+            return hyperGrammar;
+        }
+    }
+
+    const expected = `
+        Start <+ 'Tree.inc' '(' 'Tree.zero' ')': Tree>:
+            'a'.
+        `.outdent.stripLeft;
+    const actual = testGrammar.toPrettyString;
+
+    assert(actual == expected, "\n" ~ diff(expected, actual));
 }
 
 public auto printingHyperVisitor(Writer)(Writer writer, Term[][] termsByKey = null)
@@ -106,8 +138,6 @@ private class PrintingHyperVisitor(Writer) : HyperVisitor
 
     public void visit(Alternative alternative)
     {
-        import gamma.grammar.hyper.HyperLhsNode : HyperLhsNode;
-
         if (auto lhs = cast(HyperLhsNode) alternative.lhs)
             if (lhs.params !is null)
             {
@@ -141,10 +171,9 @@ private class PrintingHyperVisitor(Writer) : HyperVisitor
 
     public void visit(Rule rule)
     {
-        import gamma.grammar.hyper.HyperLhsNode : HyperLhsNode;
+        const name = rule.lhs.nonterminal.toString;
 
-        const name = rule.alternatives.front.lhs.nonterminal.toString;
-
+        this.indentation = "    ";
         foreach (alternative; rule.alternatives)
         {
             auto lhs = cast(HyperLhsNode) alternative.lhs;
@@ -156,40 +185,12 @@ private class PrintingHyperVisitor(Writer) : HyperVisitor
                 printFormalParams(lhs.signature, lhs.params);
             }
             this.writer.put(":");
-            this.indentation = null;
-            printSingleAlternativeBody(alternative);
-        }
-    }
-
-    private void printSingleAlternativeBody(Alternative alternative)
-    {
-        import gamma.grammar.hyper.HyperSymbolNode : HyperSymbolNode;
-
-        // suppress the lhs params — already printed before the colon
-        const indentation = this.indentation;
-
-        scope (exit)
-            this.indentation = indentation;
-
-        this.indentation ~= "    ";
-        if (!alternative.rhs.empty)
-        {
-            this.writer.put("\n");
-            this.writer.put(this.indentation);
-            foreach (i, node; alternative.rhs)
+            foreach (node; alternative.rhs)
             {
-                if (i > 0)
-                {
-                    this.writer.put("\n");
-                    this.writer.put(this.indentation);
-                }
+                this.writer.put("\n    ");
                 node.accept(this);
             }
-            this.writer.put(".\n");
-        }
-        else
-        {
-            this.writer.put(" .\n");
+            this.writer.put(alternative.rhs.empty ? " .\n" : ".\n");
         }
     }
 
@@ -209,8 +210,6 @@ private class PrintingHyperVisitor(Writer) : HyperVisitor
 
     public void visit(Option option)
     {
-        import gamma.grammar.hyper.HyperLhsNode : HyperLhsNode;
-
         if (option.params !is null)
         {
             printParams(option.params);
@@ -232,8 +231,6 @@ private class PrintingHyperVisitor(Writer) : HyperVisitor
 
     public void visit(Repetition repetition)
     {
-        import gamma.grammar.hyper.HyperLhsNode : HyperLhsNode;
-
         if (repetition.params !is null)
         {
             printParams(repetition.params);
@@ -274,7 +271,7 @@ private class PrintingHyperVisitor(Writer) : HyperVisitor
         {
             if (i > 0)
                 this.writer.put(", ");
-            this.writer.write(term);
+            this.writer.writeAffixForm(term);
         }
         this.writer.put(">");
     }
@@ -285,19 +282,22 @@ private class PrintingHyperVisitor(Writer) : HyperVisitor
     {
         const key = params.key;
         auto terms = (key < this.termsByKey.length) ? this.termsByKey[key] : null;
+        auto parameters = lockstep(iota(size_t.max), signature.direction, signature.domains, terms);
 
-        this.writer.put("<");
-        foreach (i, direction, domain, term; lockstep(iota(size_t.max), signature.direction, signature.domains, terms))
+        with (this.writer)
         {
-            if (i > 0)
-                this.writer.put(", ");
-            this.writer.put((direction == Direction.input) ? "-" : "+");
-            this.writer.put(" ");
-            this.writer.write(term);
-            this.writer.put(": ");
-            this.writer.put(domain.toString);
+            put("<");
+            foreach (i, direction, domain, term; parameters)
+            {
+                if (i > 0)
+                    put(", ");
+                put(direction == Direction.input ? "- " : "+ ");
+                this.writer.writeAffixForm(term);
+                put(": ");
+                put(domain.toString);
+            }
+            put(">");
         }
-        this.writer.put(">");
     }
 
     private void printHyperExpr(Alternative[] alternatives)
@@ -334,8 +334,6 @@ private class PrintingHyperVisitor(Writer) : HyperVisitor
 
 private bool hasContent(Alternative alternative)
 {
-    import gamma.grammar.hyper.HyperLhsNode : HyperLhsNode;
-
     if (!alternative.rhs.empty)
         return true;
     if (auto lhs = cast(HyperLhsNode) alternative.lhs)
@@ -347,41 +345,39 @@ private bool hasContent(Alternative alternative)
     return false;
 }
 
-private void write(Writer)(Writer writer, Term term)
+/// Writes an affix form with the chosen separator and terminal representation.
+package(gamma.grammar) void writeAffixForm(string separator = " ",
+    alias renderTerminal = terminal => terminal.toString, Writer)(ref Writer writer, Term term)
 {
-    if (auto variable = cast(Variable) term)
+    import gamma.grammar.Terminal : Terminal;
+
+    if (const variable = cast(Variable) term)
     {
-        writer.write(variable);
+        writer.put(variable.toString);
+        return;
     }
-    else if (auto composite = cast(Composite) term)
+
+    auto composite = cast(Composite) term;
+
+    assert(composite !is null);
+
+    auto terms = composite.terms;
+
+    foreach (rhsIndex, node; composite.alternative.rhs)
     {
-        auto terms = composite.terms;
+        auto symbol = cast(SymbolNode) node;
 
-        foreach (i, node; composite.alternative.rhs)
+        assert(symbol !is null);
+        if (rhsIndex > 0)
+            writer.put(separator);
+        if (const terminal = cast(Terminal) symbol.symbol)
+            writer.put(renderTerminal(terminal));
+        else
         {
-            if (i > 0)
-                writer.put(" ");
-
-            SymbolNode symbolNode = cast(SymbolNode) node;
-
-            if (cast(Nonterminal) symbolNode.symbol)
-            {
-                writer.write(terms.front);
-                terms.popFront;
-            }
-            else
-            {
-                writer.put(symbolNode.symbol.toString);
-            }
+            writer.writeAffixForm!(separator, renderTerminal)(terms.front);
+            terms.popFront;
         }
     }
-}
 
-private void write(Writer)(Writer writer, Variable variable)
-{
-    if (variable.unequal)
-        writer.put("!");
-    writer.put(variable.nonterminal.toString);
-    if (!variable.number.isNull)
-        writer.put(variable.number.get);
+    assert(terms.empty);
 }

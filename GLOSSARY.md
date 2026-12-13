@@ -10,6 +10,7 @@ A nonterminal that recognizes one lexical token in source input.
 
 **Starred nonterminal**:
 A nonterminal explicitly marked with `*` in a grammar declaration.
+_Avoid_: Lexical root
 
 **Terminal**:
 A literal token written in the grammar and matched directly in source input.

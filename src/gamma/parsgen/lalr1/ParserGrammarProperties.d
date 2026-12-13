@@ -117,12 +117,12 @@ unittest
     {
         with (TestGrammarBuilder())
         {
-            rule("G: E equals E");
-            rule("G: f");
-            rule("E: T");
-            rule("E: E add T");
-            rule("T: f");
-            rule("T: T mul f");
+            rule("G", "E equals E");
+            rule("G", "f");
+            rule("E", "T");
+            rule("E", "E add T");
+            rule("T", "f");
+            rule("T", "T mul f");
 
             return grammar;
         }

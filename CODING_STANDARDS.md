@@ -13,7 +13,7 @@ Apply these rules to new and substantially changed code in `src/gamma/`. In `src
 - Use `PascalCase` for types and `camelCase` for functions, methods, and locals. Keep one primary type per matching file.
 - Use `camelCase` for private fields. Use `this.` to distinguish a field from a local or parameter; add a trailing underscore only when it distinguishes a field from its accessor.
 - Spell domain names in full: `nonterminal`, `alternative`, and `operator`. `lhs`, `rhs`, and `eag` are established exceptions.
-- Name primitive values by their domain and unit. In particular, an index must say what it indexes, such as `lexicalRootIndex`; introduce a small domain type when the value crosses a module boundary.
+- Name primitive values by their domain and unit. In particular, an index must say what it indexes, such as `nonterminalIndex`; introduce a small domain type when the value crosses a module boundary.
 - Name mappings for their direction, such as `helpersByTerminal`. Prefer a direct relation or a well-named set over a predicate that scans a mapping to rediscover the relation.
 - Prefer a well-named helper to a comment that narrates a block. Use newspaper order: place a function or type below its last use.
 - Separate groups of declarations from statements with blank lines, both before and after the declarations. This also applies when a declaration follows a complete control-flow statement, including its body.
@@ -29,7 +29,7 @@ Apply these rules to new and substantially changed code in `src/gamma/`. In `src
 - Use standard-library character classification functions instead of comparisons against character ranges.
 - Prefer `.front` to `[0]` when accessing the first element of a range.
 - Prefer `.empty` to `.length == 0` or `.length != 0` when checking whether a range has elements.
-- Keep imports sorted. Use a selective local import (`import module : name;`) in the narrowest scope that needs it; keep shared dependencies at module scope.
+- Import each name at the narrowest scope that needs it. If only one function uses a name, put the selective import (`import module : name;`) inside that function. If several functions use the name, import it once at module scope.
 - Model alternatives with polymorphism, templates, interfaces, or `std.sumtype` before reaching for `cast`. A remaining cast must immediately establish its invariant: bind and validate the outer node before casting its payload.
 - Initialize mutable locals explicitly. Represent boolean modes with a `std.typecons.Flag` parameter and `Yes` or `No`, rather than a bare boolean argument.
 - Keep correlated metadata together at module boundaries. When the same group of fields repeatedly crosses a boundary, introduce a focused metadata type.

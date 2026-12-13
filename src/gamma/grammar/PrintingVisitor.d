@@ -90,6 +90,7 @@ private class PrintingVisitor(Writer) : Visitor
 @("pretty printing")
 unittest
 {
+    import diff : diff;
     import gamma.grammar.TestGrammarBuilder : TestGrammarBuilder;
     import std.string : outdent, stripLeft;
 
@@ -97,10 +98,10 @@ unittest
     {
         with (TestGrammarBuilder())
         {
-            rule("A: A");
-            rule("A:");
-            rule("B:");
-            rule("B: B");
+            rule("A", "A");
+            rule("A");
+            rule("B");
+            rule("B", "B");
 
             return grammar;
         }
@@ -115,5 +116,7 @@ unittest
           | B.
         `.outdent.stripLeft;
 
-    assert(testGrammar.toPrettyString == expected);
+    const actual = testGrammar.toPrettyString;
+
+    assert(actual == expected, "\n" ~ diff(expected, actual));
 }

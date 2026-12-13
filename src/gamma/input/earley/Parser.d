@@ -18,6 +18,8 @@ import gamma.input.earley.ItemSet;
 import gamma.util.Position;
 import std.range;
 
+version (unittest) import gamma.input.earley.TestAffixForm : affixForm;
+
 /**
  * If the item is of the form [ <i>B</i> &rarr; &beta; &bull;, <i>k</i> ] then for each item [ <i>A</i> &rarr;
  * &alpha; &bull; <i>B</i> &gamma;, <i>j</i> ] in the Earley set denoted by <i>k</i> an item [ <i>A</i> &rarr;
@@ -122,8 +124,6 @@ public class Parser
 @("parse affix form")
 unittest
 {
-    import gamma.input.earley.AffixForm : affixForm;
-
     auto grammar = testGrammar;
     const term = new Parser(grammar)
         .parse(grammar.startSymbol, grammar.affixForm("a S b"));
@@ -135,8 +135,6 @@ unittest
 @("parse single variable")
 unittest
 {
-    import gamma.input.earley.AffixForm : affixForm;
-
     auto grammar = testGrammar;
     const term = new Parser(grammar)
         .parse(grammar.startSymbol, grammar.affixForm("!S1"));
@@ -148,8 +146,6 @@ unittest
 @("parse syntax error")
 unittest
 {
-    import gamma.input.earley.AffixForm : affixForm;
-
     auto grammar = testGrammar;
     const term = new Parser(grammar)
         .parse(grammar.startSymbol, grammar.affixForm("b"));
@@ -163,8 +159,8 @@ version (unittest) private auto testGrammar()
 
     with (TestGrammarBuilder())
     {
-        rule("S:");
-        rule("S: a S b");
+        rule("S");
+        rule("S", "a S b");
 
         return grammar;
     }
