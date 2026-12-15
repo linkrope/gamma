@@ -20,12 +20,6 @@ import gamma.grammar.Rule;
 import gamma.grammar.SymbolNode;
 import std.range;
 
-version (unittest)
-{
-    import diff : diff;
-    import std.string : outdent, stripLeft;
-}
-
 public string toPrettyString(Grammar grammar)
 {
     import std.array : appender;
@@ -51,7 +45,9 @@ public string toPrettyString(HyperGrammar hyperGrammar)
 @("pretty printing")
 unittest
 {
+    import diff : diff;
     import gamma.grammar.TestGrammarBuilder : TestGrammarBuilder;
+    import std.string : outdent, stripLeft;
 
     auto testGrammar()
     {
@@ -78,13 +74,15 @@ unittest
 
     const actual = testGrammar.toPrettyString;
 
-    assert(actual == expected, "\n" ~ diff(expected, actual));
+    assert(actual == expected, '\n' ~ diff(expected, actual));
 }
 
 @("pretty printing preserves terminal delimiters and spaces in affix forms")
 unittest
 {
+    import diff : diff;
     import gamma.grammar.hyper.TestHyperGrammarBuilder : TestHyperGrammarBuilder;
+    import std.string : outdent, stripLeft;
 
     auto testGrammar()
     {
@@ -103,7 +101,7 @@ unittest
         `.outdent.stripLeft;
     const actual = testGrammar.toPrettyString;
 
-    assert(actual == expected, "\n" ~ diff(expected, actual));
+    assert(actual == expected, '\n' ~ diff(expected, actual));
 }
 
 public auto printingHyperVisitor(Writer)(Writer writer, Term[][] termsByKey = null)
@@ -284,20 +282,17 @@ private class PrintingHyperVisitor(Writer) : HyperVisitor
         auto terms = (key < this.termsByKey.length) ? this.termsByKey[key] : null;
         auto parameters = lockstep(iota(size_t.max), signature.direction, signature.domains, terms);
 
-        with (this.writer)
+        this.writer.put("<");
+        foreach (i, direction, domain, term; parameters)
         {
-            put("<");
-            foreach (i, direction, domain, term; parameters)
-            {
-                if (i > 0)
-                    put(", ");
-                put(direction == Direction.input ? "- " : "+ ");
-                this.writer.writeAffixForm(term);
-                put(": ");
-                put(domain.toString);
-            }
-            put(">");
+            if (i > 0)
+                this.writer.put(", ");
+            this.writer.put(direction == Direction.input ? "- " : "+ ");
+            this.writer.writeAffixForm(term);
+            this.writer.put(": ");
+            this.writer.put(domain.toString);
         }
+        this.writer.put(">");
     }
 
     private void printHyperExpr(Alternative[] alternatives)
@@ -363,12 +358,12 @@ package(gamma.grammar) void writeAffixForm(string separator = " ",
 
     auto terms = composite.terms;
 
-    foreach (rhsIndex, node; composite.alternative.rhs)
+    foreach (i, node; composite.alternative.rhs)
     {
         auto symbol = cast(SymbolNode) node;
 
         assert(symbol !is null);
-        if (rhsIndex > 0)
+        if (i > 0)
             writer.put(separator);
         if (const terminal = cast(Terminal) symbol.symbol)
             writer.put(renderTerminal(terminal));

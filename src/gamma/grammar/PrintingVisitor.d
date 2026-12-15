@@ -118,5 +118,5 @@ unittest
 
     const actual = testGrammar.toPrettyString;
 
-    assert(actual == expected, "\n" ~ diff(expected, actual));
+    assert(actual == expected, '\n' ~ diff(expected, actual));
 }

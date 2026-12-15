@@ -3,7 +3,7 @@ module gamma.input.earley.TestAffixForm;
 import gamma.grammar.Grammar : Grammar;
 import gamma.grammar.Nonterminal : Nonterminal;
 import gamma.grammar.SymbolNode : SymbolNode;
-import gamma.grammar.TestGrammarBuilder : GrammarBuilderException, symbol, TestGrammarLexer, Token;
+import gamma.grammar.TestGrammarBuilder;
 import gamma.grammar.affixes.Variable : Variable;
 import gamma.input.earley.AffixForm : AffixForm;
 import std.range : drop, empty;
@@ -13,7 +13,6 @@ import std.string : lineSplitter;
 AffixForm affixForm(Grammar grammar, string line)
 in (line.lineSplitter.drop(1).empty)
 {
-    import std.exception : enforce;
     import std.format : format;
     import std.typecons : Nullable;
 
@@ -42,7 +41,7 @@ in (line.lineSplitter.drop(1).empty)
             if (unequal)
                 lexer.popFront;
 
-            enforce!GrammarBuilderException(lexer.front.isNonterminal,
+            assert(lexer.front.isNonterminal,
                 diagnostic("expected variable after '!'"));
 
             const token = lexer.front;
@@ -66,7 +65,7 @@ in (line.lineSplitter.drop(1).empty)
         {
             const reason = format!"expected terminal or variable, but got '%s'"(lexer.front.text);
 
-            throw new GrammarBuilderException(diagnostic(reason));
+            assert(0, diagnostic(reason));
         }
     }
     return new AffixForm(symbolNodes, variables, lexer.position);
@@ -75,10 +74,11 @@ in (line.lineSplitter.drop(1).empty)
 @("reject missing variable after unequal")
 unittest
 {
+    import core.exception : AssertError;
     import std.algorithm : canFind;
     import std.exception : collectException;
 
-    const error = collectException!GrammarBuilderException(testGrammar.affixForm("!"));
+    const error = collectException!AssertError(testGrammar.affixForm("!"));
 
     assert(error !is null && error.msg.canFind("expected variable after '!'"));
 }
@@ -86,10 +86,11 @@ unittest
 @("report unexpected token in affix form")
 unittest
 {
+    import core.exception : AssertError;
     import std.algorithm : canFind;
     import std.exception : collectException;
 
-    const error = collectException!GrammarBuilderException(testGrammar.affixForm("?"));
+    const error = collectException!AssertError(testGrammar.affixForm("?"));
 
     assert(error !is null && error.msg.canFind("expected terminal or variable, but got '?'"));
 }

@@ -1,4 +1,4 @@
-module gamma.grammar.hyper.CanonicalGrammar;
+module gamma.grammar.hyper.GrammarDiff;
 
 import gamma.grammar.Alternative : Alternative;
 import gamma.grammar.Grammar : Grammar;
@@ -11,48 +11,47 @@ import gamma.grammar.hyper.Params : Params;
 import std.format : format;
 import std.string : join;
 
-/// Compare plain grammars.
-public void assertEqual(Grammar actual, Grammar expected,
-    string file = __FILE__, size_t line = __LINE__)
+/**
+ * Return an empty string for matching plain grammars, or a line diff with
+ * expected lines marked '-' and actual lines marked '+'.
+ * Meta grammars can be compared without a start symbol.
+ */
+public string diff(Grammar actual, Grammar expected)
 {
-    assertEqualText(canonical(actual), canonical(expected), file, line);
+    return diffText(actual.canonical, expected.canonical);
 }
 
-/// Compare lowered hyper grammars, including their starred nonterminals.
-public void assertEqual(HyperGrammar actual, HyperGrammar expected,
-    string file = __FILE__, size_t line = __LINE__)
+/// Return the same diff for lowered hyper grammars, including their affixes.
+public string diff(HyperGrammar actual, HyperGrammar expected)
 {
-    assertEqualText(canonical(actual), canonical(expected), file, line);
+    return diffText(actual.canonical, expected.canonical);
 }
 
-private void assertEqualText(string actual, string expected, string file, size_t line)
+private string diffText(string actual, string expected)
 {
-    import core.exception : AssertError;
+    import diff : diff;
 
-    if (actual != expected)
-    {
-        import diff : diff;
+    if (actual == expected)
+        return "";
 
-        throw new AssertError(format!"grammars differ (expected - / actual +):\n%s"(
-                diff(expected, actual)), file, line);
-    }
+    return diff(expected, actual);
 }
 
 public string canonical(Grammar grammar)
 in (grammar !is null && grammar.isPlain
-    && grammar.startSymbol !is null && grammar.ruleOf(grammar.startSymbol) !is null)
+    && (grammar.startSymbol is null || grammar.ruleOf(grammar.startSymbol) !is null))
 {
-    return canonicalGrammar(grammar, null);
+    return canonicalText(grammar, null);
 }
 
 public string canonical(HyperGrammar grammar)
 in (grammar !is null && grammar.grammar.isPlain
     && grammar.startSymbol !is null && grammar.grammar.ruleOf(grammar.startSymbol) !is null)
 {
-    return canonicalGrammar(grammar.grammar, grammar);
+    return canonicalText(grammar.grammar, grammar);
 }
 
-private string canonicalGrammar(Grammar grammar, HyperGrammar hyperGrammar)
+private string canonicalText(Grammar grammar, HyperGrammar hyperGrammar)
 {
     import std.algorithm : sort;
     import std.range : chain;

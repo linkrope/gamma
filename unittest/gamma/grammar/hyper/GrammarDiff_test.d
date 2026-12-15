@@ -1,9 +1,10 @@
-module gamma.grammar.hyper.CanonicalGrammar_test;
+module gamma.grammar.hyper.GrammarDiff_test;
 
 import gamma.grammar.TestGrammarBuilder : TestGrammarBuilder;
-import gamma.grammar.hyper.CanonicalGrammar : canonical;
+import gamma.grammar.hyper.GrammarDiff : canonical, diff;
 import gamma.grammar.hyper.TestHyperGrammarBuilder : TestHyperGrammarBuilder;
 import gamma.input.epsilang.fixture : fixture;
+import std.range : empty;
 import std.string : outdent, strip;
 
 @("plain and affix-free hyper grammars have the same canonical text")
@@ -62,7 +63,7 @@ unittest
     assert(canonical(plainGrammar) == canonical(testGrammar));
 }
 
-@("canonical text ignores rule, alternative, and declaration order")
+@("grammar diff is empty when only rule, alternative, and declaration order differ")
 unittest
 {
     auto actual()
@@ -95,7 +96,7 @@ unittest
         }
     }
 
-    assert(canonical(actual) == canonical(expected));
+    assert(diff(actual, expected).empty);
 }
 
 @("canonical text puts the start rule before other rules")
@@ -153,7 +154,7 @@ unittest
 
         const withoutStar = canonical(grammar);
 
-        lexical("A");
+        starred("A");
 
         assert(canonical(grammar) != withoutStar);
     }
@@ -277,13 +278,10 @@ unittest
     assert(canonical(testGrammar("'Ä'")) != canonical(testGrammar("Ä")));
 }
 
-@("comparison reports the expected and actual rule lines")
+@("grammar diff reports the expected and actual rule lines")
 unittest
 {
-    import core.exception : AssertError;
-    import gamma.grammar.hyper.CanonicalGrammar : assertEqual;
     import std.algorithm : any, canFind, startsWith;
-    import std.exception : collectException;
     import std.string : splitLines;
 
     auto testGrammar(string rhs)
@@ -298,11 +296,7 @@ unittest
 
     auto actual = testGrammar("actual");
     auto expected = testGrammar("expected");
-    const error = collectException!AssertError(assertEqual(actual, expected));
-
-    assert(error !is null);
-
-    const lines = error.msg.splitLines;
+    const lines = diff(actual, expected).splitLines;
 
     assert(lines.any!(line => line.startsWith("-") && line.canFind("S") && line.canFind("expected")));
     assert(lines.any!(line => line.startsWith("+") && line.canFind("S") && line.canFind("actual")));

@@ -1,8 +1,9 @@
 module gamma.grammar.hyper.EBNFConverter_test;
 
-import gamma.grammar.hyper.CanonicalGrammar : assertEqual;
+import gamma.grammar.hyper.GrammarDiff : diff;
 import gamma.grammar.hyper.TestHyperGrammarBuilder : TestHyperGrammarBuilder;
 import gamma.input.epsilang.fixture : fixture;
+import std.range : empty;
 import std.string : outdent, strip;
 
 @("convert a direct EBNF group")
@@ -31,7 +32,9 @@ unittest
     {
         parse(source).pass;
 
-        assertEqual(hyperGrammar.plainHyperGrammar, expected);
+        const difference = diff(hyperGrammar.plainHyperGrammar, expected);
+
+        assert(difference.empty, '\n' ~ difference);
     }
 }
 
@@ -63,7 +66,9 @@ unittest
     {
         parse(source).pass;
 
-        assertEqual(hyperGrammar.plainHyperGrammar, expected);
+        const difference = diff(hyperGrammar.plainHyperGrammar, expected);
+
+        assert(difference.empty, '\n' ~ difference);
     }
 }
 
@@ -94,7 +99,9 @@ unittest
     {
         parse(source).pass;
 
-        assertEqual(hyperGrammar.plainHyperGrammar, expected);
+        const difference = diff(hyperGrammar.plainHyperGrammar, expected);
+
+        assert(difference.empty, '\n' ~ difference);
     }
 }
 
@@ -127,7 +134,9 @@ unittest
     {
         parse(source).pass;
 
-        assertEqual(hyperGrammar.plainHyperGrammar, expected);
+        const difference = diff(hyperGrammar.plainHyperGrammar, expected);
+
+        assert(difference.empty, '\n' ~ difference);
     }
 }
 
@@ -158,7 +167,9 @@ unittest
     {
         parse(source).pass;
 
-        assertEqual(hyperGrammar.plainHyperGrammar, expected);
+        const difference = diff(hyperGrammar.plainHyperGrammar, expected);
+
+        assert(difference.empty, '\n' ~ difference);
     }
 }
 
@@ -191,7 +202,9 @@ unittest
     {
         parse(source).pass;
 
-        assertEqual(hyperGrammar.plainHyperGrammar, expected);
+        const difference = diff(hyperGrammar.plainHyperGrammar, expected);
+
+        assert(difference.empty, '\n' ~ difference);
     }
 }
 
@@ -214,7 +227,7 @@ unittest
             rule("Start", "Word");
             rule("Word");
             rule("Word", "a");
-            lexical("Word");
+            starred("Word");
 
             return hyperGrammar;
         }
@@ -226,7 +239,9 @@ unittest
 
         auto meta = parser.buildMetaGrammar;
 
+        const difference = diff(hyperGrammar.plainHyperGrammar, expected);
+
         assert(meta.nonterminals.front in meta.starredNonterminals);
-        assertEqual(hyperGrammar.plainHyperGrammar, expected);
+        assert(difference.empty, '\n' ~ difference);
     }
 }
