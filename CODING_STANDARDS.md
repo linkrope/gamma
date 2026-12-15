@@ -6,7 +6,7 @@ This is the source of truth for review standards. Read it before changing D code
 
 Use the [D Style](https://dlang.org/dstyle.html) as the baseline and the [D language specification](https://dlang.org/spec/spec.html) for language semantics. These gamma-specific rules take precedence where they are more specific. `dscanner.ini` is the source of truth for mechanically checked style.
 
-Apply these rules to new and substantially changed code in `src/gamma/`. In `src/epsilon/`, preserve the local legacy style unless the change is already a contained modernization.
+Apply these rules to new and substantially changed code in `src/gamma/` and `unittest/`. In `src/epsilon/`, preserve the local legacy style unless the change is already a contained modernization.
 
 ### Names and layout
 
@@ -50,5 +50,7 @@ Apply these rules to new and substantially changed code in `src/gamma/`. In `src
 Review against a concrete change request, not just the diff. For an interactive session, treat the user’s requests as the temporary specification and account for every request in a traceability list: request, evidence, and status. Resolve or explicitly surface every open item before handoff.
 
 Review new code for the D conventions above, especially casts, range access, stable local bindings, domain names, mapping direction, and metadata boundaries. Report documented-standard breaches separately from design judgements.
+
+Before handing off D changes, run the style and formatting checks used by [CI](.github/workflows/actions-check.yml). Resolve findings in the changed code or report what remains.
 
 For a change that crosses grammar construction, table generation, generated code, and runtime, review the complete path and its generated-output coverage. Do not accept a passing compile as evidence that the path’s semantics are preserved.

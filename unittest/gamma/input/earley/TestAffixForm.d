@@ -1,11 +1,11 @@
 module gamma.input.earley.TestAffixForm;
 
-import gamma.grammar.Grammar : Grammar;
-import gamma.grammar.Nonterminal : Nonterminal;
-import gamma.grammar.SymbolNode : SymbolNode;
+import gamma.grammar.affixes.Variable;
+import gamma.grammar.Grammar;
+import gamma.grammar.Nonterminal;
+import gamma.grammar.SymbolNode;
 import gamma.grammar.TestGrammarBuilder;
-import gamma.grammar.affixes.Variable : Variable;
-import gamma.input.earley.AffixForm : AffixForm;
+import gamma.input.earley.AffixForm;
 import std.range : drop, empty;
 import std.string : lineSplitter;
 

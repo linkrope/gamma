@@ -1,13 +1,13 @@
 module gamma.grammar.hyper.GrammarDiff;
 
-import gamma.grammar.Alternative : Alternative;
-import gamma.grammar.Grammar : Grammar;
-import gamma.grammar.SymbolNode : SymbolNode;
-import gamma.grammar.affixes.Term : Term;
-import gamma.grammar.hyper.HyperGrammar : HyperGrammar;
-import gamma.grammar.hyper.HyperLhsNode : HyperLhsNode;
-import gamma.grammar.hyper.HyperSymbolNode : HyperSymbolNode;
-import gamma.grammar.hyper.Params : Params;
+import gamma.grammar.affixes.Term;
+import gamma.grammar.Alternative;
+import gamma.grammar.Grammar;
+import gamma.grammar.hyper.HyperGrammar;
+import gamma.grammar.hyper.HyperLhsNode;
+import gamma.grammar.hyper.HyperSymbolNode;
+import gamma.grammar.hyper.Params;
+import gamma.grammar.SymbolNode;
 import std.format : format;
 import std.string : join;
 
@@ -34,7 +34,7 @@ private string diffText(string actual, string expected)
     if (actual == expected)
         return "";
 
-    return diff(expected, actual);
+    return diff(expected: expected, actual: actual);
 }
 
 public string canonical(Grammar grammar)
@@ -48,7 +48,7 @@ public string canonical(HyperGrammar grammar)
 in (grammar !is null && grammar.grammar.isPlain
     && grammar.startSymbol !is null && grammar.grammar.ruleOf(grammar.startSymbol) !is null)
 {
-    return canonicalText(grammar.grammar, grammar);
+    return canonicalText(grammar.grammar, hyperGrammar: grammar);
 }
 
 private string canonicalText(Grammar grammar, HyperGrammar hyperGrammar)

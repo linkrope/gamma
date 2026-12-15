@@ -1,8 +1,8 @@
 module gamma.grammar.hyper.GrammarDiff_test;
 
-import gamma.grammar.TestGrammarBuilder : TestGrammarBuilder;
 import gamma.grammar.hyper.GrammarDiff : canonical, diff;
 import gamma.grammar.hyper.TestHyperGrammarBuilder : TestHyperGrammarBuilder;
+import gamma.grammar.TestGrammarBuilder : TestGrammarBuilder;
 import gamma.input.epsilang.fixture : fixture;
 import std.range : empty;
 import std.string : outdent, strip;

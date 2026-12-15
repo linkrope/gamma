@@ -5,7 +5,7 @@ targetPath ".dub"
 
 import std;
 
-private enum directories = ["src", "test"];
+private enum directories = ["src", "test", "unittest"];
 private enum defaultArguments = ["--styleCheck"];
 
 int main(string[] args)
