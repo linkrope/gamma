@@ -43,6 +43,7 @@ public struct LexerGrammar
 public LexerGrammar toLexerGrammar(EAG eag,
     Flag!"parsesLexicalNonterminals" parsesLexicalNonterminals = No.parsesLexicalNonterminals)
 {
+    import set : Set;
     import std.conv : to;
     import std.utf : byDchar;
 
@@ -63,16 +64,13 @@ public LexerGrammar toLexerGrammar(EAG eag,
     size_t[][Nonterminal] lexicalNonterminalOwners = null;
     Nonterminal[Terminal] helpersByTerminal = null;
     Nonterminal[Nonterminal] lexicalNonterminals = null;
-    bool[Nonterminal] starredNonterminals = eag.plainHyperGrammar.starredNonterminals;
-
-    if (parsesLexicalNonterminals)
-        starredNonterminals = null;
-
+    auto starredNonterminals = parsesLexicalNonterminals
+        ? Set!Nonterminal() : eag.plainHyperGrammar.starredNonterminals;
     auto properties = new GrammarProperties(eag.plainHyperGrammar, starredNonterminals);
 
-    foreach (nonterminal, isStarred; starredNonterminals)
+    foreach (nonterminal; starredNonterminals.byKey)
     {
-        if (isStarred && properties.isNullable(nonterminal))
+        if (properties.isNullable(nonterminal))
         {
             eag.plainHyperGrammar.ruleOf(nonterminal)
                 .lhs.position
@@ -89,12 +87,12 @@ public LexerGrammar toLexerGrammar(EAG eag,
     }
 
     void collectLexicalNonterminalOwners(Nonterminal source, size_t owner,
-        ref bool[Nonterminal] visited)
+        Set!Nonterminal visited = Set!Nonterminal())
     {
         if (source in visited)
             return;
 
-        visited[source] = true;
+        visited.add(source);
         lexicalNonterminalOwners[lexicalNonterminals[source]] ~= owner;
         foreach (alternative; eag.plainHyperGrammar.ruleOf(source).alternatives)
             foreach (node; alternative.rhs)
@@ -108,15 +106,8 @@ public LexerGrammar toLexerGrammar(EAG eag,
             }
     }
 
-    foreach (nonterminal, isStarred; starredNonterminals)
-    {
-        if (!isStarred)
-            continue;
-
-        bool[Nonterminal] visited = null;
-
-        collectLexicalNonterminalOwners(nonterminal, nonterminal.index, visited);
-    }
+    foreach (nonterminal; starredNonterminals.byKey)
+        collectLexicalNonterminalOwners(nonterminal, nonterminal.index);
 
     Nonterminal terminalHelper(Terminal terminal)
     {
@@ -147,7 +138,7 @@ public LexerGrammar toLexerGrammar(EAG eag,
         return helper;
     }
 
-    bool[Terminal] parserTerminals = null;
+    Set!Terminal parserTerminals;
 
     foreach (rule; eag.plainHyperGrammar.rules)
     {
@@ -157,7 +148,7 @@ public LexerGrammar toLexerGrammar(EAG eag,
         foreach (alternative; rule.alternatives)
             foreach (node; alternative.rhs)
                 if (auto terminal = cast(Terminal)(cast(SymbolNode) node).symbol)
-                    parserTerminals[terminal] = true;
+                    parserTerminals.add(terminal);
     }
 
     foreach (terminal; eag.plainHyperGrammar.terminals)
@@ -221,11 +212,8 @@ public LexerGrammar toLexerGrammar(EAG eag,
         }
     }
 
-    foreach (nonterminal, isStarred; starredNonterminals)
+    foreach (nonterminal; starredNonterminals.byKey)
     {
-        if (!isStarred)
-            continue;
-
         const Position position = eag.plainHyperGrammar.ruleOf(nonterminal).lhs.position;
         auto alternative = new Alternative(new LhsNode(candidate, position),
             [new SymbolNode(lexicalNonterminals[nonterminal], position)], position);

@@ -16,6 +16,7 @@ import gamma.grammar.Nonterminal;
 import gamma.grammar.Rule;
 import gamma.grammar.SymbolNode;
 import gamma.grammar.Terminal;
+import set : Set;
 import std.algorithm : each;
 import std.range;
 
@@ -40,7 +41,7 @@ private class EBNFConverter : HyperVisitor
 
     Nonterminal startSymbol;
 
-    bool[Nonterminal] starredNonterminals;
+    Set!Nonterminal starredNonterminals;
 
     LhsNode[] lhsStack;
 

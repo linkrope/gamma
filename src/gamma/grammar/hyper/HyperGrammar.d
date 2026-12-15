@@ -19,6 +19,7 @@ import gamma.grammar.Nonterminal;
 import gamma.grammar.Rule;
 import gamma.util.Position;
 import log : error;
+import set : Set;
 import std.range;
 
 /**
@@ -110,9 +111,9 @@ private struct SignatureCollector
 
     bool valid = true;
 
-    bool[Rule] visited;
+    Set!Rule visited;
 
-    bool[Rule] checkedReferences;
+    Set!Rule checkedReferences;
 
     Position[Nonterminal] positions;
 
@@ -130,7 +131,7 @@ private struct SignatureCollector
         if (rule in this.visited)
             return;
 
-        this.visited[rule] = true;
+        this.visited.add(rule);
 
         auto direct = rule.directOperator;
 
@@ -159,7 +160,7 @@ private struct SignatureCollector
         if (rule in this.checkedReferences)
             return;
 
-        this.checkedReferences[rule] = true;
+        this.checkedReferences.add(rule);
 
         auto direct = cast(AnonymousNonterminal) rule.lhs.nonterminal ? null : rule.directOperator;
 
@@ -236,7 +237,7 @@ private struct AffixVariableChecker
 
     private Signature[Nonterminal] signatures;
 
-    private bool[Rule] checkedRules;
+    private Set!Rule checkedRules;
 
     bool valid = true;
 
@@ -253,7 +254,7 @@ private struct AffixVariableChecker
         if (rule in this.checkedRules)
             return;
 
-        this.checkedRules[rule] = true;
+        this.checkedRules.add(rule);
 
         rule.alternatives.each!(alternative => check(alternative));
     }

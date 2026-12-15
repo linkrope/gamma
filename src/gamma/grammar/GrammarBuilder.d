@@ -8,6 +8,7 @@ import gamma.grammar.Rule;
 import gamma.grammar.Symbol;
 import gamma.grammar.SymbolNode;
 import gamma.grammar.Terminal;
+import set : Set;
 import std.range;
 
 public struct GrammarBuilder
@@ -22,13 +23,13 @@ public struct GrammarBuilder
 
     package(gamma.grammar) Alternative[][] alternativesMap;
 
-    private bool[Nonterminal] undefinedNonterminals;
+    private Set!Nonterminal undefinedNonterminals;
 
-    private bool[Nonterminal] starredNonterminals;
+    private Set!Nonterminal starredNonterminals;
 
     public void star(Nonterminal nonterminal)
     {
-        this.starredNonterminals[nonterminal] = true;
+        this.starredNonterminals.add(nonterminal);
     }
 
     public Nonterminal buildNonterminal(string representation)
@@ -44,7 +45,7 @@ public struct GrammarBuilder
             this.nonterminals ~= nonterminal;
             this.alternativesMap ~= null;
 
-            this.undefinedNonterminals[nonterminal] = true;
+            this.undefinedNonterminals.add(nonterminal);
         }
         return nonterminal;
     }

@@ -265,6 +265,8 @@ private class EAGBuilder
 
     private void buildHyper()
     {
+        import set : Set;
+
         if (this.eag.hyperEBNFGrammar is null)
             return;
 
@@ -272,11 +274,11 @@ private class EAGBuilder
 
         // A direct named EBNF definition uses the operator alternatives at the
         // named nonterminal, so its generated anonymous helper is omitted.
-        bool[Nonterminal] omittedDirectOperatorHelpers;
+        Set!Nonterminal omittedDirectOperatorHelpers;
 
         foreach (rule; this.eag.hyperEBNFGrammar.rules)
             if (auto op = rule.directNamedOperator)
-                omittedDirectOperatorHelpers[op.rule.lhs.nonterminal] = true;
+                omittedDirectOperatorHelpers.add(op.rule.lhs.nonterminal);
 
         // Pre-populate HNont entries in source order so anonymous IDs are stable.
         foreach (nonterminal; this.eag.hyperEBNFGrammar.nonterminals)
@@ -296,7 +298,7 @@ private class EAGBuilder
 
             this.hNont[gammaSym].IsToken =
                 this.hNont[gammaSym].IsToken ||
-                (nonterminal in starredNonterminals) !is null;
+                nonterminal in starredNonterminals;
 
             if (auto op = rule.directNamedOperator)
             {

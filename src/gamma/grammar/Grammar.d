@@ -4,6 +4,7 @@ import gamma.grammar.Nonterminal;
 import gamma.grammar.Rule;
 import gamma.grammar.Terminal;
 import gamma.grammar.Visitor;
+import set : Set;
 import std.range;
 
 public class Grammar
@@ -16,12 +17,12 @@ public class Grammar
 
     private Nonterminal startSymbol_;
 
-    private bool[Nonterminal] starredNonterminals_;
+    private Set!Nonterminal starredNonterminals_;
 
     private bool isPlain_;
 
     public this(Nonterminal[] nonterminals, Terminal[] terminals, Rule[] rules, Nonterminal startSymbol,
-        bool[Nonterminal] starredNonterminals = null)
+        Set!Nonterminal starredNonterminals = Set!Nonterminal.init)
     {
         import gamma.grammar.SymbolNode : SymbolNode;
         import std.algorithm : all;
@@ -67,7 +68,7 @@ public class Grammar
         return this.startSymbol_;
     }
 
-    public bool[Nonterminal] starredNonterminals()
+    public Set!Nonterminal starredNonterminals() const
     {
         return this.starredNonterminals_.dup;
     }

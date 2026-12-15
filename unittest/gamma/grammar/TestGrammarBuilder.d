@@ -447,7 +447,7 @@ static foreach (name; ["_", "_A", "_1a", "word", "Start!", "Tree١٢\u00A0_١"])
     @("declare and star unused nonterminal by exact name: " ~ name)
     unittest
     {
-        import std.range : front;
+        import std.range : walkLength;
 
         auto builder = TestGrammarBuilder();
 
@@ -460,9 +460,11 @@ static foreach (name; ["_", "_A", "_1a", "word", "Start!", "Tree١٢\u00A0_١"])
 
         with (builder.grammar)
         {
-            assert(starredNonterminals.length == 1);
+            auto roots = starredNonterminals.byKey;
 
-            auto nonterminal = starredNonterminals.byKey.front;
+            assert(roots.walkLength == 1);
+
+            auto nonterminal = roots.front;
 
             assert(nonterminal.toString == name);
             assert(ruleOf(nonterminal) is null);

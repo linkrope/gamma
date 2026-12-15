@@ -9,6 +9,7 @@ import gamma.grammar.Symbol;
 import gamma.grammar.SymbolNode;
 import gamma.grammar.Terminal;
 import log;
+import set : Set;
 import std.algorithm;
 import std.bitmanip : BitArray;
 import std.range;
@@ -24,7 +25,7 @@ public class GrammarProperties
      */
     private Grammar grammar_;
 
-    private bool[Nonterminal] tokens;
+    private Set!Nonterminal tokens;
 
     /**
      * A flag for each nonterminal which is true if the nonterminal produces the
@@ -70,11 +71,11 @@ public class GrammarProperties
 
     private BitArray lexicalNonterminals;
 
-    public this(Grammar grammar, bool[Nonterminal] tokens = null)
+    public this(Grammar grammar, Set!Nonterminal tokens = Set!Nonterminal.init)
     in (grammar.isPlain)
     {
         this.grammar_ = grammar;
-        this.tokens = tokens;
+        this.tokens = tokens.dup;
     }
 
     /**
@@ -451,9 +452,8 @@ public class GrammarProperties
         this.lexicalNonterminals = BitArray();
         this.lexicalNonterminals.length = this.grammar_.nonterminals.length;
 
-        foreach (nonterminal, value; this.tokens)
-            if (value)
-                traverseLexicalNonterminals(nonterminal);
+        foreach (nonterminal; this.tokens.byKey)
+            traverseLexicalNonterminals(nonterminal);
 
         trace!"lexical nonterminals:%-(\n%s%)"(
             this.grammar_.nonterminals

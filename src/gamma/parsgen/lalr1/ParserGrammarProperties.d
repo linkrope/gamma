@@ -9,6 +9,7 @@ import gamma.grammar.SymbolNode;
 import gamma.parsgen.lalr1.SCCSetComputation;
 import gamma.util.Indexed;
 import log;
+import set : Set;
 
 version (unittest) import gamma.grammar.TestGrammarBuilder : TestGrammarBuilder;
 
@@ -17,7 +18,7 @@ version (unittest) import gamma.grammar.TestGrammarBuilder : TestGrammarBuilder;
  */
 public class ParserGrammarProperties : GrammarProperties
 {
-    private bool[Indexed][] rightDeriv;
+    private Set!Indexed[] rightDeriv;
 
     /**
 	 * Constructor for ParserGrammarProperties.
@@ -43,7 +44,7 @@ public class ParserGrammarProperties : GrammarProperties
             .map!(nonterminal => cast(Indexed) nonterminal)
             .array;
 
-        rightDeriv = new bool[Indexed][this.grammar.nonterminals.length];
+        rightDeriv = new Set!Indexed[this.grammar.nonterminals.length];
         // dfmt off
         SCCSetComputation.computeSets(
             nodes,
@@ -71,20 +72,27 @@ public class ParserGrammarProperties : GrammarProperties
             {
                 public void initSet(Indexed x)
                 {
-                    rightDeriv[x.index] = null;
-                    rightDeriv[x.index][x] = true;
+                    rightDeriv[x.index] = Set!Indexed();
+                    rightDeriv[x.index].add(x);
                 }
 
                 public void includeSet(Indexed x, Indexed y)
                 {
+                    if (x.index == y.index)
+                        return;
+
                     foreach (indexed; rightDeriv[y.index].byKey)
-                        rightDeriv[x.index][indexed] = true;
+                        rightDeriv[x.index].add(indexed);
                 }
             },
         );
         //dfmt on
 
-        // Debug output
+        traceRightDerivationLeaders;
+    }
+
+    private void traceRightDerivationLeaders()
+    {
         foreach (nont1; this.grammar.nonterminals)
         {
             Nonterminal[] nonterminals;
