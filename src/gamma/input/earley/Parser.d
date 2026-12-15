@@ -18,6 +18,8 @@ import gamma.input.earley.ItemSet;
 import gamma.util.Position;
 import std.range;
 
+version (unittest) import gamma.input.earley.TestAffixForm : affixForm;
+
 /**
  * If the item is of the form [ <i>B</i> &rarr; &beta; &bull;, <i>k</i> ] then for each item [ <i>A</i> &rarr;
  * &alpha; &bull; <i>B</i> &gamma;, <i>j</i> ] in the Earley set denoted by <i>k</i> an item [ <i>A</i> &rarr;
@@ -122,58 +124,44 @@ public class Parser
 @("parse affix form")
 unittest
 {
-    import gamma.grammar.GrammarBuilder : TestGrammarBuilder;
-    import gamma.input.earley.AffixForm : affixForm;
+    auto grammar = testGrammar;
+    const term = new Parser(grammar)
+        .parse(grammar.startSymbol, grammar.affixForm("a S b"));
 
-    with (TestGrammarBuilder())
-    {
-        rule("S:");
-        rule("S: a S b");
-
-        Nonterminal startSymbol = cast(Nonterminal) symbol("S");
-        const term = new Parser(grammar)
-            .parse(startSymbol, grammar.affixForm("a S b"));
-
-        assert(term !is null);
-        assert(cast(Composite) term !is null);
-    }
+    assert(term !is null);
+    assert(cast(Composite) term !is null);
 }
 
 @("parse single variable")
 unittest
 {
-    import gamma.grammar.GrammarBuilder : TestGrammarBuilder;
-    import gamma.input.earley.AffixForm : affixForm;
+    auto grammar = testGrammar;
+    const term = new Parser(grammar)
+        .parse(grammar.startSymbol, grammar.affixForm("!S1"));
 
-    with (TestGrammarBuilder())
-    {
-        rule("S:");
-        rule("S: a S b");
-
-        Nonterminal startSymbol = cast(Nonterminal) symbol("S");
-        const term = new Parser(grammar)
-            .parse(startSymbol, grammar.affixForm("!S1"));
-
-        assert(term !is null);
-        assert(cast(Variable) term !is null);
-    }
+    assert(term !is null);
+    assert(cast(Variable) term !is null);
 }
 
 @("parse syntax error")
 unittest
 {
-    import gamma.grammar.GrammarBuilder : TestGrammarBuilder;
-    import gamma.input.earley.AffixForm : affixForm;
+    auto grammar = testGrammar;
+    const term = new Parser(grammar)
+        .parse(grammar.startSymbol, grammar.affixForm("b"));
+
+    assert(term is null);
+}
+
+version (unittest) private auto testGrammar()
+{
+    import gamma.grammar.TestGrammarBuilder : TestGrammarBuilder;
 
     with (TestGrammarBuilder())
     {
-        rule("S:");
-        rule("S: a S b");
+        rule("S");
+        rule("S", "a S b");
 
-        Nonterminal startSymbol = cast(Nonterminal) symbol("S");
-        const term = new Parser(grammar)
-            .parse(startSymbol, grammar.affixForm("b"));
-
-        assert(term is null);
+        return grammar;
     }
 }

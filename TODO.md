@@ -17,6 +17,13 @@ to the relevant documentation, then remove it from this file.
   replaced, or revised, in an ADR.
 - **Use sum types where they clarify legacy state models.**
   Identify a concrete subtype hierarchy before pursuing this.
+- **Clarify grammar construction and well-definedness.**
+  Decide whether undefined nonterminals should be represented in a grammar and
+  checked by a grammar predicate, or rejected by the builder before construction.
+  Preserve a way to test the well-definedness check with invalid input.
+- **Separate hyper-grammar construction from affix-flow validation.**
+  Explore how to construct structurally coherent hyper grammars with invalid
+  affix-variable flow so that the validation itself can be tested.
 
 ## Compiler behavior and diagnostics
 

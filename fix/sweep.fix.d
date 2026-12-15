@@ -19,13 +19,9 @@ $
 
 void TraverseSyntaxTree(TreeType[] Tree1, Position[] PosTree1, long ErrCounter, TreeType Adr, int HyperArityMask,
         bool info_, bool write)
+in (HyperArityMask == hyperArityMask, "internal error: wrong arity mask")
 {
-    import std.exception : enforce;
     HeapType V1;
-
-    enforce(HyperArityMask == hyperArityMask,
-        "internal error: wrong arity mask");
-
     Tree = Tree1;
     PosTree = PosTree1;
     ErrorCounter = ErrCounter;

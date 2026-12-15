@@ -74,12 +74,10 @@ void Init()
 
 void TraverseSyntaxTree(TreeType[] Tree1, Position[] PosTree1, long ErrCounter, TreeType Adr, int HyperArityMask,
         bool info_, bool write)
+in (HyperArityMask == hyperArityMask, "internal error: wrong arity mask")
 {
     IndexType StartSymbol;
     HeapType V1;
-
-    if (HyperArityMask != hyperArityMask)
-        throw new Exception("internal error: wrong arity mask");
     Tree = Tree1;
     PosTree = PosTree1;
     ErrorCounter = ErrCounter;

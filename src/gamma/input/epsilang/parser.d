@@ -77,10 +77,6 @@ public class Parser
 
     private Nonterminal startSymbol;
 
-    private bool[Nonterminal] lexicalMetaNonterminals;
-
-    private bool[Nonterminal] lexicalHyperNonterminals;
-
     /**
      * Creates a parser for the given file.
      */
@@ -145,7 +141,7 @@ public class Parser
                     auto lhs = new LhsNode(nonterminal, position);
 
                     if (starred)
-                        this.lexicalMetaNonterminals[nonterminal] = true;
+                        this.metaGrammarBuilder.star(nonterminal);
 
                     parseMetaRule(lhs);
                 }
@@ -154,7 +150,7 @@ public class Parser
                     auto nonterminal = hyperNonterminal(value);
 
                     if (starred)
-                        this.lexicalHyperNonterminals[nonterminal] = true;
+                        this.hyperGrammarBuilder.star(nonterminal);
                     else if (this.startSymbol is null)
                         this.startSymbol = nonterminal;
 
@@ -937,13 +933,4 @@ public class Parser
             ? hyperGrammar.buildHyperGrammar(this.termsByKey) : null;
     }
 
-    public bool[Nonterminal] getLexicalMetaNonterminals()
-    {
-        return lexicalMetaNonterminals;
-    }
-
-    public bool[Nonterminal] getLexicalHyperNonterminals()
-    {
-        return lexicalHyperNonterminals;
-    }
 }

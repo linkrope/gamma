@@ -13,7 +13,7 @@ import std.algorithm;
 import std.bitmanip : BitArray;
 import std.range;
 
-version (unittest) import gamma.grammar.GrammarBuilder;
+version (unittest) import gamma.grammar.TestGrammarBuilder : symbol, TestGrammarBuilder;
 
 // Requires a (converted) grammar without EBNF expressions. Nonterminals without
 // rules are unproductive and non-nullable, but can still be reachable.
@@ -547,105 +547,136 @@ public class GrammarProperties
 @("compute properties with an unused nonterminal without a rule")
 unittest
 {
-    with (TestGrammarBuilder())
+    auto testGrammar()
     {
-        rule("S: a");
-        buildNonterminal("Unused");
-
-        with (new GrammarProperties(grammar))
+        with (TestGrammarBuilder())
         {
-            assert(!isStrongNullable(symbol("S")));
-            assert(isProductive(symbol("S")));
-            assert(!isProductive(symbol("Unused")));
-            assert(!isNullable(symbol("Unused")));
-            assert(!isReachable(symbol("Unused")));
-            assert(!isLexicalNonterminal(symbol("Unused")));
-            assert(!isReduced);
+            rule("S", "a");
+            nonterminal("Unused");
+
+            return grammar;
         }
+    }
+
+    with (new GrammarProperties(testGrammar))
+    {
+        auto start = grammar.symbol("S");
+        auto unused = grammar.symbol("Unused");
+
+        assert(!isStrongNullable(start));
+        assert(isProductive(start));
+        assert(!isProductive(unused));
+        assert(!isNullable(unused));
+        assert(!isReachable(unused));
+        assert(!isLexicalNonterminal(unused));
+        assert(!isReduced);
     }
 }
 
 @("compute properties with a referenced nonterminal without a rule")
 unittest
 {
-    with (TestGrammarBuilder())
+    auto testGrammar()
     {
-        rule("S: a | Missing");
-
-        with (new GrammarProperties(grammar))
+        with (TestGrammarBuilder())
         {
-            assert(!isStrongNullable(symbol("S")));
-            assert(isProductive(symbol("S")));
-            assert(!isProductive(symbol("Missing")));
-            assert(!isNullable(symbol("Missing")));
-            assert(isReachable(symbol("Missing")));
-            assert(!isLexicalNonterminal(symbol("Missing")));
-            assert(!isReduced);
+            rule("S", "a");
+            rule("S", "Missing");
+
+            return grammar;
         }
+    }
+
+    with (new GrammarProperties(testGrammar))
+    {
+        auto start = grammar.symbol("S");
+        auto missing = grammar.symbol("Missing");
+
+        assert(!isStrongNullable(start));
+        assert(isProductive(start));
+        assert(!isProductive(missing));
+        assert(!isNullable(missing));
+        assert(isReachable(missing));
+        assert(!isLexicalNonterminal(missing));
+        assert(!isReduced);
     }
 }
 
 @("compute properties of degenerate grammar")
 unittest
 {
-    with (TestGrammarBuilder())
+    auto testGrammar()
     {
-        rule("A: A");
-        rule("B: | B");
-
-        with (new GrammarProperties(grammar))
+        with (TestGrammarBuilder())
         {
-            assert(!isNullable(symbol("A")));
-            assert(isNullable(symbol("B")));
-            assert(isStrongNullable(symbol("B")));
+            rule("A", "A");
+            rule("B");
+            rule("B", "B");
 
-            assert(!isProductive(symbol("A")));
-            assert(isProductive(symbol("B")));
-
-            assert(isReachable(symbol("A")));
-            assert(!isReachable(symbol("B")));
-
-            assert(!isReduced);
+            return grammar;
         }
+    }
+
+    with (new GrammarProperties(testGrammar))
+    {
+        assert(!isNullable(grammar.symbol("A")));
+        assert(isNullable(grammar.symbol("B")));
+        assert(isStrongNullable(grammar.symbol("B")));
+
+        assert(!isProductive(grammar.symbol("A")));
+        assert(isProductive(grammar.symbol("B")));
+
+        assert(isReachable(grammar.symbol("A")));
+        assert(!isReachable(grammar.symbol("B")));
+
+        assert(!isReduced);
     }
 }
 
 @("compute properties of grammar from Tremblay and Sorenson")
 unittest
 {
-    with (TestGrammarBuilder())
+    auto testGrammar()
     {
-        rule("G: E = E | f");
-        rule("E: T | E + T");
-        rule("T: f | T * f");
-
-        with (new GrammarProperties(grammar))
+        with (TestGrammarBuilder())
         {
-            assert(!isNullable(symbol("G")));
-            assert(!isNullable(symbol("E")));
-            assert(!isNullable(symbol("T")));
-            assert(!isNullable(symbol("f")));
-            assert(!isNullable(symbol("=")));
-            assert(!isNullable(symbol("+")));
-            assert(!isNullable(symbol("*")));
+            rule("G", "E equals E");
+            rule("G", "f");
+            rule("E", "T");
+            rule("E", "E plus T");
+            rule("T", "f");
+            rule("T", "T times f");
 
-            assert(isProductive(symbol("G")));
-            assert(isProductive(symbol("E")));
-            assert(isProductive(symbol("T")));
-            assert(isProductive(symbol("f")));
-            assert(isProductive(symbol("=")));
-            assert(isProductive(symbol("+")));
-            assert(isProductive(symbol("*")));
-
-            assert(isReachable(symbol("G")));
-            assert(isReachable(symbol("E")));
-            assert(isReachable(symbol("T")));
-            assert(isReachable(symbol("f")));
-            assert(isReachable(symbol("=")));
-            assert(isReachable(symbol("+")));
-            assert(isReachable(symbol("*")));
-
-            assert(isReduced);
+            return grammar;
         }
+    }
+
+    with (new GrammarProperties(testGrammar))
+    {
+        assert(!isNullable(grammar.symbol("G")));
+        assert(!isNullable(grammar.symbol("E")));
+        assert(!isNullable(grammar.symbol("T")));
+        assert(!isNullable(grammar.symbol("f")));
+        assert(!isNullable(grammar.symbol("equals")));
+        assert(!isNullable(grammar.symbol("plus")));
+        assert(!isNullable(grammar.symbol("times")));
+
+        assert(isProductive(grammar.symbol("G")));
+        assert(isProductive(grammar.symbol("E")));
+        assert(isProductive(grammar.symbol("T")));
+        assert(isProductive(grammar.symbol("f")));
+        assert(isProductive(grammar.symbol("equals")));
+        assert(isProductive(grammar.symbol("plus")));
+        assert(isProductive(grammar.symbol("times")));
+
+        assert(isReachable(grammar.symbol("G")));
+        assert(isReachable(grammar.symbol("E")));
+        assert(isReachable(grammar.symbol("T")));
+        assert(isReachable(grammar.symbol("f")));
+        assert(isReachable(grammar.symbol("equals")));
+        assert(isReachable(grammar.symbol("plus")));
+        assert(isReachable(grammar.symbol("times")));
+
+        assert(isReduced);
     }
 }

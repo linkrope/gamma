@@ -7,8 +7,6 @@ import gamma.grammar.SymbolNode;
 import gamma.grammar.Visitor;
 import std.range;
 
-version (unittest) import gamma.grammar.GrammarBuilder;
-
 public string toPrettyString(Grammar grammar)
 in (grammar.isPlain)
 {
@@ -92,22 +90,33 @@ private class PrintingVisitor(Writer) : Visitor
 @("pretty printing")
 unittest
 {
+    import diff : diff;
+    import gamma.grammar.TestGrammarBuilder : TestGrammarBuilder;
     import std.string : outdent, stripLeft;
 
-    with (TestGrammarBuilder())
+    auto testGrammar()
     {
-        rule("A: A |");
-        rule("B: | B");
+        with (TestGrammarBuilder())
+        {
+            rule("A", "A");
+            rule("A");
+            rule("B");
+            rule("B", "B");
 
-        const expected = `
-            A =
-                A
-              | .
-
-            B =
-              | B.
-            `.outdent.stripLeft;
-
-        assert(grammar.toPrettyString == expected);
+            return grammar;
+        }
     }
+
+    const expected = `
+        A =
+            A
+          | .
+
+        B =
+          | B.
+        `.outdent.stripLeft;
+
+    const actual = testGrammar.toPrettyString;
+
+    assert(actual == expected, '\n' ~ diff(expected, actual));
 }

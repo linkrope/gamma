@@ -10,12 +10,6 @@ import gamma.grammar.SymbolNode;
 import gamma.grammar.Terminal;
 import std.range;
 
-version (unittest)
-{
-    import gamma.grammar.Node;
-    import gamma.util.Position;
-}
-
 public struct GrammarBuilder
 {
     package(gamma.grammar) Nonterminal[string] nonterminalMap;
@@ -29,6 +23,13 @@ public struct GrammarBuilder
     package(gamma.grammar) Alternative[][] alternativesMap;
 
     private bool[Nonterminal] undefinedNonterminals;
+
+    private bool[Nonterminal] starredNonterminals;
+
+    public void star(Nonterminal nonterminal)
+    {
+        this.starredNonterminals[nonterminal] = true;
+    }
 
     public Nonterminal buildNonterminal(string representation)
     {
@@ -87,10 +88,15 @@ public struct GrammarBuilder
     @("build well-formed grammar")
     unittest
     {
-        with (TestGrammarBuilder())
+        import io : UndefPos;
+
+        with (GrammarBuilder())
         {
-            rule("A: B");
-            rule("B:");
+            auto a = buildNonterminal("A");
+            auto b = buildNonterminal("B");
+
+            add(new Alternative(new LhsNode(a, UndefPos), [new SymbolNode(b, UndefPos)], UndefPos));
+            add(new Alternative(new LhsNode(b, UndefPos), [], UndefPos));
 
             assert(grammarIsWellDefined);
         }
@@ -127,14 +133,14 @@ public struct GrammarBuilder
     @("mark position as having an error")
     unittest
     {
+        import io : UndefPos;
+
         with (GrammarBuilder())
         {
-            Position position;
             Nonterminal A = buildNonterminal("A");
             Nonterminal B = buildNonterminal("B");
-            Node[] rhs = [new SymbolNode(B, position)];
 
-            add(new Alternative(new LhsNode(A, position), rhs, position));
+            add(new Alternative(new LhsNode(A, UndefPos), [new SymbolNode(B, UndefPos)], UndefPos));
 
             markErrors;
 
@@ -155,91 +161,17 @@ public struct GrammarBuilder
         if (!grammarIsWellDefined)
             return null;
 
-        Rule[] rules;
+        return buildGrammar(startSymbol);
+    }
+
+    package(gamma.grammar) Grammar buildGrammar(Nonterminal startSymbol)
+    {
+        Rule[] rules = null;
 
         foreach (alternatives; alternativesMap)
             if (!alternatives.empty)
                 rules ~= new Rule(alternatives);
-        return new Grammar(this.nonterminals, this.terminals, rules, startSymbol);
-    }
-}
 
-version (unittest)  : import std.algorithm;
-
-struct TestGrammarBuilder
-{
-    public GrammarBuilder builder;
-
-    private Nonterminal startSymbol;
-
-    alias builder this;
-
-    public Grammar grammar()
-    in (this.startSymbol !is null)
-    {
-        // getGrammar, but without grammarIsWellDefined guard
-
-        Rule[] rules;
-
-        foreach (alternatives; this.builder.alternativesMap)
-            if (!alternatives.empty)
-                rules ~= new Rule(alternatives);
-
-        return new Grammar(this.builder.nonterminals, this.builder.terminals, rules, this.startSymbol);
-    }
-
-    /**
-     * Rule:
-     *     Nonterminal ":" { Nonterminal | terminal } { "|" { Nonterminal | terminal } }.
-     */
-    public void rule(string line)
-    {
-        import gamma.grammar.Node : Node;
-        import std.array : split;
-        import std.string : strip;
-
-        Position position;
-
-        if (auto result = line.findSplit(":"))
-        {
-            auto lhs = cast(Nonterminal) symbolNode(result[0].strip).symbol;
-
-            if (startSymbol is null)
-                startSymbol = lhs;
-
-            if (result[2].empty)
-                add(new Alternative(new LhsNode(lhs, position), [], position));
-            foreach (parts; result[2].split("|"))
-            {
-                auto rhs = parts.split
-                    .map!strip
-                    .map!(representation => cast(Node) symbolNode(representation))
-                    .array;
-
-                add(new Alternative(new LhsNode(lhs, position), rhs, position));
-            }
-        }
-    }
-
-    private SymbolNode symbolNode(string representation)
-    out (symbolNode; symbolNode !is null)
-    {
-        Position position;
-
-        return new SymbolNode(symbol(representation), position);
-    }
-
-    public Symbol symbol(string representation)
-    out (symbol; symbol !is null)
-    {
-        import std.format : format;
-        import std.uni : isLower, isUpper;
-
-        if (representation.front.isUpper)
-            return buildNonterminal(representation);
-        else if (representation.front.isLower)
-            return buildTerminal(representation);
-        else // quote escaped representation
-            return buildTerminal(format!"%(%s%)"(only(representation)));
+        return new Grammar(this.nonterminals, this.terminals, rules, startSymbol, this.starredNonterminals);
     }
 }

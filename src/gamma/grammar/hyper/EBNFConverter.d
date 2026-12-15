@@ -40,6 +40,8 @@ private class EBNFConverter : HyperVisitor
 
     Nonterminal startSymbol;
 
+    bool[Nonterminal] starredNonterminals;
+
     LhsNode[] lhsStack;
 
     Node[][] rhsStack;
@@ -53,6 +55,7 @@ private class EBNFConverter : HyperVisitor
         this.terminals = grammar.terminals;
         this.alternatives = null;
         this.startSymbol = grammar.startSymbol;
+        this.starredNonterminals = grammar.starredNonterminals;
         grammar.rules.each!(rule => rule.accept(this));
     }
 
@@ -174,7 +177,7 @@ private class EBNFConverter : HyperVisitor
                 rules ~= new Rule(alternatives.array);
         }
 
-        return new Grammar(this.nonterminals, this.terminals, rules, this.startSymbol);
+        return new Grammar(this.nonterminals, this.terminals, rules, this.startSymbol, this.starredNonterminals);
     }
 }
 

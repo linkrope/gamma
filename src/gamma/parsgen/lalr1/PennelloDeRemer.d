@@ -497,7 +497,7 @@ public class PennelloDeRemer : LR1ParserGenerator
         size_t[] parserActionRowPrev = new size_t[grammar.terminals.length + 1];
         size_t HEAD = grammar.terminals.length;
 
-        return new class(grammar) OrderedLR1Tables
+        class ParserTables : OrderedLR1Tables
         {
             private Grammar grammar_;
 
@@ -758,6 +758,8 @@ public class PennelloDeRemer : LR1ParserGenerator
                 gotoRows[stateIndex] = rowAsList;
                 return gotoRows[stateIndex];
             }
-        };
+        }
+
+        return new ParserTables(grammar);
     }
 }

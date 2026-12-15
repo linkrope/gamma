@@ -53,7 +53,7 @@ The Epsilang lexer accepts Unicode identifiers, quoted/raw strings, nested comme
 
 The plain grammar model is deliberately compact:
 
-- `Grammar`: terminal/nonterminal registries, rules, start symbol.
+- `Grammar`: terminal/nonterminal registries, rules, start symbol, and explicitly starred nonterminals.
 - `Rule`: alternatives for one LHS.
 - `Alternative`: LHS, RHS nodes, source position.
 - `GrammarBuilder`: symbol interning and undefined-reference diagnostics.

@@ -63,16 +63,16 @@ public LexerGrammar toLexerGrammar(EAG eag,
     size_t[][Nonterminal] lexicalNonterminalOwners = null;
     Nonterminal[Terminal] helpersByTerminal = null;
     Nonterminal[Nonterminal] lexicalNonterminals = null;
-    bool[Nonterminal] lexicalRoots = eag.lexicalHyperNonterminals;
+    bool[Nonterminal] starredNonterminals = eag.plainHyperGrammar.starredNonterminals;
 
     if (parsesLexicalNonterminals)
-        lexicalRoots = null;
+        starredNonterminals = null;
 
-    auto properties = new GrammarProperties(eag.plainHyperGrammar, lexicalRoots);
+    auto properties = new GrammarProperties(eag.plainHyperGrammar, starredNonterminals);
 
-    foreach (nonterminal, isLexicalRoot; lexicalRoots)
+    foreach (nonterminal, isStarred; starredNonterminals)
     {
-        if (isLexicalRoot && properties.isNullable(nonterminal))
+        if (isStarred && properties.isNullable(nonterminal))
         {
             eag.plainHyperGrammar.ruleOf(nonterminal)
                 .lhs.position
@@ -108,9 +108,9 @@ public LexerGrammar toLexerGrammar(EAG eag,
             }
     }
 
-    foreach (nonterminal, isLexicalRoot; lexicalRoots)
+    foreach (nonterminal, isStarred; starredNonterminals)
     {
-        if (!isLexicalRoot)
+        if (!isStarred)
             continue;
 
         bool[Nonterminal] visited = null;
@@ -168,7 +168,7 @@ public LexerGrammar toLexerGrammar(EAG eag,
         terminalNames[terminal.index] = terminal.toString;
     }
 
-    if (lexicalRoots.empty)
+    if (starredNonterminals.empty)
     {
         foreach (terminal; eag.plainHyperGrammar.terminals)
         {
@@ -221,9 +221,9 @@ public LexerGrammar toLexerGrammar(EAG eag,
         }
     }
 
-    foreach (nonterminal, isLexicalRoot; lexicalRoots)
+    foreach (nonterminal, isStarred; starredNonterminals)
     {
-        if (!isLexicalRoot)
+        if (!isStarred)
             continue;
 
         const Position position = eag.plainHyperGrammar.ruleOf(nonterminal).lhs.position;
