@@ -1,6 +1,9 @@
 module gamma.lexgen.CodeGenerator;
 
 import gamma.grammar.hyper.HyperGrammar : HyperGrammar;
+import std.format : format;
+import std.range : empty, front;
+import std.utf : byCodeUnit;
 
 /**
  * Writes the traditional lexer used by Epsilon's LL parser.
@@ -13,7 +16,6 @@ in (grammar.grammar.isPlain)
     import log : info;
     import std.algorithm : max;
     import std.exception : enforce;
-    import std.format : format;
     import std.path : buildPath;
     import std.stdio : File;
 
@@ -61,8 +63,6 @@ in (grammar.grammar.isPlain)
 private size_t terminalWidth(string spelling)
 {
     import log : error;
-    import std.range : front;
-    import std.utf : byCodeUnit;
 
     if (spelling.length <= 2 || !isQuote(spelling.byCodeUnit.front)
         || spelling[1] == spelling.byCodeUnit.front || spelling[1] == '\0')
@@ -83,11 +83,10 @@ private size_t terminalWidth(string spelling)
 }
 
 private bool isTraditionalToken(string text, char quote)
+in (!text.empty)
 {
     import std.algorithm : all;
     import std.ascii : isAlphaNum;
-    import std.range : front;
-    import std.utf : byCodeUnit;
 
     const first = text.byCodeUnit.front;
 
@@ -107,9 +106,9 @@ private bool isQuote(char character)
 }
 
 private string terminalLiteral(string spelling)
+in (spelling.length > 2)
 {
-    import std.format : format;
-    import std.range : dropBackOne, dropOne, front, only;
+    import std.range : dropBackOne, dropOne, only;
 
     if (spelling.front == '\'')
         return format!"%(%s%)"(only(spelling.dropOne.dropBackOne));
