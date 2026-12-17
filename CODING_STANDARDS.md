@@ -32,6 +32,7 @@ Apply these rules to new and substantially changed code in `src/gamma/` and `uni
 - Import each name at the narrowest scope that needs it. If only one function uses a name, put the selective import (`import module : name;`) inside that function. If several functions use the name, import it once at module scope.
 - Model alternatives with polymorphism, templates, interfaces, or `std.sumtype` before reaching for `cast`. A remaining cast must immediately establish its invariant: bind and validate the outer node before casting its payload.
 - Initialize mutable locals explicitly. Represent boolean modes with a `std.typecons.Flag` parameter and `Yes` or `No`, rather than a bare boolean argument.
+- Prefer `Type()` for explicit default initialization when it is equivalent to `Type.init`.
 - Keep correlated metadata together at module boundaries. When the same group of fields repeatedly crosses a boundary, introduce a focused metadata type.
 
 ### Invariants, diagnostics, and tests

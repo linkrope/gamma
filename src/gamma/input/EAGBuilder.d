@@ -350,8 +350,8 @@ private class EAGBuilder
         alt.Up = lhsSym;
         alt.Sub = firstFactor;
         alt.Last = lastFactor;
-        alt.Formal = EAG.ParamsDesc.init;
-        alt.Actual = EAG.ParamsDesc.init;
+        alt.Formal = EAG.ParamsDesc();
+        alt.Actual = EAG.ParamsDesc();
         alt.Scope.Beg = EAG.nil;
         alt.Scope.End = EAG.nil;
         alt.Pos = alternative.position;
@@ -475,7 +475,7 @@ private class EAGBuilder
         opt.EmptyAltPos = position;
         opt.Scope.Beg = EAG.nil;
         opt.Scope.End = EAG.nil;
-        opt.Formal = EAG.ParamsDesc.init;
+        opt.Formal = EAG.ParamsDesc();
         this.hNont[target].Def = opt;
     }
 
@@ -495,7 +495,7 @@ private class EAGBuilder
         rep.EmptyAltPos = position;
         rep.Scope.Beg = EAG.nil;
         rep.Scope.End = EAG.nil;
-        rep.Formal = EAG.ParamsDesc.init;
+        rep.Formal = EAG.ParamsDesc();
         this.hNont[target].Def = rep;
     }
 
@@ -997,7 +997,7 @@ private class EAGBuilder
         auto f = new EAG.Nont;
 
         f.Sym = sym;
-        f.Actual = EAG.ParamsDesc.init; // Filled during affix construction.
+        f.Actual = EAG.ParamsDesc(); // Filled during affix construction.
         f.Pos = pos;
         f.Ind = this.nextHFactor++;
         f.Next = null;

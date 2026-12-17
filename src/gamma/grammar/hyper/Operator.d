@@ -92,13 +92,13 @@ unittest
 
     Rule makeRule(Nonterminal nonterminal, Node[] rhs)
     {
-        auto lhs = new HyperLhsNode(nonterminal, null, null, Position.init);
+        auto lhs = new HyperLhsNode(nonterminal, null, null, Position());
 
-        return new Rule([new Alternative(lhs, rhs, Position.init)]);
+        return new Rule([new Alternative(lhs, rhs, Position())]);
     }
 
     auto inner = new AnonymousNonterminal(1);
-    auto group = new Group(null, makeRule(inner, null), Position.init);
+    auto group = new Group(null, makeRule(inner, null), Position());
     // S: ( ).
     auto named = makeRule(new Nonterminal("S", 0), [group]);
     // S: ( ( ) ).

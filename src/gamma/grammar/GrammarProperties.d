@@ -71,7 +71,7 @@ public class GrammarProperties
 
     private BitArray lexicalNonterminals;
 
-    public this(Grammar grammar, Set!Nonterminal tokens = Set!Nonterminal.init)
+    public this(Grammar grammar, Set!Nonterminal tokens = Set!Nonterminal())
     in (grammar.isPlain)
     {
         this.grammar_ = grammar;

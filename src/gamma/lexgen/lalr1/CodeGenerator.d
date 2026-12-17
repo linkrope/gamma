@@ -40,7 +40,7 @@ private LR1Tables createLexerTables(LexerGrammar lexerGrammar)
     import std.range : empty;
     import std.typecons : Nullable;
 
-    LR1Tables tables;
+    LR1Tables tables = void;
     Nullable!LexerCandidate[] candidates = null;
     LexerRule[] rules = null;
 
