@@ -43,8 +43,9 @@ For example, `example/abc.eag` uses a meta grammar to build a sequence of `'1'` 
 | `src/gamma/input/earley/` | Parses affix forms against the meta grammar |
 | `src/gamma/input/EAGBuilder.d` | Translates Gamma’s model into legacy Epsilon IR |
 | `src/gamma/lexgen/` | Traditional lexer generation from the plain hyper grammar |
+| `src/gamma/lexgen/lalr1/` | Character grammar, lexical conflicts, terminal recognizer, and standalone LR lexer generation |
 | `src/gamma/output/` | Shared source-writing utilities such as template inclusion and indentation |
-| `src/gamma/parsgen/lalr1/` | Experimental LALR lexer/parser generation |
+| `src/gamma/parsgen/lalr1/` | Experimental LALR parser generation and shared LALR table construction and serialization |
 | `src/epsilon/` | Mature LL(1) generator and evaluator backends |
 | `src/gamma/runtime/` | Runtime support for generated LALR parsers |
 | `fix/` | D source templates spliced into generated compilers |
@@ -134,9 +135,17 @@ lexical nonterminals ──> character grammar ──> LALR tables ─┤
                                                                 └─ direct syntax tree ──> Epsilon evaluator
 ```
 
-The generated trie recognizes only syntax terminals. `LR1Lexer` runs it beside the
-character-LR recognizer for lexical nonterminals, choosing the longer candidate and
-preferring the terminal on an equal-length tie.
+The generated `<Start>Lexer` module owns the syntax-terminal trie and runs it
+beside the character-LR recognizer for lexical nonterminals. `LR1Lexer` chooses
+the longer candidate and prefers the terminal on an equal-length tie. Tokens
+carry Gamma symbol indices and, for lexical nonterminals, addresses of compact
+syntax-tree fragments. The lexer and syntax parser share LALR table construction
+and serialization.
+
+`gamma.main` passes the lexer module name, evaluator module name, compiler name,
+output directory, and evaluator arity mask to the parser emitter. The generated
+parser translates Gamma symbol indices to its own token IDs. Both emitters use
+the plain Gamma hyper grammar.
 
 The parser projection makes lexical hyper nonterminals terminals and removes predicate nodes from syntactic RHSs. [ParserGrammarBuilder.d](../src/gamma/parsgen/lalr1/ParserGrammarBuilder.d#L31)
 

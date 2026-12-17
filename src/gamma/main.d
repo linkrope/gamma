@@ -6,9 +6,10 @@
 module gamma.main;
 
 import argparse;
-import epsilon.eag : EpsilonEAG = EAG, epsilonEAG = eag;
+import epsilon.eag : epsilonEAG = eag;
 import epsilon.settings;
-import gamma.input.epsilang.analyzer : Analyzer, EAG;
+import gamma.grammar.hyper.HyperGrammar : HyperGrammar;
+import gamma.input.epsilang.analyzer : Analyzer;
 import io : Input, read;
 import log;
 import runtime;
@@ -229,11 +230,8 @@ void compile(Input input, const Arguments arguments)
 
     if (arguments.lalr)
     {
-        const evaluatorModuleName = epsilonEAG.BaseName ~ "Eval";
-        auto lexer = generateLRLexer(eag, settings);
-
-        fileNames = generateLRParser(epsilonEAG, eag, evaluatorModuleName, lexer.moduleName,
-            lexer.terminalNames, settings) ~ lexer.fileName ~ fileNames;
+        fileNames = generateLALRModules(eag.plainHyperGrammar, epsilonEAG.hyperArityMask, settings)
+            ~ fileNames;
     }
     else if (needsTree)
     {
@@ -246,46 +244,25 @@ void compile(Input input, const Arguments arguments)
         settings.outputDirectory.build(fileNames, arguments);
 }
 
-auto generateLRLexer(EAG eag, const Settings settings)
+private string[] generateLALRModules(HyperGrammar hyperGrammar, int hyperArityMask,
+    const Settings settings)
 {
-    import gamma.parsgen.lalr1.CodeGenerator : generateEmptyLexerCode, generateLexerCode;
-    import gamma.parsgen.lalr1.LexerConflictResolver : LexerConflictResolver;
-    import gamma.parsgen.lalr1.LexerGrammarBuilder : toLexerGrammar;
-    import gamma.parsgen.lalr1.PennelloDeRemer : generateParser;
-    import std.typecons : No, Yes;
-
-    const parsesLexicalNonterminals = settings.p
-        ? Yes.parsesLexicalNonterminals : No.parsesLexicalNonterminals;
-    auto lexerGrammar = eag.toLexerGrammar(parsesLexicalNonterminals);
-
-    if (lexerGrammar.candidates.empty)
-        return generateEmptyLexerCode(lexerGrammar, eag.plainHyperGrammar.startSymbol.toString,
-            settings);
-
-    auto conflictResolver = new LexerConflictResolver(lexerGrammar.grammar,
-        lexerGrammar.tokenEnd, lexerGrammar.helpersByTerminal,
-        lexerGrammar.lexicalNonterminalOwners, lexerGrammar.nonterminalNames);
-    auto lexerTables = generateParser(lexerGrammar.grammar, conflictResolver);
-
-    return generateLexerCode(lexerTables, lexerGrammar,
-        eag.plainHyperGrammar.startSymbol.toString, settings);
-}
-
-string[] generateLRParser(EpsilonEAG epsilonEAG, EAG eag, string evaluatorModuleName,
-    string lexerTablesModuleName, const string[] terminalNames, const Settings settings)
-{
-    import gamma.parsgen.lalr1.CodeGenerator : generateCode;
+    import gamma.lexgen.lalr1.CodeGenerator : generateLexer;
+    import gamma.parsgen.lalr1.CodeGenerator : generateCode, ParserOutput;
     import gamma.parsgen.lalr1.ParserGrammarBuilder : toParserGrammar;
     import gamma.parsgen.lalr1.PennelloDeRemer : generateParser;
     import std.typecons : No, Yes;
 
     const parsesLexicalNonterminals = settings.p
         ? Yes.parsesLexicalNonterminals : No.parsesLexicalNonterminals;
-    auto parserGrammar = eag.toParserGrammar(parsesLexicalNonterminals);
+    const compilerName = hyperGrammar.startSymbol.toString;
+    const lexer = generateLexer(hyperGrammar, settings.outputDirectory, parsesLexicalNonterminals);
+    const output = ParserOutput(settings.outputDirectory, compilerName, compilerName ~ "Eval",
+        lexer.moduleName, hyperArityMask);
+    auto parserGrammar = hyperGrammar.toParserGrammar(parsesLexicalNonterminals);
     auto parserTables = generateParser(parserGrammar.grammar);
 
-    return generateCode(epsilonEAG, eag, parserTables, parserGrammar, evaluatorModuleName,
-        lexerTablesModuleName, terminalNames, settings);
+    return generateCode(hyperGrammar, parserTables, parserGrammar, output) ~ lexer.fileNames;
 }
 
 Settings createSettings(const Arguments arguments)
