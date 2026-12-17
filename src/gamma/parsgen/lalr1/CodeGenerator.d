@@ -11,21 +11,8 @@ import std.path : buildPath;
 import std.stdio : File;
 import std.string : outdent, stripLeft;
 
-public struct ParserOutput
-{
-    string directory;
-
-    string compilerModuleName;
-
-    string evaluatorModuleName;
-
-    string lexerModuleName;
-
-    int hyperArityMask;
-}
-
 public string[] generateCode(HyperGrammar hyperGrammar, OrderedLR1Tables parserTables,
-    ParserGrammar parserGrammar, const ParserOutput options)
+    ParserGrammar parserGrammar, const ParserOutputOptions options)
 in (hyperGrammar.grammar.isPlain)
 {
     const writer = generateSyntaxTreeWriterModule(hyperGrammar, options);
@@ -35,7 +22,7 @@ in (hyperGrammar.grammar.isPlain)
 }
 
 private string[] generateLR1Modules(OrderedLR1Tables parserTables, ParserGrammar parserGrammar,
-    string syntaxTreeWriterModuleName, const ParserOutput options)
+    string syntaxTreeWriterModuleName, const ParserOutputOptions options)
 {
     import gamma.parsgen.lalr1.LR1TablesWriter : createTables, writeModule;
 
@@ -74,7 +61,7 @@ private string[] generateLR1Modules(OrderedLR1Tables parserTables, ParserGrammar
     return [fileName, tablesFileName];
 }
 
-private auto generateSyntaxTreeWriterModule(HyperGrammar hyperGrammar, const ParserOutput options)
+private auto generateSyntaxTreeWriterModule(HyperGrammar hyperGrammar, const ParserOutputOptions options)
 {
     import std.typecons : tuple;
 
@@ -95,6 +82,19 @@ private auto generateSyntaxTreeWriterModule(HyperGrammar hyperGrammar, const Par
     output.close;
 
     return tuple!("fileName", "moduleName")(fileName, moduleName);
+}
+
+public struct ParserOutputOptions
+{
+    string directory;
+
+    string compilerModuleName;
+
+    string evaluatorModuleName;
+
+    string lexerModuleName;
+
+    int hyperArityMask;
 }
 
 private string syntaxTreeWriterFunctions(HyperGrammar hyperGrammar)

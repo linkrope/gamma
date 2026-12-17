@@ -13,6 +13,7 @@ import gamma.input.epsilang.analyzer : Analyzer;
 import io : Input, read;
 import log;
 import runtime;
+import std.format : format;
 import std.range;
 
 mixin CLI!(config, Arguments).main!command;
@@ -248,7 +249,7 @@ private string[] generateLALRModules(HyperGrammar hyperGrammar, int hyperArityMa
     const Settings settings)
 {
     import gamma.lexgen.lalr1.CodeGenerator : generateLexer;
-    import gamma.parsgen.lalr1.CodeGenerator : generateCode, ParserOutput;
+    import gamma.parsgen.lalr1.CodeGenerator : generateCode, ParserOutputOptions;
     import gamma.parsgen.lalr1.ParserGrammarBuilder : toParserGrammar;
     import gamma.parsgen.lalr1.PennelloDeRemer : generateParser;
     import std.typecons : No, Yes;
@@ -256,13 +257,14 @@ private string[] generateLALRModules(HyperGrammar hyperGrammar, int hyperArityMa
     const parsesLexicalNonterminals = settings.p
         ? Yes.parsesLexicalNonterminals : No.parsesLexicalNonterminals;
     const compilerName = hyperGrammar.startSymbol.toString;
-    const lexer = generateLexer(hyperGrammar, settings.outputDirectory, parsesLexicalNonterminals);
-    const output = ParserOutput(settings.outputDirectory, compilerName, compilerName ~ "Eval",
+    const lexer = generateLexer(hyperGrammar, compilerName, settings.outputDirectory,
+        parsesLexicalNonterminals);
+    const options = ParserOutputOptions(settings.outputDirectory, compilerName, format!"%sEval"(compilerName),
         lexer.moduleName, hyperArityMask);
     auto parserGrammar = hyperGrammar.toParserGrammar(parsesLexicalNonterminals);
     auto parserTables = generateParser(parserGrammar.grammar);
 
-    return generateCode(hyperGrammar, parserTables, parserGrammar, output) ~ lexer.fileNames;
+    return generateCode(hyperGrammar, parserTables, parserGrammar, options) ~ lexer.fileNames;
 }
 
 Settings createSettings(const Arguments arguments)
@@ -285,7 +287,6 @@ Settings createSettings(const Arguments arguments)
 string createTempDirectory()
 {
     import std.file : mkdirRecurse, tempDir;
-    import std.format : format;
     import std.path : buildPath;
     import std.process : thisProcessID;
 
@@ -303,7 +304,7 @@ void generateRecipe(const string outputDirectory, const string[] fileNames, cons
     import std.algorithm : map;
     import std.file : write;
     import std.path : baseName, buildPath;
-    import std.string : format, outdent, stripLeft;
+    import std.string : outdent, stripLeft;
 
     enum content = `
         {
@@ -327,7 +328,6 @@ void generateRecipe(const string outputDirectory, const string[] fileNames, cons
 
 string runtimeDependency(const Arguments arguments)
 {
-    import std.format : format;
 
     if (arguments.runtime.empty)
         return `"*"`;
@@ -340,7 +340,6 @@ void build(const string outputDirectory, const string[] fileNames, const Argumen
     import core.stdc.stdlib : exit;
     import std.algorithm : map;
     import std.array : array;
-    import std.format : format;
     import std.path : absolutePath, baseName, buildPath;
     import std.process : environment, spawnProcess, wait;
 

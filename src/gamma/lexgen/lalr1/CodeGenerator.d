@@ -3,22 +3,21 @@ module gamma.lexgen.lalr1.CodeGenerator;
 import gamma.grammar.hyper.HyperGrammar : HyperGrammar;
 import gamma.lexgen.lalr1.LexerGrammarBuilder : LexerGrammar;
 import gamma.parsgen.lalr1.LR1TablesWriter : LR1Tables;
-import std.format : format;
 import std.typecons : Flag;
 
 /**
  * Writes a lexer that exposes Gamma tokens and their compact syntax-tree fragments.
  */
-public auto generateLexer(HyperGrammar hyperGrammar, string outputDirectory,
+public auto generateLexer(HyperGrammar hyperGrammar, string compilerName, string outputDirectory,
     Flag!"parsesLexicalNonterminals" parsesLexicalNonterminals)
 in (hyperGrammar.grammar.isPlain)
 {
     import gamma.lexgen.lalr1.LexerGrammarBuilder : toLexerGrammar;
     import gamma.parsgen.lalr1.LR1TablesWriter : writeModule;
+    import std.format : format;
     import std.path : buildPath;
     import std.typecons : tuple;
 
-    const compilerName = hyperGrammar.startSymbol.toString;
     const moduleName = format!"%sLexer"(compilerName);
     const tablesModuleName = format!"%sTables"(moduleName);
     const fileName = buildPath(outputDirectory, format!"%s.d"(moduleName));
@@ -41,31 +40,31 @@ private LR1Tables createLexerTables(LexerGrammar lexerGrammar)
     import std.range : empty;
     import std.typecons : Nullable;
 
+    LR1Tables tables;
+    Nullable!LexerCandidate[] candidates = null;
+    LexerRule[] rules = null;
+
     if (lexerGrammar.candidates.empty)
+        tables = createEmptyLexerTables;
+    else
     {
-        auto tables = createEmptyLexerTables;
+        auto conflictResolver = new LexerConflictResolver(lexerGrammar);
+        const alternativeCount = lexerGrammar.grammar.rules.map!(rule => rule.alternatives.length).sum;
 
-        tables.setLexerMetadata(null, null, lexerGrammar.terminalNames, lexerGrammar.nonterminalNames);
-        return tables;
-    }
-
-    auto conflictResolver = new LexerConflictResolver(lexerGrammar.grammar, lexerGrammar.tokenEnd,
-        lexerGrammar.helpersByTerminal, lexerGrammar.lexicalNonterminalOwners, lexerGrammar.nonterminalNames);
-    auto tables = generateParser(lexerGrammar.grammar, conflictResolver).createTables;
-    const alternativeCount = lexerGrammar.grammar.rules.map!(rule => rule.alternatives.length).sum;
-    auto candidates = new Nullable!LexerCandidate[alternativeCount];
-    auto rules = new LexerRule[alternativeCount];
-
-    foreach (rule; lexerGrammar.grammar.rules)
-    {
-        foreach (alternative; rule.alternatives)
+        tables = generateParser(lexerGrammar.grammar, conflictResolver).createTables;
+        candidates = new Nullable!LexerCandidate[alternativeCount];
+        rules = new LexerRule[alternativeCount];
+        foreach (rule; lexerGrammar.grammar.rules)
         {
-            const alternativeIndex = tables.alternativeIndex(alternative);
+            foreach (alternative; rule.alternatives)
+            {
+                const alternativeIndex = tables.alternativeIndex(alternative);
 
-            if (const candidate = alternative in lexerGrammar.candidates)
-                candidates[alternativeIndex] = *candidate;
-            if (const lexerRule = alternative in lexerGrammar.rules)
-                rules[alternativeIndex] = *lexerRule;
+                if (const candidate = alternative in lexerGrammar.candidates)
+                    candidates[alternativeIndex] = *candidate;
+                if (const lexerRule = alternative in lexerGrammar.rules)
+                    rules[alternativeIndex] = *lexerRule;
+            }
         }
     }
     tables.setLexerMetadata(candidates, rules, lexerGrammar.terminalNames, lexerGrammar.nonterminalNames);
