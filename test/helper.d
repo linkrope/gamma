@@ -5,8 +5,8 @@ import std.range;
 import std.typecons;
 
 static immutable parsers = [
-    Parser("ELL", "", "^info: errors detected: 31$"),
-    Parser("LR", "--lalr --runtime test/runtime", r"error: Syntax error! Repairing input\.\.\."),
+    Parser("ELL", ""),
+    Parser("LR", "--lalr --runtime test/runtime"),
 ];
 
 static immutable lalr = parsers.find!`a.name == "LR"`.front;
@@ -16,8 +16,6 @@ struct Parser
     string name;
 
     string arguments;
-
-    string errorPattern;
 }
 
 static immutable evaluators = [

@@ -148,7 +148,7 @@ void SkipTokens(int Recover)
     for (size_t i = firstRecStack; i < RecTop; ++i)
     {
         for (size_t j = 0; j < tokSetLen; ++j)
-            GlobalRecoverySet[j] = GlobalRecoverySet[j] + Set[RecStack[i]][j];
+            GlobalRecoverySet[j] |= Set[RecStack[i]][j];
     }
     while (!(GlobalRecoverySet[DIV(Tok, M)] & 1uL << MOD(Tok, M)))
         S.Get(Tok);
