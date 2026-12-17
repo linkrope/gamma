@@ -1,4 +1,4 @@
-module gamma.parsgen.SourceWriter;
+module gamma.output.SourceWriter;
 
 /**
  * Adds indentation to nonblank lines of generated source.

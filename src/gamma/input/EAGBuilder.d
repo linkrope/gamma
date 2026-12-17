@@ -58,12 +58,9 @@ private class EAGBuilder
     // -------------------------------------------------------------------------
 
     private EAG.HNontRecord[] hNont;
-    private EAG.HTermRecord[] hTerm;
 
     // Every nonterminal object -> its hNont index (covers named and anonymous).
     private int[Nonterminal] hNontByNonterminal;
-    // Symbol-table ID -> hTerm index.
-    private int[int] hTermById;
 
     // Negative IDs distinguish anonymous nonterminals from named symbols.
     private int hNextAnonym = -1;
@@ -158,6 +155,7 @@ private class EAGBuilder
     private EAG build()
     {
         EAG result;
+        const terminals = this.eag.plainHyperGrammar.terminals;
 
         result.ParamBuf = this.paramBuf[0 .. this.nextParam].dup;
         result.NextParam = this.nextParam;
@@ -180,7 +178,13 @@ private class EAGBuilder
         result.MNont = this.mNont.dup;
         result.NextMNont = cast(int) result.MNont.length;
 
-        result.HTerm = this.hTerm.dup;
+        result.HTerm = new EAG.HTermRecord[terminals.length];
+        foreach (terminal; terminals)
+        {
+            const id = cast(int) this.symbolTable.intern(terminal.toString);
+
+            result.HTerm[terminal.index] = EAG.HTermRecord(id);
+        }
         result.NextHTerm = cast(int) result.HTerm.length;
         result.HNont = this.hNont.dup;
         result.NextHNont = cast(int) result.HNont.length;
@@ -402,9 +406,8 @@ private class EAGBuilder
         }
         else if (auto sn = cast(SymbolNode) node)
         {
-            if (cast(Terminal) sn.symbol)
-                appendHTerm(firstFactor, lastFactor,
-                    findOrCreateHTerm(sn.symbol.toString), sn.position);
+            if (const terminal = cast(Terminal) sn.symbol)
+                appendHTerm(firstFactor, lastFactor, cast(int) terminal.index, sn.position);
             else
             {
                 appendHNont(firstFactor, lastFactor,
@@ -959,23 +962,6 @@ private class EAGBuilder
 
             this.hNont ~= EAG.HNontRecord(id, id, -1, null, false);
         }
-        return sym;
-    }
-
-    /**
-     * Find (or create) the builder's HTerm entry for the given terminal name.
-     */
-    private int findOrCreateHTerm(string name)
-    {
-        const id = cast(int) this.symbolTable.intern(name);
-
-        if (auto p = id in this.hTermById)
-            return *p;
-
-        const sym = cast(int) this.hTerm.length;
-
-        this.hTerm ~= EAG.HTermRecord(id);
-        this.hTermById[id] = sym;
         return sym;
     }
 

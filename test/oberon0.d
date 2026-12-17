@@ -57,8 +57,20 @@ void testCompiler(const string eag, Parser parser, Evaluator evaluator)
             .shouldPassWith("^L1 .* RET 0 $");
         run!"cd %s && %s %s"(directory, dotSlash("OberonO"), absolutePath("test/oberon0/BigSample.Mod"))
             .shouldPassWith("^^L1 .* RET 0 $$");
-        run!"cd %s && %s %s"(directory, dotSlash("OberonO"), absolutePath("test/oberon0/Error.Mod"))
-            .shouldFailWith(parser.errorPattern);
+
+        const result = run!"cd %s && %s %s"(directory, dotSlash("OberonO"),
+            absolutePath("test/oberon0/Error.Mod"));
+
+        if (parser.name == "ELL")
+        {
+            const errorCount = evaluator.name == "SOAG" ? 31 : 25;
+
+            result.shouldFailWith(format!"^info: errors detected: %s$"(errorCount));
+        }
+        else
+        {
+            result.shouldFailWith(r"error: Syntax error! Repairing input\.\.\.");
+        }
     }
 }
 

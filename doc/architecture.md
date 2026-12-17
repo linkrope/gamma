@@ -10,6 +10,7 @@ Gamma is a hybrid compiler generator mid-migration: new Gamma modules own parsin
   │    └─ hyper grammar: recognizes input and threads affixes
   │
   ├─ Gamma object model + EBNF lowering
+  │    └─ traditional lexer generation from the plain hyper grammar
   │
   ├─ EAGBuilder compatibility bridge
   │
@@ -41,6 +42,8 @@ For example, `example/abc.eag` uses a meta grammar to build a sequence of `'1'` 
 | `src/gamma/grammar/hyper/` | Affixes, signatures, EBNF nodes, semantic checks |
 | `src/gamma/input/earley/` | Parses affix forms against the meta grammar |
 | `src/gamma/input/EAGBuilder.d` | Translates Gamma’s model into legacy Epsilon IR |
+| `src/gamma/lexgen/` | Traditional lexer generation from the plain hyper grammar |
+| `src/gamma/output/` | Shared source-writing utilities such as template inclusion and indentation |
 | `src/gamma/parsgen/lalr1/` | Experimental LALR lexer/parser generation |
 | `src/epsilon/` | Mature LL(1) generator and evaluator backends |
 | `src/gamma/runtime/` | Runtime support for generated LALR parsers |
@@ -110,7 +113,9 @@ The default evaluation strategy is:
 2. **Single sweep** — create a parse tree, topologically schedule semantic work, then evaluate.
 3. **SOAG** — general fallback, using partitioned visits for complex dependency graphs.
 
-The LL(1) generator computes FIRST/FOLLOW/director sets, rejects incompatible grammars, creates recovery defaults, emits parser procedures, and generates the lexer. [ell1gen.d](../src/epsilon/ell1gen.d#L349)
+The LL(1) generator computes FIRST/FOLLOW/director sets, rejects incompatible grammars, creates recovery defaults, and emits parser procedures. [ell1gen.d](../src/epsilon/ell1gen.d#L349)
+
+[Gamma’s traditional lexer generator](../src/gamma/lexgen/CodeGenerator.d) emits `<Start>Lex` directly from the plain hyper grammar. EBNF lowering preserves terminal indices. EAGBuilder uses those indices for its hyper-terminal table and terminal factors while retaining its own compact nonterminal mapping and EBNF rule construction. The generated lexer and Epsilon’s LL parser both add three to the terminal index because IDs 0–2 are reserved for end of input, unknown token, and separator.
 
 Single-sweep evaluation derives an ordering between RHS factors from variable dependencies. [sweep.d](../src/epsilon/sweep.d#L272)
 

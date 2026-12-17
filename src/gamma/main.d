@@ -160,12 +160,12 @@ void command(Arguments arguments)
 void compile(Input input, const Arguments arguments)
 {
     import ELL1Gen = epsilon.ell1gen;
-    import LexGen = epsilon.lexgen;
     import Predicates = epsilon.predicates;
     import SLAGGen = epsilon.slaggen;
     import SOAGGen = epsilon.soag.soaggen;
     import Sweep = epsilon.sweep;
     import gamma.input.EAGBuilder : toEAG;
+    import gamma.lexgen.CodeGenerator : generateLexer;
     import std.exception : enforce;
 
     const settings = createSettings(arguments);
@@ -185,7 +185,7 @@ void compile(Input input, const Arguments arguments)
     string[] fileNames = null;
 
     if (!arguments.lalr)
-        fileNames = [LexGen.Generate(settings)];
+        fileNames = [generateLexer(eag.plainHyperGrammar, settings.outputDirectory)];
 
     bool needsTree = false;
     bool success = false;

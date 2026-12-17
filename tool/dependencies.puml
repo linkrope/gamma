@@ -1,4 +1,5 @@
 @startuml
+' The dependency checker reads dotted arrows. Solid arrows show planned imports.
 package epsilon {
     package soag as epsilon.soag {}
 }
@@ -13,6 +14,10 @@ package gamma {
 
         gamma.input.epsilang ..> gamma.input.earley
     }
+    package lexgen as gamma.lexgen {
+        package lalr1 as gamma.lexgen.lalr1 {}
+    }
+    package output as gamma.output {}
     package parsgen as gamma.parsgen {
         package lalr1 as gamma.parsgen.lalr1 {}
     }
@@ -27,9 +32,18 @@ package gamma {
     gamma.input ..> gamma.grammar.hyper
     gamma.input.earley ..> gamma.grammar.affixes
     gamma.input.epsilang ..> gamma.grammar.hyper
-    gamma.parsgen.lalr1 ..> gamma.input.epsilang
-    gamma.parsgen.lalr1 ..> gamma.parsgen
+    gamma.lexgen ..> gamma.grammar.hyper
+    gamma.lexgen ..> gamma.output
+    gamma.lexgen.lalr1 -[#blue]-> gamma.grammar.hyper
+    gamma.lexgen.lalr1 -[#blue]-> gamma.output
+    gamma.lexgen.lalr1 -[#blue]-> gamma.parsgen.lalr1
+    gamma.lexgen.lalr1 -[#blue]-> gamma.runtime.lr
+    gamma.parsgen.lalr1 ..[#orange]> gamma.input.epsilang
+    gamma.parsgen.lalr1 ..[#orange]> gamma.parsgen
     gamma.parsgen.lalr1 ..> gamma.runtime.lr
+    gamma.parsgen.lalr1 -[#blue]-> gamma.grammar.hyper
+    gamma.parsgen ..> gamma.output
+    gamma.parsgen.lalr1 ..> gamma.output
     gamma.runtime ..[#red]> gamma.runtime.lr
     gamma.runtime.lr ..> gamma.runtime
 }
@@ -37,7 +51,25 @@ package gamma {
 epsilon.soag ..> epsilon
 gamma ..> epsilon.soag
 gamma ..> gamma.input
+gamma ..> gamma.lexgen
 gamma ..> gamma.parsgen.lalr1
 gamma.input ..> epsilon
-gamma.parsgen.lalr1 ..> epsilon
+gamma.parsgen.lalr1 ..[#orange]> epsilon
+
+note right of gamma.grammar.hyper
+    The traditional lexer and EAGBuilder use the
+    terminal indices of Gamma's plain hyper grammar.
+end note
+
+note right of gamma.output
+    Shared source-writing utilities
+    such as FixWriter and SourceWriter.
+end note
+
+legend bottom
+    Dotted arrows are checked against current imports.
+    Red dotted arrows mark existing dependency debt.
+    Orange dotted arrows are due to leave the parser generator.
+    Solid blue arrows are planned imports.
+endlegend
 @enduml
