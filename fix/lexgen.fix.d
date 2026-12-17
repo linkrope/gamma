@@ -58,7 +58,7 @@ void Get2(ref int Tok)
         {
             StringCh = Ch;
             mode = string_;
-            Tok = Node[Ch].Tok;
+            Tok = Node.get(Ch, NodeRecord()).Tok;
             GetCh;
         }
         else
@@ -75,7 +75,7 @@ void Get2(ref int Tok)
         if (Ch.isAlphaNum)
         {
             GetPos;
-            Tok = Node[Ch].Tok;
+            Tok = Node.get(Ch, NodeRecord()).Tok;
             GetCh;
         }
         else
@@ -94,7 +94,7 @@ void Get2(ref int Tok)
             if (Ch == StringCh || Ch == eol)
                 mode = none;
             GetPos;
-            Tok = (Ch in Node) ? Node[Ch].Tok : undef;
+            Tok = Node.get(Ch, NodeRecord()).Tok;
             GetCh;
         }
         break;
@@ -126,7 +126,7 @@ void Get3(ref int Tok)
         {
             StringCh = Ch;
             mode = string_;
-            Tok = Node[Ch].Tok;
+            Tok = Node.get(Ch, NodeRecord()).Tok;
             GetCh;
         }
         else
@@ -143,7 +143,7 @@ void Get3(ref int Tok)
         if (Ch.isAlphaNum)
         {
             GetPos;
-            Tok = Node[Ch].Tok;
+            Tok = Node.get(Ch, NodeRecord()).Tok;
             GetCh;
         }
         else
@@ -162,7 +162,7 @@ void Get3(ref int Tok)
             if (Ch == StringCh || Ch == eol)
                 mode = none;
             GetPos;
-            Tok = Node[Ch].Tok;
+            Tok = Node.get(Ch, NodeRecord()).Tok;
             GetCh;
         }
         break;
@@ -249,9 +249,16 @@ void Keyword(ref int Tok)
 void Symbol(ref int Tok)
 {
     int Ptr = Ch;
+    const root = Ptr in Node;
 
-    Tok = Node[Ptr].Tok;
-    if (Node[Ptr].Sub != nil)
+    if (root is null)
+    {
+        Tok = undef;
+        GetCh;
+        return;
+    }
+    Tok = root.Tok;
+    if (root.Sub != nil)
     {
         if (NextCh >= ChBuf.length - maxTokLen)
             CopyBuf;

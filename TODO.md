@@ -45,6 +45,13 @@ to the relevant documentation, then remove it from this file.
   Decide where a failing predicate should be reported,
   including predicates after deeply nested terminals
   and analysis predicates on a left-hand side.
+- **Investigate cascading predicate diagnostics in SOAG.**
+  On the recovered Oberon-0 `Error.Mod` input, SOAG reports seven
+  `MakeItem` failures, while SLAG and Single-Sweep report one each.
+  All three suppress a failed predicate diagnostic when an input carries
+  `errVal`. SOAG reaches more failing calls whose inputs carry no
+  `errVal`. Trace how the evaluators propagate failed affix values after
+  recovery.
 - **Generated-compiler output modes.**
   Investigate the current behavior, then separate detailed parser diagnostics
   from developer trace output.
