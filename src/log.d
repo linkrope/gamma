@@ -23,7 +23,7 @@ template log(Level level)
 static this()
 {
     version (unittest)
-        logger = TestLogger.init;
+        logger = TestLogger();
     else
         logger = Logger(stderr);
     levels = Level.info | Level.warn | Level.error | Level.fatal;

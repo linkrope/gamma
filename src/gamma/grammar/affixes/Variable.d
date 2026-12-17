@@ -96,12 +96,12 @@ unittest
 {
     auto domain = new Nonterminal("n", 0);
     auto otherDomain = new Nonterminal("n", 1);
-    auto variable = new Variable(false, domain, "1".nullable, Position.init);
-    auto equal = new Variable(false, otherDomain, "1".nullable, Position.init);
-    auto unequal = new Variable(true, domain, "1".nullable, Position.init);
-    auto differentNumber = new Variable(false, domain, "2".nullable, Position.init);
-    auto noNumber = new Variable(false, domain, Nullable!string.init, Position.init);
-    auto emptyNumber = new Variable(false, domain, "".nullable, Position.init);
+    auto variable = new Variable(false, domain, "1".nullable, Position());
+    auto equal = new Variable(false, otherDomain, "1".nullable, Position());
+    auto unequal = new Variable(true, domain, "1".nullable, Position());
+    auto differentNumber = new Variable(false, domain, "2".nullable, Position());
+    auto noNumber = new Variable(false, domain, Nullable!string(), Position());
+    auto emptyNumber = new Variable(false, domain, "".nullable, Position());
 
     assert(variable == equal);
     assert(variable.toHash == equal.toHash);
