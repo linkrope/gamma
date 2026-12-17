@@ -1,4 +1,4 @@
-module gamma.parsgen.lalr1.LexerConflictResolver;
+module gamma.lexgen.lalr1.LexerConflictResolver;
 
 import gamma.grammar.Alternative;
 import gamma.grammar.Grammar;

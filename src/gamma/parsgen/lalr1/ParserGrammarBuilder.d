@@ -4,6 +4,7 @@ import gamma.grammar.Alternative;
 import gamma.grammar.Grammar;
 import gamma.grammar.GrammarBuilder;
 import gamma.grammar.GrammarProperties;
+import gamma.grammar.hyper.HyperGrammar : HyperGrammar;
 import gamma.grammar.LhsNode;
 import gamma.grammar.Node;
 import gamma.grammar.Nonterminal;
@@ -11,7 +12,6 @@ import gamma.grammar.Rule;
 import gamma.grammar.Symbol;
 import gamma.grammar.SymbolNode;
 import gamma.grammar.Terminal;
-import gamma.input.epsilang.analyzer : EAG;
 import gamma.util.Position;
 import io : UndefPos;
 import log;
@@ -32,13 +32,14 @@ public struct ParserGrammar
     Nonterminal[Nonterminal] nonterminals;
 }
 
-public ParserGrammar toParserGrammar(EAG eag,
+public ParserGrammar toParserGrammar(HyperGrammar hyperGrammar,
     Flag!"parsesLexicalNonterminals" parsesLexicalNonterminals = No.parsesLexicalNonterminals)
+in (hyperGrammar.grammar.isPlain)
 {
     import gamma.grammar.PrintingVisitor : toPrettyString;
 
-    auto hyperGrammarProperties = new GrammarProperties(eag.plainHyperGrammar,
-        eag.plainHyperGrammar.starredNonterminals);
+    auto hyperGrammarProperties = new GrammarProperties(hyperGrammar,
+        hyperGrammar.starredNonterminals);
 
     bool isTerminal(Symbol symbol)
     {
@@ -48,11 +49,11 @@ public ParserGrammar toParserGrammar(EAG eag,
 
     bool isPredicate(Symbol symbol)
     {
-        return symbol != eag.plainHyperGrammar.startSymbol
+        return symbol != hyperGrammar.startSymbol
             && hyperGrammarProperties.isStrongNullable(symbol);
     }
 
-    auto parserGrammar = eag.plainHyperGrammar
+    auto parserGrammar = hyperGrammar
         .toExtendedParserGrammar(&isTerminal, &isPredicate);
 
     trace!"parser grammar:\n%s"(parserGrammar.grammar.toPrettyString);

@@ -1,4 +1,4 @@
-module gamma.parsgen.TerminalRecognizerWriter;
+module gamma.lexgen.lalr1.TerminalRecognizerWriter;
 
 import gamma.output.FixWriter : includeFix;
 import gamma.output.SourceWriter : indent;
