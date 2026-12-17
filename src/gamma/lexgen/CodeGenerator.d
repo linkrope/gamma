@@ -38,7 +38,7 @@ in (grammar.grammar.isPlain)
         valid = valid && width != 0;
         maxTokenWidth = max(maxTokenWidth, width);
     }
-    enforce(valid);
+    enforce(valid, "invalid terminal spelling for the traditional lexer");
 
     auto fix = Input(fixName, import(fixName));
     auto output = File(fileName, "w");

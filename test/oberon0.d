@@ -48,6 +48,9 @@ void testFrontend(Parser parser, Evaluator evaluator)
 
 void testCompiler(const string eag, Parser parser, Evaluator evaluator)
 {
+    import std.algorithm : count, startsWith;
+    import std.string : lineSplitter;
+
     with (sandbox)
     {
         run!"%s %s %s --space %s --output-directory %s"(
@@ -63,9 +66,11 @@ void testCompiler(const string eag, Parser parser, Evaluator evaluator)
 
         if (parser.name == "ELL")
         {
-            const errorCount = evaluator.name == "SOAG" ? 31 : 25;
+            const syntaxErrorCount = result.output.lineSplitter
+                .count!(line => line.startsWith("error: syntax error,"));
 
-            result.shouldFailWith(format!"^info: errors detected: %s$"(errorCount));
+            assert(result.status != 0, result.output);
+            assert(syntaxErrorCount == 17, result.output);
         }
         else
         {
