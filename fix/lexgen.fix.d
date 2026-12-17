@@ -355,7 +355,7 @@ struct NodeRecord
     int Sub = nil;
 }
 
-NodeRecord[dchar] Node;
+NodeRecord[int] Node;
 
 int NextNode;
 char[maxTokLen][maxTok] NameTab;
@@ -369,10 +369,10 @@ void BuildTree()
 {
     import std.conv : to;
 
-    NextNode = '~' + 1;
-    for (int i = firstNode; i <= NextNode; ++i)
+    for (int i = firstNode; i <= '~' + 1; ++i)
         Node[i] = NodeRecord(i);
-    ++NextNode;
+    // Code points are root keys. Allocate child keys above that range.
+    NextNode = cast(int) dchar.max + 1;
     COPY("endTok", NameTab[0]);
     COPY("undefTok", NameTab[1]);
     COPY("sepTok", NameTab[2]);
