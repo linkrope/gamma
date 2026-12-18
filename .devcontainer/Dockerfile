@@ -5,6 +5,7 @@ RUN apt-get update \
         build-essential \
         ca-certificates \
         curl \
+        openjdk-11-jdk \
         unzip \
         xz-utils \
     && rm -rf /var/lib/apt/lists/*
