@@ -58,12 +58,9 @@ private class EAGBuilder
     // -------------------------------------------------------------------------
 
     private EAG.HNontRecord[] hNont;
-    private EAG.HTermRecord[] hTerm;
 
     // Every nonterminal object -> its hNont index (covers named and anonymous).
     private int[Nonterminal] hNontByNonterminal;
-    // Symbol-table ID -> hTerm index.
-    private int[int] hTermById;
 
     // Negative IDs distinguish anonymous nonterminals from named symbols.
     private int hNextAnonym = -1;
@@ -158,6 +155,7 @@ private class EAGBuilder
     private EAG build()
     {
         EAG result;
+        const terminals = this.eag.plainHyperGrammar.terminals;
 
         result.ParamBuf = this.paramBuf[0 .. this.nextParam].dup;
         result.NextParam = this.nextParam;
@@ -180,7 +178,13 @@ private class EAGBuilder
         result.MNont = this.mNont.dup;
         result.NextMNont = cast(int) result.MNont.length;
 
-        result.HTerm = this.hTerm.dup;
+        result.HTerm = new EAG.HTermRecord[terminals.length];
+        foreach (terminal; terminals)
+        {
+            const id = cast(int) this.symbolTable.intern(terminal.toString);
+
+            result.HTerm[terminal.index] = EAG.HTermRecord(id);
+        }
         result.NextHTerm = cast(int) result.HTerm.length;
         result.HNont = this.hNont.dup;
         result.NextHNont = cast(int) result.HNont.length;
@@ -346,8 +350,8 @@ private class EAGBuilder
         alt.Up = lhsSym;
         alt.Sub = firstFactor;
         alt.Last = lastFactor;
-        alt.Formal = EAG.ParamsDesc.init;
-        alt.Actual = EAG.ParamsDesc.init;
+        alt.Formal = EAG.ParamsDesc();
+        alt.Actual = EAG.ParamsDesc();
         alt.Scope.Beg = EAG.nil;
         alt.Scope.End = EAG.nil;
         alt.Pos = alternative.position;
@@ -402,9 +406,8 @@ private class EAGBuilder
         }
         else if (auto sn = cast(SymbolNode) node)
         {
-            if (cast(Terminal) sn.symbol)
-                appendHTerm(firstFactor, lastFactor,
-                    findOrCreateHTerm(sn.symbol.toString), sn.position);
+            if (const terminal = cast(Terminal) sn.symbol)
+                appendHTerm(firstFactor, lastFactor, cast(int) terminal.index, sn.position);
             else
             {
                 appendHNont(firstFactor, lastFactor,
@@ -472,7 +475,7 @@ private class EAGBuilder
         opt.EmptyAltPos = position;
         opt.Scope.Beg = EAG.nil;
         opt.Scope.End = EAG.nil;
-        opt.Formal = EAG.ParamsDesc.init;
+        opt.Formal = EAG.ParamsDesc();
         this.hNont[target].Def = opt;
     }
 
@@ -492,7 +495,7 @@ private class EAGBuilder
         rep.EmptyAltPos = position;
         rep.Scope.Beg = EAG.nil;
         rep.Scope.End = EAG.nil;
-        rep.Formal = EAG.ParamsDesc.init;
+        rep.Formal = EAG.ParamsDesc();
         this.hNont[target].Def = rep;
     }
 
@@ -963,23 +966,6 @@ private class EAGBuilder
     }
 
     /**
-     * Find (or create) the builder's HTerm entry for the given terminal name.
-     */
-    private int findOrCreateHTerm(string name)
-    {
-        const id = cast(int) this.symbolTable.intern(name);
-
-        if (auto p = id in this.hTermById)
-            return *p;
-
-        const sym = cast(int) this.hTerm.length;
-
-        this.hTerm ~= EAG.HTermRecord(id);
-        this.hTermById[id] = sym;
-        return sym;
-    }
-
-    /**
      * Append a terminal Factor to the current factor chain.
      * firstFactor is set on the first call; lastFactor always points to the new node.
      */
@@ -1011,7 +997,7 @@ private class EAGBuilder
         auto f = new EAG.Nont;
 
         f.Sym = sym;
-        f.Actual = EAG.ParamsDesc.init; // Filled during affix construction.
+        f.Actual = EAG.ParamsDesc(); // Filled during affix construction.
         f.Pos = pos;
         f.Ind = this.nextHFactor++;
         f.Next = null;

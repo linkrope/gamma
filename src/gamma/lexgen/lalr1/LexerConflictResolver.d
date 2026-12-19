@@ -1,9 +1,10 @@
-module gamma.parsgen.lalr1.LexerConflictResolver;
+module gamma.lexgen.lalr1.LexerConflictResolver;
 
 import gamma.grammar.Alternative;
 import gamma.grammar.Grammar;
 import gamma.grammar.Nonterminal;
 import gamma.grammar.Terminal;
+import gamma.lexgen.lalr1.LexerGrammarBuilder : LexerGrammar;
 import gamma.parsgen.lalr1.LR1ConflictResolver;
 import gamma.util.Position;
 
@@ -22,14 +23,13 @@ public class LexerConflictResolver : LR1ConflictResolver
 
     private string[] nonterminalNames;
 
-    public this(Grammar grammar, Terminal tokenEnd, Nonterminal[Terminal] helpersByTerminal,
-        size_t[][Nonterminal] lexicalNonterminalOwners, string[] nonterminalNames)
+    public this(LexerGrammar lexerGrammar)
     {
-        this.grammar = grammar;
-        this.tokenEnd = tokenEnd;
-        this.helpersByTerminal = helpersByTerminal.dup;
-        this.lexicalNonterminalOwners = lexicalNonterminalOwners.dup;
-        this.nonterminalNames = nonterminalNames.dup;
+        this.grammar = lexerGrammar.grammar;
+        this.tokenEnd = lexerGrammar.tokenEnd;
+        this.helpersByTerminal = lexerGrammar.helpersByTerminal.dup;
+        this.lexicalNonterminalOwners = lexerGrammar.lexicalNonterminalOwners.dup;
+        this.nonterminalNames = lexerGrammar.nonterminalNames.dup;
     }
 
     public Object resolveShiftReduceConflict(Terminal terminal, Alternative alternative, size_t state)

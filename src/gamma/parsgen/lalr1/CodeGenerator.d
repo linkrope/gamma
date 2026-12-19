@@ -1,115 +1,48 @@
 module gamma.parsgen.lalr1.CodeGenerator;
 
-import epsilon.eag : EpsilonEAG = EAG;
-import epsilon.settings : Settings;
-import gamma.input.epsilang.analyzer : EAG;
-import gamma.parsgen.FixWriter : includeFix;
-import gamma.parsgen.lalr1.LexerGrammarBuilder : LexerGrammar;
-import gamma.parsgen.lalr1.OrderedLR1Tables;
+import gamma.grammar.hyper.HyperGrammar : HyperGrammar;
+import gamma.output.FixWriter : includeFix;
+import gamma.output.SourceWriter : indent;
+import gamma.parsgen.lalr1.OrderedLR1Tables : OrderedLR1Tables;
 import gamma.parsgen.lalr1.ParserGrammarBuilder : ParserGrammar;
-import gamma.parsgen.SourceWriter : indent;
-import gamma.runtime.lr.LR1ParserTables : LexerCandidate, LexerRule;
+import io : Input;
+import std.format : format;
+import std.path : buildPath;
+import std.stdio : File;
 import std.string : outdent, stripLeft;
-import std.typecons : Nullable;
 
-public string[] generateCode(EpsilonEAG epsilonEAG, EAG eag,
-    OrderedLR1Tables parserTables, ParserGrammar parserGrammar,
-    string evaluatorModuleName, string lexerTablesModuleName, const string[] terminalNames,
-    Settings settings)
+public string[] generateCode(HyperGrammar hyperGrammar, OrderedLR1Tables parserTables,
+    ParserGrammar parserGrammar, const ParserOutputOptions options)
+in (hyperGrammar.grammar.isPlain)
 {
-    with (generateSyntaxTreeWriterModule(eag, epsilonEAG.BaseName, settings))
-        return generateLR1Modules(eag, epsilonEAG.BaseName, parserTables, parserGrammar,
-            moduleName, evaluatorModuleName, lexerTablesModuleName, terminalNames,
-            epsilonEAG.hyperArityMask, settings)
-            ~ fileName;
+    const writer = generateSyntaxTreeWriterModule(hyperGrammar, options);
+
+    return generateLR1Modules(parserTables, parserGrammar, writer.moduleName, options)
+        ~ writer.fileName;
 }
 
-public auto generateLexerCode(OrderedLR1Tables lexerTables, LexerGrammar lexerGrammar,
-    string compilerName, Settings settings)
+private string[] generateLR1Modules(OrderedLR1Tables parserTables, ParserGrammar parserGrammar,
+    string syntaxTreeWriterModuleName, const ParserOutputOptions options)
 {
     import gamma.parsgen.lalr1.LR1TablesWriter : createTables, writeModule;
-    import std.algorithm : map, sum;
-    import std.typecons : tuple;
 
-    auto tables = lexerTables.createTables;
-    const moduleName = compilerName ~ "LexerTables";
-    const fileName = settings.path(moduleName ~ ".d");
-
-    Nullable!LexerCandidate[] candidates;
-    LexerRule[] rules;
-    const alternativeCount = lexerGrammar.grammar.rules
-        .map!(rule => rule.alternatives.length)
-        .sum;
-
-    candidates.length = alternativeCount;
-    rules.length = alternativeCount;
-    foreach (index; 0 .. alternativeCount)
-        rules[index] = LexerRule(size_t.max, size_t.max, size_t.max);
-    foreach (rule; lexerGrammar.grammar.rules)
-    {
-        foreach (alternative; rule.alternatives)
-        {
-            const index = tables.alternativeIndex(alternative);
-
-            if (auto candidate = alternative in lexerGrammar.candidates)
-                candidates[index] = *candidate;
-            if (auto lexerRule = alternative in lexerGrammar.rules)
-                rules[index] = *lexerRule;
-        }
-    }
-
-    tables.setLexerMetadata(candidates, rules, lexerGrammar.terminalNames, lexerGrammar.nonterminalNames);
-    fileName.writeModule(moduleName, tables);
-
-    return tuple!("fileName", "moduleName", "terminalNames")(
-        fileName, moduleName, lexerGrammar.terminalNames);
-}
-
-public auto generateEmptyLexerCode(LexerGrammar lexerGrammar, string compilerName,
-    Settings settings)
-{
-    import gamma.parsgen.lalr1.LR1TablesWriter : createEmptyLexerTables, writeModule;
-    import std.typecons : tuple;
-
-    const moduleName = compilerName ~ "LexerTables";
-    const fileName = settings.path(moduleName ~ ".d");
-    auto tables = createEmptyLexerTables;
-
-    tables.setLexerMetadata(null, null, lexerGrammar.terminalNames, lexerGrammar.nonterminalNames);
-    fileName.writeModule(moduleName, tables);
-
-    return tuple!("fileName", "moduleName", "terminalNames")(
-        fileName, moduleName, lexerGrammar.terminalNames);
-}
-
-private string[] generateLR1Modules(EAG eag, string name,
-    OrderedLR1Tables parserTables, ParserGrammar parserGrammar,
-    string syntaxTreeWriterModuleName, string evaluatorModuleName, string lexerTablesModuleName,
-    const string[] terminalNames, int hyperArityMask, Settings settings)
-{
-    import gamma.parsgen.lalr1.LR1TablesWriter : createTables, writeModule;
-    import gamma.parsgen.TerminalRecognizerWriter : writeTerminalRecognizer;
-    import io : Input;
-    import std.format : format;
-    import std.stdio : File;
-
-    const fileName = settings.path(name ~ ".d");
-    const tablesModuleName = name ~ "LRTables";
-    const tablesFileName = settings.path(tablesModuleName ~ ".d");
+    const fileName = buildPath(options.directory, format!"%s.d"(options.compilerModuleName));
+    const tablesModuleName = format!"%sLRTables"(options.compilerModuleName);
+    const tablesFileName = buildPath(options.directory, format!"%s.d"(tablesModuleName));
     const terminalTokenMap = format!"[%(%s, %)]"(parserGrammar.terminalToParserToken);
     const lexicalTokenMap = format!"[%(%s, %)]"(parserGrammar.lexicalNonterminalToParserToken);
     enum fixName = "lr1gen.fix.d";
-    Input fix = Input(fixName, import(fixName));
-    File output = File(fileName, "w");
+    auto fix = Input(fixName, import(fixName));
+    auto output = File(fileName, "w");
 
     includeFix(fix, output, '$', fixName);
-    output.write(name);
+    output.write(options.compilerModuleName);
     includeFix(fix, output, '$', fixName);
-    output.write(lexerTablesModuleName);
+    output.write(options.lexerModuleName);
     includeFix(fix, output, '$', fixName);
     output.write(tablesModuleName);
     includeFix(fix, output, '$', fixName);
-    output.write(evaluatorModuleName);
+    output.write(options.evaluatorModuleName);
     includeFix(fix, output, '$', fixName);
     output.write(syntaxTreeWriterModuleName);
     includeFix(fix, output, '$', fixName);
@@ -117,9 +50,7 @@ private string[] generateLR1Modules(EAG eag, string name,
     includeFix(fix, output, '$', fixName);
     output.write(lexicalTokenMap);
     includeFix(fix, output, '$', fixName);
-    output.writeTerminalRecognizer(terminalNames);
-    includeFix(fix, output, '$', fixName);
-    output.write(hyperArityMask);
+    output.write(options.hyperArityMask);
     includeFix(fix, output, '$', fixName);
     output.close;
 
@@ -130,43 +61,53 @@ private string[] generateLR1Modules(EAG eag, string name,
     return [fileName, tablesFileName];
 }
 
-private auto generateSyntaxTreeWriterModule(EAG eag, string compilerName, Settings settings)
+private auto generateSyntaxTreeWriterModule(HyperGrammar hyperGrammar, const ParserOutputOptions options)
 {
-    import io : Input;
-    import std.stdio : File;
     import std.typecons : tuple;
 
-    const moduleName = compilerName ~ "SyntaxTreeWriter";
-    const fileName = settings.path(moduleName ~ ".d");
-    const startWriter = syntaxTreeWriterFunctionName(eag.plainHyperGrammar.startSymbol.index);
+    const moduleName = format!"%sSyntaxTreeWriter"(options.compilerModuleName);
+    const fileName = buildPath(options.directory, format!"%s.d"(moduleName));
+    const startWriter = syntaxTreeWriterFunctionName(hyperGrammar.startSymbol.index);
     enum fixName = "syntaxtreewriter.fix.d";
-    Input fix = Input(fixName, import(fixName));
-    File output = File(fileName, "w");
+    auto fix = Input(fixName, import(fixName));
+    auto output = File(fileName, "w");
 
     includeFix(fix, output, '$', fixName);
     output.write(moduleName);
     includeFix(fix, output, '$', fixName);
     output.write(startWriter);
     includeFix(fix, output, '$', fixName);
-    output.write(syntaxTreeWriterFunctions(eag));
+    output.write(syntaxTreeWriterFunctions(hyperGrammar));
     includeFix(fix, output, '$', fixName);
     output.close;
 
     return tuple!("fileName", "moduleName")(fileName, moduleName);
 }
 
-private string syntaxTreeWriterFunctions(EAG eag)
+public struct ParserOutputOptions
+{
+    string directory;
+
+    string compilerModuleName;
+
+    string evaluatorModuleName;
+
+    string lexerModuleName;
+
+    int hyperArityMask;
+}
+
+private string syntaxTreeWriterFunctions(HyperGrammar hyperGrammar)
 {
     import gamma.grammar.Nonterminal : Nonterminal;
     import gamma.grammar.SymbolNode : SymbolNode;
     import gamma.grammar.Terminal : Terminal;
     import std.array : appender;
-    import std.format : format;
     import std.range : empty;
 
     auto result = appender!string;
 
-    foreach (rule; eag.plainHyperGrammar.grammar.rules)
+    foreach (rule; hyperGrammar.grammar.rules)
     {
         const nonterminal = rule.lhs.nonterminal;
         const writerFunction = syntaxTreeWriterFunctionName(nonterminal.index);
@@ -264,18 +205,14 @@ private string syntaxTreeWriterFunctions(EAG eag)
     return result.data;
 }
 
-private string syntaxTreeWriterFunctionName(size_t nonterminal)
+private string syntaxTreeWriterFunctionName(size_t nonterminalIndex)
 {
-    import std.format : format;
-
-    return format!"writeRule%s"(nonterminal);
+    return format!"writeRule%s"(nonterminalIndex);
 }
 
-private string syntaxTreeWriterAlternativeFunctionName(size_t nonterminal, size_t alternative)
+private string syntaxTreeWriterAlternativeFunctionName(size_t nonterminalIndex, size_t alternativeNumber)
 {
-    import std.format : format;
-
-    return format!"%sAlternative%s"(syntaxTreeWriterFunctionName(nonterminal), alternative);
+    return format!"%sAlternative%s"(syntaxTreeWriterFunctionName(nonterminalIndex), alternativeNumber);
 }
 
 private int[] terminalToParserToken(ParserGrammar parserGrammar)
@@ -316,7 +253,6 @@ private int[] lexicalNonterminalToParserToken(ParserGrammar parserGrammar)
 
 private string stringLiteral(const string text)
 {
-    import std.format : format;
     import std.string : translate;
 
     return format!`"%s"`(text.translate(['\\': `\\`, '"': `\"`]));

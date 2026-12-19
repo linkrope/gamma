@@ -138,12 +138,17 @@ else
     @("compile lexer-test.eag as SLAG and run compiler")
     unittest
     {
+        import std.file : write;
+
         with (sandbox)
         {
             run!"%s --space %s --output-directory %s"(gamma, buildPath("example", "lexer-test.eag"), directory)
                 .shouldPassWith("ε grammar is SLAG");
             run!`cd %s && echo α β α β \\\\n α β β α| %s`(directory, dotSlash("ε"))
                 .shouldPassWith("^α α β β \n α α β β $");
+            write(buildPath(directory, "unknown-character"), "\u0081");
+            run!"cd %s && %s unknown-character"(directory, dotSlash("ε"))
+                .shouldFailWith("^error: syntax error,");
         }
     }
 }

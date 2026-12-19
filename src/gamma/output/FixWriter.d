@@ -1,4 +1,4 @@
-module gamma.parsgen.FixWriter;
+module gamma.output.FixWriter;
 
 import io : Input;
 import std.exception : enforce;

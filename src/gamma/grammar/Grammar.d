@@ -22,7 +22,7 @@ public class Grammar
     private bool isPlain_;
 
     public this(Nonterminal[] nonterminals, Terminal[] terminals, Rule[] rules, Nonterminal startSymbol,
-        Set!Nonterminal starredNonterminals = Set!Nonterminal.init)
+        Set!Nonterminal starredNonterminals = Set!Nonterminal())
     {
         import gamma.grammar.SymbolNode : SymbolNode;
         import std.algorithm : all;
