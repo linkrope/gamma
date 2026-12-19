@@ -15,7 +15,6 @@ import gamma.grammar.Terminal;
 import gamma.input.earley.AffixForm;
 import gamma.input.earley.Item;
 import gamma.input.earley.ItemSet;
-import gamma.util.Position;
 import std.range;
 
 version (unittest) import gamma.input.earley.TestAffixForm : affixForm;
@@ -55,17 +54,18 @@ public class Parser
      */
     public Term parse(Nonterminal startSymbol, AffixForm affixForm)
     {
+        import io : UndefPos;
         import log : error;
 
         GrammarBuilder grammarBuilder;
         Terminal endSymbol = grammarBuilder.buildTerminal("$");
         Node[] rhs;
 
-        rhs ~= new SymbolNode(startSymbol, Position());
-        rhs ~= new SymbolNode(endSymbol, Position());
+        rhs ~= new SymbolNode(startSymbol, UndefPos);
+        rhs ~= new SymbolNode(endSymbol, UndefPos);
 
         Nonterminal augmentedStartSymbol = grammarBuilder.buildNonterminal("S'");
-        Alternative alternative = new Alternative(new LhsNode(augmentedStartSymbol, Position()), rhs, Position());
+        Alternative alternative = new Alternative(new LhsNode(augmentedStartSymbol, UndefPos), rhs, UndefPos);
         SymbolNode[] symbolNodes = affixForm.symbolNodes;
 
         symbolNodes ~= new SymbolNode(endSymbol, affixForm.endPosition);

@@ -6,11 +6,12 @@ This is the source of truth for review standards. Read it before changing D code
 
 Use the [D Style](https://dlang.org/dstyle.html) as the baseline and the [D language specification](https://dlang.org/spec/spec.html) for language semantics. These gamma-specific rules take precedence where they are more specific. `dscanner.ini` is the source of truth for mechanically checked style.
 
-Apply these rules to new and substantially changed code in `src/gamma/` and `unittest/`. In `src/epsilon/`, preserve the local legacy style unless the change is already a contained modernization.
+Apply these rules to new and substantially changed code in `src/gamma/`, `unittest/`, `test/`, and `fix/`. In `src/epsilon/`, preserve the local legacy style unless the change is already a contained modernization.
 
 ### Names and layout
 
 - Use `PascalCase` for types and `camelCase` for functions, methods, and locals. Keep one primary type per matching file.
+- Name types and functions by their purpose from the caller's perspective (e.g. `Lexer` for both generated and handwritten lexers).
 - Use `camelCase` for private fields. Use `this.` to distinguish a field from a local or parameter; add a trailing underscore only when it distinguishes a field from its accessor.
 - Spell domain names in full: `nonterminal`, `alternative`, and `operator`. `lhs`, `rhs`, and `eag` are established exceptions.
 - Name primitive values by their domain and unit. In particular, an index must say what it indexes, such as `nonterminalIndex`; introduce a small domain type when the value crosses a module boundary.
@@ -23,6 +24,7 @@ Apply these rules to new and substantially changed code in `src/gamma/` and `uni
 
 - Make query methods `const`; bind locals as `const` after their initial assignment. Use `immutable` when transitive immutability is part of the value's contract.
 - At an ownership boundary, copy input arrays with `.dup`. Keep owned mutable arrays private: expose a duplicate or a read-only range, never the backing array.
+- Prefer input ranges (`empty`, `front`, `popFront`) for sequential access, including lexer APIs.
 - Use UFCS for transformations and range pipelines when it reads left-to-right; use member calls for an object's primary protocol.
 - Use `with (object)` when several consecutive operations act on the same object; for example, use `with (fixture)` to set up a test fixture.
 - Omit empty parentheses on function and method calls when D permits it.
@@ -44,7 +46,7 @@ Apply these rules to new and substantially changed code in `src/gamma/` and `uni
 - Add a focused `unittest` for each behavior change. Add or update a canonical grammar in `example/` when the behavior is observable in generated-compilation output.
 - For grammar-based unit tests, use the [shared grammar builders](unittest/gamma/grammar/TestGrammarBuilder.d). Construct grammar objects directly when testing the builder or malformed grammars the fixtures cannot represent. Use real Epsilang as lowering input and a fixture for the expected result; retain generated-compiler end-to-end coverage where generated behavior matters.
 - Write multi-line expected text as `` `...`.outdent.strip ``.
-- Run the narrowest relevant test while iterating, then `dub test --config=example` for changes affecting the compiler pipeline.
+- Run focused tests during interactive refinement. Run `dub test --config=example` for accumulated compiler-pipeline changes before committing or on request.
 - Update architecture documentation when a change invalidates a documented current boundary or invariant.
 
 ## Review conventions
