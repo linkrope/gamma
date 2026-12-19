@@ -783,11 +783,11 @@ public class Parser
             else if (this.lexer.front == '!' || this.lexer.front == Token.name)
             {
                 const position = this.lexer.position;
-                bool unequal = false;
+                auto unequal = No.unequal;
 
                 if (this.lexer.front == '!')
                 {
-                    unequal = true;
+                    unequal = Yes.unequal;
                     this.lexer.popFront;
                 }
                 if (this.lexer.front == Token.name)

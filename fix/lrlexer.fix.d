@@ -9,15 +9,14 @@ import std.typecons : Nullable, nullable;
 
 $
 
-public struct GeneratedLexer
+public struct Lexer
 {
     private LR1Lexer lexer;
 
     public this(Input input)
     {
         if (!lexerCandidates.empty)
-            this.lexer = LR1Lexer(input, lexerTables, lexerCandidates, lexerRules,
-                input => terminalCandidate(input));
+            this.lexer = LR1Lexer(input, lexerTables, lexerCandidates, lexerRules, input => terminalCandidate(input));
     }
 
     public bool empty() const
@@ -25,14 +24,17 @@ public struct GeneratedLexer
         return lexerCandidates.empty || this.lexer.empty;
     }
 
-    public Token nextToken()
+    public Token front() const
     in (!empty)
     {
-        const token = this.lexer.front;
+        return this.lexer.front;
+    }
 
-        traceToken(token);
+    public void popFront()
+    in (!empty)
+    {
+        traceToken(this.lexer.front);
         this.lexer.popFront;
-        return token;
     }
 }
 
@@ -40,20 +42,20 @@ private void traceToken(Token token)
 {
     final switch (token.kind)
     {
-    case Token.Kind.terminal:
-        trace!"lexer terminal %s\n%s"(terminalNames[token.terminal], token.position);
-        return;
-    case Token.Kind.nonterminal:
-        const nonterminalIndex = token.nonterminal;
+        case Token.Kind.terminal:
+            trace!"lexer terminal %s\n%s"(terminalNames[token.terminal], token.position);
+            return;
+        case Token.Kind.nonterminal:
+            const nonterminalIndex = token.nonterminal;
 
-        trace!"lexer nonterminal %s\n%s"(nonterminalNames[nonterminalIndex], token.position);
-        return;
-    case Token.Kind.end:
-        trace!"lexer end";
-        return;
-    case Token.Kind.error:
-        error!"%s\n%s"(token.errorMessage.get("unknown token"), token.position);
-        return;
+            trace!"lexer nonterminal %s\n%s"(nonterminalNames[nonterminalIndex], token.position);
+            return;
+        case Token.Kind.end:
+            trace!"lexer end";
+            return;
+        case Token.Kind.error:
+            error!"%s\n%s"(token.errorMessage.get("unknown token"), token.position);
+            return;
     }
 }
 $

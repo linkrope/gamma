@@ -154,8 +154,17 @@ private class EAGBuilder
 
     private EAG build()
     {
+        import std.algorithm : each;
+
         EAG result;
         const terminals = this.eag.plainHyperGrammar.terminals;
+
+        void addTerminal(const Terminal terminal)
+        {
+            const id = cast(int) this.symbolTable.intern(terminal.toString);
+
+            result.HTerm[terminal.index] = EAG.HTermRecord(id);
+        }
 
         result.ParamBuf = this.paramBuf[0 .. this.nextParam].dup;
         result.NextParam = this.nextParam;
@@ -179,12 +188,7 @@ private class EAGBuilder
         result.NextMNont = cast(int) result.MNont.length;
 
         result.HTerm = new EAG.HTermRecord[terminals.length];
-        foreach (terminal; terminals)
-        {
-            const id = cast(int) this.symbolTable.intern(terminal.toString);
-
-            result.HTerm[terminal.index] = EAG.HTermRecord(id);
-        }
+        terminals.each!addTerminal;
         result.NextHTerm = cast(int) result.HTerm.length;
         result.HNont = this.hNont.dup;
         result.NextHNont = cast(int) result.HNont.length;
@@ -404,15 +408,15 @@ private class EAGBuilder
             if (rep.endParams !is null)
                 this.endParamsByHNontSym[anonSym] = rep.endParams;
         }
-        else if (auto sn = cast(SymbolNode) node)
+        else if (auto symbolNode = cast(SymbolNode) node)
         {
-            if (const terminal = cast(Terminal) sn.symbol)
-                appendHTerm(firstFactor, lastFactor, cast(int) terminal.index, sn.position);
+            if (const terminal = cast(Terminal) symbolNode.symbol)
+                appendHTerm(firstFactor, lastFactor, cast(int) terminal.index, symbolNode.position);
             else
             {
                 appendHNont(firstFactor, lastFactor,
-                    findOrCreateHNont(cast(Nonterminal) sn.symbol), sn.position);
-                if (auto hsn = cast(HyperSymbolNode) sn)
+                    findOrCreateHNont(cast(Nonterminal) symbolNode.symbol), symbolNode.position);
+                if (auto hsn = cast(HyperSymbolNode) symbolNode)
                     if (hsn.params !is null)
                         this.nontByParamsKey[hsn.params.key] = cast(EAG.Nont) lastFactor;
             }
@@ -594,9 +598,9 @@ private class EAGBuilder
                         {
                             import gamma.grammar.hyper.HyperSymbolNode : HyperSymbolNode;
 
-                            if (auto lastHsn = cast(HyperSymbolNode) alternative.rhs.back)
-                                if (lastHsn.params !is null
-                                    && lastHsn.params.key == repAlt.params.key)
+                            if (auto lastHyperSymbolNode = cast(HyperSymbolNode) alternative.rhs.back)
+                                if (lastHyperSymbolNode.params !is null
+                                    && lastHyperSymbolNode.params.key == repAlt.params.key)
                                     repActualIsUndecided = true;
                         }
 
@@ -669,14 +673,14 @@ private class EAGBuilder
     private EAG.ParamsDesc buildAffixLhsParamsDesc(
         LhsNode lhsNode, int sig, bool isLhs, Position fallbackPos)
     {
-        auto hln = cast(HyperLhsNode) lhsNode;
+        auto hyperLhsNode = cast(HyperLhsNode) lhsNode;
 
-        if (hln is null || hln.params is null)
+        if (hyperLhsNode is null || hyperLhsNode.params is null)
             return EAG.ParamsDesc(EAG.empty, fallbackPos);
 
-        auto terms = this.eag.hyperEBNFGrammar.terms(hln.params.key);
+        auto terms = this.eag.hyperEBNFGrammar.terms(hyperLhsNode.params.key);
 
-        return buildAffixTermsParamsDesc(terms, sig, isLhs, hln.params.position);
+        return buildAffixTermsParamsDesc(terms, sig, isLhs, hyperLhsNode.params.position);
     }
 
     // Build a ParamsDesc from a Term[] slice (already Earley-parsed).

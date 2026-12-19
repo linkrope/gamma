@@ -1,6 +1,6 @@
 module $;
 
-import $ : GeneratedLexer;
+import $ : Lexer;
 import $;
 import Eval = $;
 import $ : SyntaxTreeWriter;
@@ -17,7 +17,7 @@ private class ParserLexer : SyntaxTreeLexer
 {
     private int eofToken;
 
-    private GeneratedLexer lexer;
+    private Lexer lexer;
 
     private Position position_;
 
@@ -27,7 +27,7 @@ private class ParserLexer : SyntaxTreeLexer
     {
         this.eofToken = eofToken;
         this.position_ = input.position;
-        this.lexer = GeneratedLexer(input);
+        this.lexer = Lexer(input);
     }
 
     public int nextToken()
@@ -35,28 +35,29 @@ private class ParserLexer : SyntaxTreeLexer
         if (this.lexer.empty)
             return endOfInput;
 
-        const token = this.lexer.nextToken;
+        const token = this.lexer.front;
 
+        this.lexer.popFront;
         this.position_ = token.position;
 
         final switch (token.kind)
         {
-        case Token.Kind.terminal:
-            this.syntaxTreeNode_ = terminalNode(this.position_);
-            if (token.terminal >= terminalToParserToken.length)
-                return -1;
-            return terminalToParserToken[token.terminal];
-        case Token.Kind.nonterminal:
-            const nonterminalIndex = token.nonterminal;
+            case Token.Kind.terminal:
+                this.syntaxTreeNode_ = terminalNode(this.position_);
+                if (token.terminal >= terminalToParserToken.length)
+                    return -1;
+                return terminalToParserToken[token.terminal];
+            case Token.Kind.nonterminal:
+                const nonterminalIndex = token.nonterminal;
 
-            this.syntaxTreeNode_ = SyntaxTreeNode(token.syntaxTreeAddress, this.position_);
-            if (nonterminalIndex >= lexicalNonterminalToParserToken.length)
+                this.syntaxTreeNode_ = SyntaxTreeNode(token.syntaxTreeAddress, this.position_);
+                if (nonterminalIndex >= lexicalNonterminalToParserToken.length)
+                    return -1;
+                return lexicalNonterminalToParserToken[nonterminalIndex];
+            case Token.Kind.end:
+                return endOfInput;
+            case Token.Kind.error:
                 return -1;
-            return lexicalNonterminalToParserToken[nonterminalIndex];
-        case Token.Kind.end:
-            return endOfInput;
-        case Token.Kind.error:
-            return -1;
         }
     }
 

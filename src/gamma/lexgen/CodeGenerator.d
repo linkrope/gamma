@@ -6,7 +6,7 @@ import std.range : empty, front;
 import std.utf : byCodeUnit;
 
 /**
- * Writes the traditional lexer used by Epsilon's LL parser.
+ * Writes the simple lexer used by the LL parser.
  */
 public string generateLexer(HyperGrammar grammar, string outputDirectory)
 in (grammar.grammar.isPlain)
@@ -38,7 +38,7 @@ in (grammar.grammar.isPlain)
         valid = valid && width != 0;
         maxTokenWidth = max(maxTokenWidth, width);
     }
-    enforce(valid, "invalid terminal spelling for the traditional lexer");
+    enforce(valid, "invalid terminal spelling for the simple lexer");
 
     auto fix = Input(fixName, import(fixName));
     auto output = File(fileName, "w");
@@ -57,6 +57,7 @@ in (grammar.grammar.isPlain)
     output.write(moduleName);
     includeFix(fix, output, '$', fixName);
     output.close;
+
     return fileName;
 }
 
@@ -74,15 +75,16 @@ private size_t terminalWidth(string spelling)
     const quote = spelling.byCodeUnit.front;
     const text = spelling[1 .. $ - 1];
 
-    if (spelling[$ - 1] != quote || !isTraditionalToken(text, quote))
+    if (spelling[$ - 1] != quote || !isSimpleToken(text, quote))
     {
         error!"token %s contains illegal char"(spelling);
         return 0;
     }
+
     return text.length;
 }
 
-private bool isTraditionalToken(string text, char quote)
+private bool isSimpleToken(string text, char quote)
 in (!text.empty)
 {
     import std.algorithm : all;
@@ -96,8 +98,8 @@ in (!text.empty)
         return text.length == 1;
     if (isAlphaNum(first))
         return text.byCodeUnit.all!isAlphaNum;
-    return text.byCodeUnit.all!(character => character > ' ' && !isAlphaNum(character)
-            && !isQuote(character));
+
+    return text.byCodeUnit.all!(character => character > ' ' && !isAlphaNum(character) && !isQuote(character));
 }
 
 private bool isQuote(char character)
@@ -112,5 +114,6 @@ in (spelling.length > 2)
 
     if (spelling.front == '\'')
         return format!"%(%s%)"(only(spelling.dropOne.dropBackOne));
+
     return spelling;
 }

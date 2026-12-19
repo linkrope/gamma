@@ -89,16 +89,17 @@ unittest
     import gamma.grammar.hyper.Group : Group;
     import gamma.grammar.hyper.HyperLhsNode : HyperLhsNode;
     import gamma.grammar.Nonterminal : Nonterminal;
+    import io : UndefPos;
 
     Rule makeRule(Nonterminal nonterminal, Node[] rhs)
     {
-        auto lhs = new HyperLhsNode(nonterminal, null, null, Position());
+        auto lhs = new HyperLhsNode(nonterminal, signature: null, params: null, position: UndefPos);
 
-        return new Rule([new Alternative(lhs, rhs, Position())]);
+        return new Rule([new Alternative(lhs, rhs, UndefPos)]);
     }
 
     auto inner = new AnonymousNonterminal(1);
-    auto group = new Group(null, makeRule(inner, null), Position());
+    auto group = new Group(params: null, rule: makeRule(inner, rhs: null), position: UndefPos);
     // S: ( ).
     auto named = makeRule(new Nonterminal("S", 0), [group]);
     // S: ( ( ) ).

@@ -27,7 +27,7 @@ public struct LexerGrammar
 
     Terminal tokenEnd;
 
-    Nonterminal[Terminal] helpersByTerminal;
+    Nonterminal[Terminal] nonterminalByTerminal;
 
     LexerCandidate[Alternative] candidates;
 
@@ -63,7 +63,7 @@ in (hyperGrammar.grammar.isPlain)
     LexerCandidate[Alternative] candidates = null;
     LexerRule[Alternative] rules = null;
     size_t[][Nonterminal] lexicalNonterminalOwners = null;
-    Nonterminal[Terminal] helpersByTerminal = null;
+    Nonterminal[Terminal] nonterminalByTerminal = null;
     Nonterminal[Nonterminal] lexicalNonterminals = null;
     auto starredNonterminals = parsesLexicalNonterminals
         ? Set!Nonterminal() : hyperGrammar.starredNonterminals;
@@ -110,10 +110,14 @@ in (hyperGrammar.grammar.isPlain)
     foreach (nonterminal; starredNonterminals.byKey)
         collectLexicalNonterminalOwners(nonterminal, nonterminal.index);
 
-    Nonterminal terminalHelper(Terminal terminal)
+    /**
+     * Looks up or creates a synthetic nonterminal in the character grammar
+     * that recognizes the spelling of an original grammar terminal.
+     */
+    Nonterminal terminalNonterminal(Terminal terminal)
     {
-        if (auto helper = terminal in helpersByTerminal)
-            return *helper;
+        if (auto nonterminal = terminal in nonterminalByTerminal)
+            return *nonterminal;
 
         const quotedRepresentation = terminal.toString;
         const representation = quotedRepresentation[1 .. $ - 1];
@@ -121,7 +125,7 @@ in (hyperGrammar.grammar.isPlain)
         assert(!representation.empty, "an empty quoted terminal cannot be a lexer token");
 
         const Position position = positions.get(terminal, UndefPos);
-        auto helper = builder.buildNonterminal("(Lex " ~ terminal.index.to!string ~ ")");
+        auto nonterminal = builder.buildNonterminal("(Lex " ~ terminal.index.to!string ~ ")");
         Node[] rhs = null;
 
         foreach (character; representation.byDchar)
@@ -131,12 +135,12 @@ in (hyperGrammar.grammar.isPlain)
             rhs ~= new SymbolNode(characterTerminal, position);
         }
 
-        auto alternative = new Alternative(new LhsNode(helper, position), rhs, position);
+        auto alternative = new Alternative(new LhsNode(nonterminal, position), rhs, position);
 
         builder.add(alternative);
-        helpersByTerminal[terminal] = helper;
+        nonterminalByTerminal[terminal] = nonterminal;
         rules[alternative] = LexerRule(size_t.max, size_t.max, terminal.index);
-        return helper;
+        return nonterminal;
     }
 
     Set!Terminal parserTerminals;
@@ -169,7 +173,7 @@ in (hyperGrammar.grammar.isPlain)
 
             const Position position = positions.get(terminal, UndefPos);
             auto alternative = new Alternative(new LhsNode(candidate, position),
-                [new SymbolNode(terminalHelper(terminal), position)], position);
+                [new SymbolNode(terminalNonterminal(terminal), position)], position);
 
             builder.add(alternative);
             candidates[alternative] = LexerCandidate(LexerCandidate.Kind.terminal,
@@ -194,7 +198,7 @@ in (hyperGrammar.grammar.isPlain)
                 assert(symbolNode !is null);
 
                 if (auto terminal = cast(Terminal) symbolNode.symbol)
-                    rhs ~= new SymbolNode(terminalHelper(terminal), symbolNode.position);
+                    rhs ~= new SymbolNode(terminalNonterminal(terminal), symbolNode.position);
                 else
                 {
                     auto nonterminal = cast(Nonterminal) symbolNode.symbol;
@@ -223,7 +227,7 @@ in (hyperGrammar.grammar.isPlain)
         candidates[alternative] = LexerCandidate(LexerCandidate.Kind.nonterminal, nonterminal.index);
     }
 
-    return LexerGrammar(builder.getGrammar(root), tokenEnd, helpersByTerminal, candidates, rules,
+    return LexerGrammar(builder.getGrammar(root), tokenEnd, nonterminalByTerminal, candidates, rules,
         lexicalNonterminalOwners, terminalNames, nonterminalNames);
 }
 

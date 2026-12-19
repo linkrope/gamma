@@ -257,8 +257,7 @@ private string[] generateLALRModules(HyperGrammar hyperGrammar, int hyperArityMa
     const parsesLexicalNonterminals = settings.p
         ? Yes.parsesLexicalNonterminals : No.parsesLexicalNonterminals;
     const compilerName = hyperGrammar.startSymbol.toString;
-    const lexer = generateLexer(hyperGrammar, compilerName, settings.outputDirectory,
-        parsesLexicalNonterminals);
+    const lexer = generateLexer(hyperGrammar, compilerName, settings.outputDirectory, parsesLexicalNonterminals);
     const options = ParserOutputOptions(settings.outputDirectory, compilerName, format!"%sEval"(compilerName),
         lexer.moduleName, hyperArityMask);
     auto parserGrammar = hyperGrammar.toParserGrammar(parsesLexicalNonterminals);

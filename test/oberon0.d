@@ -66,10 +66,11 @@ void testCompiler(const string eag, Parser parser, Evaluator evaluator)
 
         if (parser.name == "ELL")
         {
+            result.shouldFail;
+
             const syntaxErrorCount = result.output.lineSplitter
                 .count!(line => line.startsWith("error: syntax error,"));
 
-            assert(result.status != 0, result.output);
             assert(syntaxErrorCount == 17, result.output);
         }
         else

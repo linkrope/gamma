@@ -14,7 +14,7 @@ AffixForm affixForm(Grammar grammar, string line)
 in (line.lineSplitter.drop(1).empty)
 {
     import std.format : format;
-    import std.typecons : Nullable;
+    import std.typecons : No, Nullable, Yes;
 
     auto lexer = TestGrammarLexer(line);
     SymbolNode[] symbolNodes = null;
@@ -36,7 +36,7 @@ in (line.lineSplitter.drop(1).empty)
         }
         else if (lexer.front.text == "!" || lexer.front.isNonterminal)
         {
-            const unequal = lexer.front.text == "!";
+            const unequal = (lexer.front.text == "!") ? Yes.unequal : No.unequal;
 
             if (unequal)
                 lexer.popFront;

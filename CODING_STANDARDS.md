@@ -14,8 +14,9 @@ Apply these rules to new and substantially changed code in `src/gamma/` and `uni
 - Use `camelCase` for private fields. Use `this.` to distinguish a field from a local or parameter; add a trailing underscore only when it distinguishes a field from its accessor.
 - Spell domain names in full: `nonterminal`, `alternative`, and `operator`. `lhs`, `rhs`, and `eag` are established exceptions.
 - Name primitive values by their domain and unit. In particular, an index must say what it indexes, such as `nonterminalIndex`; introduce a small domain type when the value crosses a module boundary.
-- Name mappings for their direction, such as `helpersByTerminal`. Prefer a direct relation or a well-named set over a predicate that scans a mapping to rediscover the relation.
+- Name mappings for their direction, such as `nonterminalByTerminal`. Prefer a direct relation or a well-named set over a predicate that scans a mapping to rediscover the relation.
 - Prefer a well-named helper to a comment that narrates a block. Use newspaper order: place a function or type below its last use.
+- Write Javadoc-style doc comments in the third-person declarative (`Returns ...`). Prefer `/** ... */`, reserving `///` for single lines.
 - Separate groups of declarations from statements with blank lines, both before and after the declarations. This also applies when a declaration follows a complete control-flow statement, including its body.
 
 ### D idioms and boundaries
