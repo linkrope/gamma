@@ -6,6 +6,9 @@
     "remoteUser": "vscode",
     "customizations": {
         "vscode": {
+            "settings": {
+                "d.servedPath": "serve-d"
+            },
             "extensions": [
                 "webfreak.code-d",
                 "grammarcraft.epsilon-eag-extension-pack",
