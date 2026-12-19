@@ -18,5 +18,6 @@
             ]
         }
     },
+    "updateContentCommand": "mkdir -p build && dub upgrade --missing-only",
     "postCreateCommand": "ldc2 --version && dub --version"
 }

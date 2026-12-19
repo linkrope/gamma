@@ -23,10 +23,10 @@ RUN if [ "$(dpkg --print-architecture)" = amd64 ]; then \
 
 USER vscode
 
-RUN curl --fail --location --silent --show-error https://dlang.org/install.sh | bash -s ldc-1.41.0
+RUN curl --fail --location --silent --show-error https://dlang.org/install.sh | bash -s ldc-1.43.0
 
 ENV DLANG_HOME=/home/vscode/dlang
-ENV PATH=${DLANG_HOME}/ldc-1.41.0/bin:${PATH}
-ENV LIBRARY_PATH=${DLANG_HOME}/ldc-1.41.0/lib
-ENV LD_LIBRARY_PATH=${DLANG_HOME}/ldc-1.41.0/lib
+ENV PATH=${DLANG_HOME}/ldc-1.43.0/bin:${PATH}
+ENV LIBRARY_PATH=${DLANG_HOME}/ldc-1.43.0/lib
+ENV LD_LIBRARY_PATH=${DLANG_HOME}/ldc-1.43.0/lib
 ENV DC=ldc2
