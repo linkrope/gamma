@@ -267,8 +267,10 @@ private class HyperGrammarBuilder
 
     private Term parseTerm(ref TestGrammarLexer lexer)
     {
+        import std.typecons : No, Yes;
+
         const position = lexer.position;
-        const unequal = lexer.front.text == "!";
+        const unequal = (lexer.front.text == "!") ? Yes.unequal : No.unequal;
 
         if (unequal)
             lexer.popFront;

@@ -5,8 +5,8 @@ import std.range;
 import std.typecons;
 
 static immutable parsers = [
-    Parser("ELL", "", "^info: errors detected: 31$"),
-    Parser("LR", "--lalr --runtime test/runtime", r"error: Syntax error! Repairing input\.\.\."),
+    Parser("ELL", ""),
+    Parser("LR", "--lalr --runtime test/runtime"),
 ];
 
 static immutable lalr = parsers.find!`a.name == "LR"`.front;
@@ -16,8 +16,6 @@ struct Parser
     string name;
 
     string arguments;
-
-    string errorPattern;
 }
 
 static immutable evaluators = [
@@ -83,9 +81,8 @@ string dotSlash(string name)
 Result shouldPassWith(Result result, string[] patterns...)
 in (!patterns.empty)
 {
-    with (result)
+    with (result.shouldPass)
     {
-        assert(status == 0, output);
         foreach (pattern; patterns)
             assert(output.matches(pattern), output);
     }
@@ -101,12 +98,17 @@ Result shouldPass(Result result)
 Result shouldFailWith(Result result, string[] patterns...)
 in (!patterns.empty)
 {
-    with (result)
+    with (result.shouldFail)
     {
-        assert(status != 0, output);
         foreach (pattern; patterns)
             assert(output.matches(pattern), output);
     }
+    return result;
+}
+
+Result shouldFail(Result result)
+{
+    assert(result.status != 0, result.output);
     return result;
 }
 

@@ -1,7 +1,7 @@
-module gamma.parsgen.TerminalRecognizerWriter;
+module gamma.lexgen.lalr1.TerminalRecognizerWriter;
 
-import gamma.parsgen.FixWriter : includeFix;
-import gamma.parsgen.SourceWriter : indent;
+import gamma.output.FixWriter : includeFix;
+import gamma.output.SourceWriter : indent;
 import io : Input;
 import std.array : array;
 import std.format : format;

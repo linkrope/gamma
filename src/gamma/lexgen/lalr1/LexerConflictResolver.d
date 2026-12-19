@@ -1,11 +1,13 @@
-module gamma.parsgen.lalr1.LexerConflictResolver;
+module gamma.lexgen.lalr1.LexerConflictResolver;
 
 import gamma.grammar.Alternative;
 import gamma.grammar.Grammar;
 import gamma.grammar.Nonterminal;
 import gamma.grammar.Terminal;
+import gamma.lexgen.lalr1.LexerGrammarBuilder : LexerGrammar;
 import gamma.parsgen.lalr1.LR1ConflictResolver;
 import gamma.util.Position;
+import std.algorithm : canFind;
 
 /**
  * Resolves lexical continuation in favor of longest match.
@@ -16,20 +18,19 @@ public class LexerConflictResolver : LR1ConflictResolver
 
     private Terminal tokenEnd;
 
-    private Nonterminal[Terminal] helpersByTerminal;
+    private Nonterminal[Terminal] nonterminalByTerminal;
 
     private size_t[][Nonterminal] lexicalNonterminalOwners;
 
     private string[] nonterminalNames;
 
-    public this(Grammar grammar, Terminal tokenEnd, Nonterminal[Terminal] helpersByTerminal,
-        size_t[][Nonterminal] lexicalNonterminalOwners, string[] nonterminalNames)
+    public this(LexerGrammar lexerGrammar)
     {
-        this.grammar = grammar;
-        this.tokenEnd = tokenEnd;
-        this.helpersByTerminal = helpersByTerminal.dup;
-        this.lexicalNonterminalOwners = lexicalNonterminalOwners.dup;
-        this.nonterminalNames = nonterminalNames.dup;
+        this.grammar = lexerGrammar.grammar;
+        this.tokenEnd = lexerGrammar.tokenEnd;
+        this.nonterminalByTerminal = lexerGrammar.nonterminalByTerminal.dup;
+        this.lexicalNonterminalOwners = lexerGrammar.lexicalNonterminalOwners.dup;
+        this.nonterminalNames = lexerGrammar.nonterminalNames.dup;
     }
 
     public Object resolveShiftReduceConflict(Terminal terminal, Alternative alternative, size_t state)
@@ -52,9 +53,9 @@ public class LexerConflictResolver : LR1ConflictResolver
         }
         if (terminal != tokenEnd)
         {
-            if (isTerminalHelper(first))
+            if (isTerminalNonterminal(first))
                 return second;
-            if (isTerminalHelper(second))
+            if (isTerminalNonterminal(second))
                 return first;
         }
 
@@ -73,12 +74,9 @@ public class LexerConflictResolver : LR1ConflictResolver
         assert(false, "unexpected lexical halt conflict");
     }
 
-    private bool isTerminalHelper(Alternative alternative) const
+    private bool isTerminalNonterminal(Alternative alternative) const
     {
-        foreach (helper; helpersByTerminal)
-            if (helper == alternative.lhs.nonterminal)
-                return true;
-        return false;
+        return this.nonterminalByTerminal.byValue.canFind(alternative.lhs.nonterminal);
     }
 
     private bool hasDistinctCandidateOwners(Alternative first, Alternative second) const
@@ -88,8 +86,6 @@ public class LexerConflictResolver : LR1ConflictResolver
 
     private size_t[] ownersFor(Alternative first, Alternative second) const
     {
-        import std.algorithm : canFind;
-
         size_t[] result = null;
 
         void appendOwners(Alternative alternative)

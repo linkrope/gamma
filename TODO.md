@@ -45,6 +45,20 @@ to the relevant documentation, then remove it from this file.
   Decide where a failing predicate should be reported,
   including predicates after deeply nested terminals
   and analysis predicates on a left-hand side.
+- **Investigate cascading predicate diagnostics in SOAG.**
+  On the recovered Oberon-0 `Error.Mod` input, SOAG reports seven
+  `MakeItem` failures, while SLAG and Single-Sweep report one each.
+  All three suppress a failed predicate diagnostic when an input carries
+  `errVal`. SOAG reaches more failing calls whose inputs carry no
+  `errVal`. Trace how the evaluators propagate failed affix values after
+  recovery.
+- **Investigate LALR error recovery.**
+  On Oberon-0 `Error.Mod`, ELL reports 17 syntax errors and LALR reports 11.
+  LALR inserts a premature `END` and subsequently discards 51 tokens,
+  missing the remaining syntax errors. ELL uses a somewhat improvised
+  recovery strategy, whereas LALR uses Röhrich's well-known algorithm.
+  Investigate whether the poor recovery results from the algorithm or its
+  implementation.
 - **Generated-compiler output modes.**
   Investigate the current behavior, then separate detailed parser diagnostics
   from developer trace output.

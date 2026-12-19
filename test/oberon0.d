@@ -48,6 +48,9 @@ void testFrontend(Parser parser, Evaluator evaluator)
 
 void testCompiler(const string eag, Parser parser, Evaluator evaluator)
 {
+    import std.algorithm : count, startsWith;
+    import std.string : lineSplitter;
+
     with (sandbox)
     {
         run!"%s %s %s --space %s --output-directory %s"(
@@ -57,8 +60,23 @@ void testCompiler(const string eag, Parser parser, Evaluator evaluator)
             .shouldPassWith("^L1 .* RET 0 $");
         run!"cd %s && %s %s"(directory, dotSlash("OberonO"), absolutePath("test/oberon0/BigSample.Mod"))
             .shouldPassWith("^^L1 .* RET 0 $$");
-        run!"cd %s && %s %s"(directory, dotSlash("OberonO"), absolutePath("test/oberon0/Error.Mod"))
-            .shouldFailWith(parser.errorPattern);
+
+        const result = run!"cd %s && %s %s"(directory, dotSlash("OberonO"),
+            absolutePath("test/oberon0/Error.Mod"));
+
+        if (parser.name == "ELL")
+        {
+            result.shouldFail;
+
+            const syntaxErrorCount = result.output.lineSplitter
+                .count!(line => line.startsWith("error: syntax error,"));
+
+            assert(syntaxErrorCount == 17, result.output);
+        }
+        else
+        {
+            result.shouldFailWith(r"error: Syntax error! Repairing input\.\.\.");
+        }
     }
 }
 

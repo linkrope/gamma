@@ -22,7 +22,7 @@ public class Variable : Term
 
     private Position position_;
 
-    public this(bool unequal, Nonterminal nonterminal, Nullable!string number, Position position)
+    public this(Flag!"unequal" unequal, Nonterminal nonterminal, Nullable!string number, Position position)
     {
         this.unequal_ = unequal;
         this.nonterminal_ = nonterminal;
@@ -94,14 +94,16 @@ public class Variable : Term
 @("compare variables and their names")
 unittest
 {
+    import io : UndefPos;
+
     auto domain = new Nonterminal("n", 0);
     auto otherDomain = new Nonterminal("n", 1);
-    auto variable = new Variable(false, domain, "1".nullable, Position.init);
-    auto equal = new Variable(false, otherDomain, "1".nullable, Position.init);
-    auto unequal = new Variable(true, domain, "1".nullable, Position.init);
-    auto differentNumber = new Variable(false, domain, "2".nullable, Position.init);
-    auto noNumber = new Variable(false, domain, Nullable!string.init, Position.init);
-    auto emptyNumber = new Variable(false, domain, "".nullable, Position.init);
+    auto variable = new Variable(No.unequal, domain, "1".nullable, UndefPos);
+    auto equal = new Variable(No.unequal, otherDomain, "1".nullable, UndefPos);
+    auto unequal = new Variable(Yes.unequal, domain, "1".nullable, UndefPos);
+    auto differentNumber = new Variable(No.unequal, domain, "2".nullable, UndefPos);
+    auto noNumber = new Variable(No.unequal, domain, Nullable!string(), UndefPos);
+    auto emptyNumber = new Variable(No.unequal, domain, "".nullable, UndefPos);
 
     assert(variable == equal);
     assert(variable.toHash == equal.toHash);
