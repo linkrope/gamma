@@ -72,6 +72,11 @@ public final class Analysis
         return this.valid_;
     }
 
+    public bool isNullable(Symbol symbol)
+    {
+        return this.properties.isNullable(symbol);
+    }
+
     public bool isPredicate(Symbol symbol)
     {
         return symbol != this.grammar.startSymbol && this.properties.isStrongNullable(symbol);

@@ -32,6 +32,13 @@ static foreach (parser; parsers)
         }
 // dfmt on
 
+static foreach (evaluator; evaluators[1 .. $])
+    @("standalone ELL1 recovers Oberon-0 errors with " ~ evaluator.name)
+    unittest
+    {
+        testCompiler("oberon0.eag", Parser("ELL", "--standalone-ell1"), evaluator);
+    }
+
 void testFrontend(Parser parser, Evaluator evaluator)
 {
     with (sandbox)

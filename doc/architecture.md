@@ -175,8 +175,11 @@ and repetition decisions at lexical tails. The `-p` option disables regular-toke
 marks and associated boundary treatment. Generated procedures consume the traditional
 lexer and build compact rule records directly using the shared syntax-tree
 runtime. Strongly nullable predicates other than the start symbol are handled
-by the evaluator without syntax-tree records. Syntax errors terminate parsing
-with a positioned diagnostic.
+by the evaluator without syntax-tree records. Recovery analysis separately
+computes default alternatives and synchronization sets from the original EBNF.
+Generated procedures diagnose syntax errors, synchronize on local and caller
+recovery sets, and insert missing terminals or select default rule applications.
+The reconstructed tree and syntax-error count are passed to the evaluator.
 
 ## Experimental LALR path
 
