@@ -59,6 +59,9 @@ struct Arguments
     @(NamedArgument.Description("Generate LALR parser (experimental)"))
     bool lalr;
 
+    @(NamedArgument("standalone-ell1").Description("Generate standalone ELL(1) parser (experimental)"))
+    bool standaloneEll1;
+
     @(NamedArgument.Description("Generate SLAG evaluator"))
     bool slag;
 
@@ -89,6 +92,8 @@ struct Arguments
 
         static foreach (conflict; [
             Conflict("lalr", "slag"),
+            Conflict("standaloneEll1", "slag"),
+            Conflict("standaloneEll1", "lalr"),
             Conflict("slag", "sweep"),
             Conflict("slag", "soag"),
             Conflict("sweep", "soag"),
@@ -127,7 +132,7 @@ void command(Arguments arguments)
         if (!slag && !sweep && !soag)
         {
             // try all evaluators until one fits
-            slag = !lalr;
+            slag = !lalr && !standaloneEll1;
             sweep = true;
             soag = true;
         }
@@ -174,12 +179,7 @@ void compile(Input input, const Arguments arguments)
 
     Predicates.Check;
 
-    if (!arguments.lalr)
-    {
-        const isELL1 = ELL1Gen.Test(settings);
-
-        enforce(isELL1);
-    }
+    testLegacyELL1(arguments, settings);
 
     string[] fileNames = null;
 
@@ -233,13 +233,38 @@ void compile(Input input, const Arguments arguments)
     }
     else if (needsTree)
     {
-        fileNames = ELL1Gen.GenerateParser(settings) ~ fileNames;
+        fileNames = generateELL1Parser(eag.hyperEBNFGrammar, arguments, settings) ~ fileNames;
     }
 
     settings.outputDirectory.generateRecipe(fileNames, arguments);
 
     if (!arguments.generate)
         settings.outputDirectory.build;
+}
+
+private void testLegacyELL1(const Arguments arguments, const Settings settings)
+{
+    import ELL1Gen = epsilon.ell1gen;
+    import std.exception : enforce;
+
+    if (!arguments.lalr && !arguments.standaloneEll1)
+        enforce(ELL1Gen.Test(settings));
+}
+
+private string generateELL1Parser(HyperGrammar hyperGrammar, const Arguments arguments, const Settings settings)
+{
+    import ELL1Gen = epsilon.ell1gen;
+    import gamma.parsgen.ell1.Analysis : Analysis;
+    import gamma.parsgen.ell1.CodeGenerator : generateParser;
+    import std.exception : enforce;
+
+    if (!arguments.standaloneEll1)
+        return ELL1Gen.GenerateParser(settings);
+    enforce(hyperGrammar.grammar.isPlain && hyperGrammar.starredNonterminals.empty,
+        "standalone ELL(1) currently supports plain grammars without starred nonterminals");
+    auto analysis = new Analysis(hyperGrammar.grammar);
+    enforce(analysis.valid);
+    return generateParser(hyperGrammar.grammar, analysis, settings.outputDirectory, epsilonEAG.hyperArityMask);
 }
 
 private string[] generateLALRModules(HyperGrammar hyperGrammar, int hyperArityMask,

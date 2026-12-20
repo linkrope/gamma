@@ -19,6 +19,7 @@ package gamma {
     }
     package output as gamma.output {}
     package parsgen as gamma.parsgen {
+        package ell1 as gamma.parsgen.ell1 {}
         package lalr1 as gamma.parsgen.lalr1 {}
     }
     package runtime as gamma.runtime {
@@ -38,6 +39,9 @@ package gamma {
     gamma.lexgen.lalr1 ..> gamma.output
     gamma.lexgen.lalr1 ..> gamma.parsgen.lalr1
     gamma.lexgen.lalr1 ..> gamma.runtime.lr
+    gamma.parsgen.ell1 ..> gamma.grammar
+    gamma.parsgen.ell1 ..> gamma.output
+    gamma.parsgen.ell1 ..> gamma.util
     gamma.parsgen.lalr1 ..> gamma.runtime.lr
     gamma.parsgen.lalr1 ..> gamma.grammar.hyper
     gamma.parsgen.lalr1 ..> gamma.output
@@ -51,6 +55,7 @@ gamma ..> gamma.grammar.hyper
 gamma ..> gamma.input
 gamma ..> gamma.lexgen
 gamma ..> gamma.lexgen.lalr1
+gamma ..> gamma.parsgen.ell1
 gamma ..> gamma.parsgen.lalr1
 gamma.input ..> epsilon
 

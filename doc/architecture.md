@@ -52,6 +52,7 @@ which the analyzer enforces in [analyzer.d](../src/gamma/input/epsilang/analyzer
 | `src/gamma/lexgen/lalr1/` | Character grammar, lexical conflicts, terminal recognizer, and standalone LR lexer generation |
 | `src/gamma/output/` | Shared source-writing utilities such as template inclusion and indentation |
 | `src/gamma/parsgen/lalr1/` | Experimental LALR parser generation and shared LALR table construction and serialization |
+| `src/gamma/parsgen/ell1/` | Standalone ELL(1) analysis and recursive-descent emitter |
 | `src/epsilon/` | Mature LL(1) generator and evaluator backends |
 | `src/gamma/runtime/` | Runtime support for generated LALR parsers |
 | `fix/` | D source templates spliced into generated compilers |
@@ -157,6 +158,18 @@ Single-sweep evaluation derives an ordering between RHS factors from variable de
 SOAG is the most general backend: it derives direct/transitive affix dependencies, selects valid orientations,
 creates visit sequences, and optionally performs storage/liveness optimization.
 [soag.d](../src/epsilon/soag/soag.d#L440)
+
+## Standalone ELL(1) path
+
+The experimental `--standalone-ell1` option selects Gamma’s predictive parser
+for plain grammars without starred nonterminals and with Single-Sweep or SOAG.
+Analysis uses the original grammar objects and assigns overlapping lookahead
+tokens to earlier alternatives, warning about partial shadowing and reporting
+complete shadowing as an error. Generated procedures consume the traditional
+lexer and build compact rule records directly using the shared syntax-tree
+runtime. Strongly nullable predicates other than the start symbol are handled
+by the evaluator without syntax-tree records. Syntax errors terminate parsing
+with a positioned diagnostic.
 
 ## Experimental LALR path
 
