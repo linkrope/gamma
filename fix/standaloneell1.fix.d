@@ -16,19 +16,44 @@ private struct RepetitionFrame
     Position position;
 }
 
-private noreturn fail()
-{
-    import core.stdc.stdlib : exit, EXIT_FAILURE;
+private bool repairMode;
+private long errorCount;
+private const(int)[][] recoveryStack;
 
-    error!"syntax error\n%s"(S.Pos);
-    exit(EXIT_FAILURE);
+private void advance()
+{
+    S.Get(token);
+    repairMode = false;
 }
 
-private void consume(int expected)
+private void recover(const int[] expected, const int[] synchronization)
 {
+    import log : trace;
+    import std.algorithm : any, map, sort;
+    import std.array : array;
+
+    if (repairMode)
+        return;
+    ++errorCount;
+    const items = expected.dup.sort.map!(value => S.Repr(value)).array;
+    error!"syntax error, expected: %-(%s, %)\n%s"(items, S.Pos);
+    while (token != 0 && !synchronization.canFind(token)
+        && !recoveryStack.any!(tokens => tokens.canFind(token)))
+        S.Get(token);
+    trace!"restart point\n%s"(S.Pos);
+    repairMode = true;
+}
+
+private void consume(int expected, const int[] synchronization)
+{
+    import log : trace;
+
     if (token != expected)
-        fail;
-    S.Get(token);
+        recover([expected], synchronization);
+    if (token == expected)
+        advance;
+    else
+        trace!"symbol inserted: %s\n%s"(S.Repr(expected), S.Pos);
 }
 
 int main(string[] args)
@@ -48,13 +73,18 @@ int main(string[] args)
     Input input = args.length > 1 ? read(args[1]) : read("stdin", stdin);
     reset;
     S.Init(input);
-    S.Get(token);
+    advance;
     setRoot(parse$().address);
+    while (token == 2)
+        advance;
     if (token != 0)
-        fail;
+    {
+        ++errorCount;
+        error!"syntax error, end expected\n%s"(S.Pos);
+    }
     if (!Eval.EvalInitSucceeds())
         return EXIT_FAILURE;
-    Eval.TraverseSyntaxTree(tree, positions, 0, root, $, info, write);
+    Eval.TraverseSyntaxTree(tree, positions, errorCount, root, $, info, write);
     return 0;
 }
 

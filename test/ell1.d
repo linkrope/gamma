@@ -94,7 +94,12 @@ static foreach (evaluator; evaluators[1 .. $])
             run!"cd %s && echo 'x' | %s"(directory, dotSlash("S")).shouldPassWith("^ok $");
             run!"cd %s && echo 'a b c d x' | %s"(directory, dotSlash("S")).shouldPassWith("^ok $");
             run!"cd %s && echo 'b e d a b c d x' | %s"(directory, dotSlash("S")).shouldPassWith("^ok $");
-            run!"cd %s && echo 'a b c x' | %s"(directory, dotSlash("S")).shouldFailWith("syntax error");
+            run!"cd %s && echo 'a b c x' | %s"(directory, dotSlash("S"))
+                .shouldFailWith("syntax error, expected: d", "errors detected: 1");
+            run!"cd %s && echo 'a b c' | %s"(directory, dotSlash("S"))
+                .shouldFailWith("syntax error, expected: d", "errors detected: 1");
+            run!"cd %s && echo 'a b c x a' | %s"(directory, dotSlash("S"))
+                .shouldFailWith("syntax error, expected: d", "syntax error, end expected", "errors detected: 2");
         }
     }
 }
@@ -111,7 +116,8 @@ static foreach (evaluator; evaluators[1 .. $])
                 .shouldPass;
             run!"cd %s && echo 'ba a' | %s"(directory, dotSlash("S")).shouldPassWith("^ok $");
             run!"cd %s && echo 'ba(*comment*)a' | %s"(directory, dotSlash("S")).shouldPassWith("^ok $");
-            run!"cd %s && echo 'baa' | %s"(directory, dotSlash("S")).shouldFailWith("syntax error");
+            run!"cd %s && echo 'baa' | %s"(directory, dotSlash("S"))
+                .shouldFailWith("syntax error, expected: a", "errors detected: 1");
             run!"%s --standalone-ell1 %s %s --output-directory %s"(
                 gamma, evaluator.arguments, buildPath("example", "ell1-lexical-invalid.eag"), directory)
                 .shouldFailWith("calls sub-token");
