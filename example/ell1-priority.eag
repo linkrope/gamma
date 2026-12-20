@@ -1,4 +1,0 @@
-Result = 'ok'.
-
-S <+ 'ok': Result>: 'a' 'x' | Choice 'y' | ['a'] 'c' | {'a'} 'd' | 'e' | ['f'] 'e'.
-Choice: 'a' | 'b'.

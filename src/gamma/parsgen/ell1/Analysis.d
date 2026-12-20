@@ -3,8 +3,6 @@ module gamma.parsgen.ell1.Analysis;
 import gamma.grammar.Alternative : Alternative;
 import gamma.grammar.Grammar : Grammar;
 import gamma.grammar.GrammarProperties : GrammarProperties;
-import gamma.grammar.hyper.EBNFConverter : convert;
-import gamma.grammar.hyper.Operator : directNamedOperator, Operator;
 import gamma.grammar.Node : Node;
 import gamma.grammar.Nonterminal : Nonterminal;
 import gamma.grammar.Rule : Rule;
@@ -18,10 +16,10 @@ import gamma.parsgen.ell1.TokenSet : merge;
 import gamma.util.Position : markError, Position;
 import std.algorithm : canFind, filter;
 import std.array : array;
-import std.range : empty, front;
+import std.range : empty;
 import std.typecons : Flag, No, Yes;
 
-/** Predictive decisions for the plain grammar, also exposed on original EBNF objects. */
+/** Predictive decisions for the plain grammar. */
 public final class Analysis
 {
     private Grammar grammar;
@@ -30,17 +28,13 @@ public final class Analysis
     private int[][Nonterminal] followByNonterminal;
     private int[][Alternative] directorByAlternative;
     private int[][Node] followByOccurrence;
-    private Rule[Nonterminal] bodyByNonterminal;
-    private Operator[Nonterminal] operatorByNonterminal;
-    private Nonterminal[Operator] nonterminalByOperator;
     private bool valid_ = true;
     private LexicalAnalysis lexical;
 
-    public this(Grammar grammar, Grammar plainGrammar = null,
-        Flag!"ignoreRegularMarks" ignoreRegularMarks = No.ignoreRegularMarks)
+    public this(Grammar grammar, Flag!"ignoreRegularMarks" ignoreRegularMarks = No.ignoreRegularMarks)
+    in (grammar !is null && grammar.isPlain)
     {
-        this.grammar = grammar.isPlain ? grammar : (plainGrammar is null ? grammar.convert : plainGrammar);
-        assert(this.grammar.isPlain);
+        this.grammar = grammar;
         this.properties = new GrammarProperties(this.grammar, this.grammar.starredNonterminals);
         foreach (terminal; this.grammar.terminals)
             this.firstBySymbol[terminal] = [cast(int) terminal.index + firstUserToken];
@@ -58,48 +52,6 @@ public final class Analysis
         computeDirectors;
         if (this.valid_)
             warnOperators(this.grammar, this);
-        if (grammar !is this.grammar)
-        {
-            foreach (rule; grammar.rules)
-                collect(rule, rule.lhs.nonterminal);
-            mapOriginalDecisions(grammar);
-        }
-    }
-
-    /** Associates lowered decisions with the source bodies used for code generation. */
-    private void mapOriginalDecisions(Grammar original)
-    {
-        foreach (rule; this.grammar.rules)
-        {
-            auto source = body(rule.lhs.nonterminal);
-            auto alternatives = rule.bodyAlternatives;
-
-            assert(source.alternatives.length == alternatives.length);
-            foreach (alternativeIndex, alternative; alternatives)
-            {
-                auto sourceAlternative = source.alternatives[alternativeIndex];
-                auto occurrences = rule.bodyRhs(alternative);
-
-                assert(sourceAlternative.rhs.length == occurrences.length);
-                this.directorByAlternative[sourceAlternative] = director(alternative);
-                foreach (nodeIndex, occurrence; occurrences)
-                {
-                    auto sourceOccurrence = sourceAlternative.rhs[nodeIndex];
-
-                    assert(symbolOf(sourceOccurrence) is symbolOf(occurrence));
-                    this.followByOccurrence[sourceOccurrence] = follow(occurrence);
-                }
-            }
-        }
-        foreach (rule; original.rules)
-            if (auto operator = rule.directNamedOperator)
-            {
-                auto tokens = entryDirector(operator);
-
-                cast(void) merge(tokens, exitDirector(operator));
-                this.directorByAlternative[rule.alternatives.front] = tokens;
-                this.followByOccurrence[operator] = follow(rule.lhs.nonterminal);
-            }
     }
 
     public bool valid() const
@@ -171,32 +123,13 @@ public final class Analysis
         return this.directorByAlternative.get(alternative, null).dup;
     }
 
-    /** Returns the effective nonterminal of an original operator occurrence. */
+    /** Returns the symbol of a plain grammar occurrence. */
     public Symbol symbolOf(Node node)
     {
-        if (auto operator = cast(Operator) node)
-            return this.nonterminalByOperator[operator];
-
         auto occurrence = cast(SymbolNode) node;
 
         assert(occurrence !is null);
         return occurrence.symbol;
-    }
-
-    /** Returns the original body emitted for the given effective nonterminal. */
-    public Rule body(Nonterminal nonterminal)
-    {
-        return this.bodyByNonterminal.get(nonterminal, this.grammar.ruleOf(nonterminal));
-    }
-
-    public Operator operatorOf(Nonterminal nonterminal)
-    {
-        return this.operatorByNonterminal.get(nonterminal, null);
-    }
-
-    public int[] exitDirector(Operator operator) const
-    {
-        return exitDirector(this.nonterminalByOperator[operator]);
     }
 
     public int[] exitDirector(const Nonterminal nonterminal) const
@@ -204,36 +137,6 @@ public final class Analysis
         auto rule = this.grammar.ruleOf(nonterminal);
 
         return rule !is null && rule.hasExit ? director(rule.exitAlternative) : null;
-    }
-
-    public int[] entryDirector(Operator operator) const
-    {
-        int[] tokens = null;
-
-        foreach (alternative; operator.rule.alternatives)
-            cast(void) merge(tokens, director(alternative));
-        return tokens;
-    }
-
-    private void collect(Rule rule, Nonterminal nonterminal)
-    {
-        if (auto operator = rule.directNamedOperator)
-        {
-            collectOperator(operator, nonterminal);
-            return;
-        }
-        this.bodyByNonterminal[nonterminal] = rule;
-        foreach (alternative; rule.alternatives)
-            foreach (node; alternative.rhs)
-                if (auto operator = cast(Operator) node)
-                    collectOperator(operator, operator.rule.lhs.nonterminal);
-    }
-
-    private void collectOperator(Operator operator, Nonterminal nonterminal)
-    {
-        this.operatorByNonterminal[nonterminal] = operator;
-        this.nonterminalByOperator[operator] = nonterminal;
-        collect(operator.rule, nonterminal);
     }
 
     private bool nullable(Node[] nodes)

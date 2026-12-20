@@ -226,7 +226,7 @@ void compile(Input input, const Arguments arguments)
     }
     else if (needsTree)
     {
-        fileNames = generateELL1Parser(eag.hyperEBNFGrammar, settings) ~ fileNames;
+        fileNames = generateELL1Parser(eag.plainHyperGrammar, settings) ~ fileNames;
     }
 
     settings.outputDirectory.generateRecipe(fileNames, arguments);
@@ -242,7 +242,7 @@ private string generateELL1Parser(HyperGrammar hyperGrammar, const Settings sett
     import std.exception : enforce;
     import std.typecons : No, Yes;
 
-    auto analysis = new Analysis(hyperGrammar.grammar, hyperGrammar.plainHyperGrammar.grammar,
+    auto analysis = new Analysis(hyperGrammar.grammar,
         settings.p ? Yes.ignoreRegularMarks : No.ignoreRegularMarks);
     enforce(analysis.valid);
     return generateParser(hyperGrammar.grammar, analysis, settings.outputDirectory, epsilonEAG.hyperArityMask);

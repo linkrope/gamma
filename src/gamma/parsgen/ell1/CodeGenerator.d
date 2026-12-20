@@ -10,7 +10,6 @@ import gamma.parsgen.ell1.Recovery : Recovery;
 import std.format : format;
 import std.range : empty, front;
 import std.stdio : File;
-import std.typecons : Flag, No, Yes;
 
 /** Emits recursive-descent procedures that construct evaluator-compatible rule records. */
 public string generateParser(Grammar grammar, Analysis analysis, string directory, int hyperArityMask)
@@ -40,7 +39,7 @@ in (analysis.valid)
     output.write(hyperArityMask);
     includeFix(fix, output, '$', fixName);
 
-    auto emitter = Emitter(output, analysis, new Recovery(grammar, analysis));
+    auto emitter = Emitter(output, grammar, analysis, new Recovery(grammar, analysis));
 
     foreach (nonterminal; grammar.nonterminals)
         if (analysis.isGenerated(nonterminal))
@@ -52,31 +51,27 @@ in (analysis.valid)
 private struct Emitter
 {
     File output;
+    Grammar grammar;
     Analysis analysis;
     Recovery recovery;
 
     void writeRule(Nonterminal nonterminal)
     {
-        auto rule = analysis.body(nonterminal);
-        auto operator = analysis.operatorOf(nonterminal);
-        const repetition = operator !is null && operator.repeats;
-        const option = operator !is null && operator.hasExit && !operator.repeats;
-        const exit = operator is null ? null : analysis.exitDirector(operator);
-        const conditional = repetition || option;
+        auto rule = grammar.ruleOf(nonterminal);
 
         output.writefln!"SyntaxTreeNode parse%s() {"(nonterminal.index);
-        if (repetition)
+        if (rule.repeats)
             output.writeln("    RepetitionFrame[] frames;");
-        if (!conditional && rule.alternatives.length == 1)
+        if (!rule.hasExit && rule.alternatives.length == 1)
         {
             writeAlternative(nonterminal, 0);
             output.writeln("}");
             return;
         }
-        writeDecisions(nonterminal, option ? Yes.option : No.option, repetition ? Yes.repetition : No.repetition, exit);
-        if (repetition)
+        writeDecisions(nonterminal);
+        if (rule.repeats)
         {
-            output.writefln!"    auto result = ruleNode(%s, null, S.Pos);"(rule.alternatives.length + 1);
+            output.writefln!"    auto result = ruleNode(%s, null, S.Pos);"(rule.alternatives.length);
             output.writeln("    foreach_reverse (frame; frames) {");
             output.writeln("        result = ruleNode(frame.alternative, frame.children ~ result, frame.position);");
             output.writeln("    }\n    return result;");
@@ -86,17 +81,17 @@ private struct Emitter
         output.writeln("}");
     }
 
-    void writeDecisions(Nonterminal nonterminal, Flag!"option" option, Flag!"repetition" repetition, const int[] exit)
+    void writeDecisions(Nonterminal nonterminal)
     {
-        auto rule = analysis.body(nonterminal);
-        const conditional = option || repetition;
+        auto rule = grammar.ruleOf(nonterminal);
+        const exit = analysis.exitDirector(nonterminal);
 
         output.writeln("    iterations: while (true) {");
-        if (option && !exit.empty)
+        if (rule.hasExit && !rule.repeats && !exit.empty)
             output.writefln!"    if ([%(%s, %)].canFind(token)) return ruleNode(%s, null, S.Pos);"(exit,
-                rule.alternatives.length + 1);
+                rule.alternatives.length);
         output.writeln("    switch (token) {");
-        foreach (alternativeIndex, alternative; rule.alternatives)
+        foreach (alternativeIndex, alternative; rule.bodyAlternatives)
         {
             const director = analysis.director(alternative);
 
@@ -106,20 +101,22 @@ private struct Emitter
             writeAlternative(nonterminal, alternativeIndex);
             output.writeln("    }");
         }
-        if (repetition && !exit.empty)
+        if (rule.repeats && !exit.empty)
             output.writefln!"    case %(%s, %): break iterations;"(exit);
-        writeRecovery(nonterminal, conditional ? Yes.conditional : No.conditional);
+        writeRecovery(nonterminal);
         output.writeln("    }\n    }");
     }
 
-    void writeRecovery(Nonterminal nonterminal, Flag!"conditional" conditional)
+    void writeRecovery(Nonterminal nonterminal)
     {
+        auto rule = grammar.ruleOf(nonterminal);
+
         output.writeln("    default: {\n        if (repairMode) {");
-        if (analysis.operatorOf(nonterminal) !is null && analysis.operatorOf(nonterminal).repeats)
+        if (rule.repeats)
             output.writeln("            break iterations;");
-        else if (conditional)
+        else if (rule.hasExit)
             output.writefln!"            return ruleNode(%s, null, S.Pos);"(
-                analysis.body(nonterminal).alternatives.length + 1);
+                rule.alternatives.length);
         else
         {
             auto alternative = recovery.defaultAlternative(nonterminal);
@@ -138,10 +135,12 @@ private struct Emitter
 
     void writeAlternative(Nonterminal nonterminal, size_t alternativeIndex)
     {
+        auto rule = grammar.ruleOf(nonterminal);
+
         output.writeln("        const position = S.Pos;\n        SyntaxTreeNode[] children;");
-        foreach (node; analysis.body(nonterminal).alternatives[alternativeIndex].rhs)
+        foreach (node; rule.bodyRhs(rule.alternatives[alternativeIndex]))
             writeOccurrence(nonterminal, node);
-        if (analysis.operatorOf(nonterminal) !is null && analysis.operatorOf(nonterminal).repeats)
+        if (rule.repeats)
         {
             output.writeln("        if (S.Pos == position) break iterations;");
             output.writefln!"        frames ~= RepetitionFrame(%s, children, position);"(alternativeIndex + 1);

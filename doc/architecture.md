@@ -171,10 +171,10 @@ Analysis computes FIRST and FOLLOW over the plain hyper grammar and assigns over
 lookahead tokens to earlier alternatives, warning about partial shadowing and reporting
 complete shadowing as an error. Lowered-rule metadata identifies implicit exits and
 continuation calls for EBNF-specific director sets, lexical-tail decisions, left-recursion
-checks and redundant-operator warnings. The analysis maps decisions back to the original
-EBNF objects for code generation. Repetition-body FOLLOW includes lookahead for
-continuation and exit. The Test Grammar Builder can describe lowered operators directly
-for focused analysis tests. Generated procedures parse options
+checks and redundant-operator warnings. The parser emitter and recovery analysis use the
+same lowered rules, including their EBNF metadata. Repetition-body FOLLOW includes
+lookahead for continuation and exit. The Test Grammar Builder can describe lowered operators directly
+for focused analysis and generated-source tests. Generated procedures parse options
 conditionally and repetitions in a loop, building the corresponding recursive
 rule records in reverse order.
 Only reachable, productive nonterminals require parser procedures. Calls to
@@ -187,7 +187,7 @@ marks and associated boundary treatment. Generated procedures consume the tradit
 lexer and build compact rule records directly using the shared syntax-tree
 runtime. Strongly nullable predicates other than the start symbol are handled
 by the evaluator without syntax-tree records. Recovery analysis separately
-computes default alternatives and synchronization sets from the original EBNF.
+computes default alternatives and synchronization sets from the lowered EBNF bodies.
 Generated procedures diagnose syntax errors, synchronize on local and caller
 recovery sets, and insert missing terminals or select default rule applications.
 The reconstructed tree and syntax-error count are passed to the evaluator.
