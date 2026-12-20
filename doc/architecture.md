@@ -49,10 +49,10 @@ which the analyzer enforces in [analyzer.d](../src/gamma/input/epsilang/analyzer
 | `src/gamma/input/earley/` | Parses affix forms against the meta grammar |
 | `src/gamma/input/EAGBuilder.d` | Translates Gamma’s model into legacy Epsilon IR |
 | `src/gamma/lexgen/` | Traditional lexer generation from the plain hyper grammar |
-| `src/gamma/lexgen/lalr1/` | Character grammar, lexical conflicts, terminal recognizer, and standalone LR lexer generation |
+| `src/gamma/lexgen/lalr1/` | Character grammar, lexical conflicts, terminal recognizer, and LR lexer generation |
 | `src/gamma/output/` | Shared source-writing utilities such as template inclusion and indentation |
 | `src/gamma/parsgen/lalr1/` | Experimental LALR parser generation and shared LALR table construction and serialization |
-| `src/gamma/parsgen/ell1/` | Standalone ELL(1) analysis and recursive-descent emitter |
+| `src/gamma/parsgen/ell1/` | ELL(1) analysis and recursive-descent emitter |
 | `src/epsilon/` | Mature ELL(1) generator and evaluator backends |
 | `src/gamma/runtime/` | Shared runtime support for generated parsers and evaluators |
 | `fix/` | D source templates spliced into generated compilers |
@@ -161,7 +161,7 @@ SOAG is the most general backend: it derives direct/transitive affix dependencie
 creates visit sequences, and optionally performs storage/liveness optimization.
 [soag.d](../src/epsilon/soag/soag.d#L440)
 
-## Standalone ELL(1) path
+## ELL(1) parsing
 
 Gamma’s predictive parser is selected whenever Single-Sweep or SOAG is selected,
 including default evaluator fallback, unless `--lalr` is requested. SLAG retains its

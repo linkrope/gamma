@@ -22,7 +22,7 @@ in (analysis.valid)
     const name = grammar.startSymbol.toString;
     const fileName = buildPath(directory, format!"%s.d"(name));
 
-    enum fixName = "standaloneell1.fix.d";
+    enum fixName = "ell1parser.fix.d";
 
     auto fix = Input(fixName, import(fixName));
     auto output = File(fileName, "w");
