@@ -39,7 +39,7 @@ public final class Analysis
     public this(Grammar grammar, Grammar plainGrammar = null,
         Flag!"ignoreRegularMarks" ignoreRegularMarks = No.ignoreRegularMarks)
     {
-        this.grammar = plainGrammar is null ? (grammar.isPlain ? grammar : grammar.convert) : plainGrammar;
+        this.grammar = grammar.isPlain ? grammar : (plainGrammar is null ? grammar.convert : plainGrammar);
         assert(this.grammar.isPlain);
         this.properties = new GrammarProperties(this.grammar, this.grammar.starredNonterminals);
         foreach (terminal; this.grammar.terminals)
@@ -194,12 +194,12 @@ public final class Analysis
         return this.operatorByNonterminal.get(nonterminal, null);
     }
 
-    public int[] exitDirector(Operator operator)
+    public int[] exitDirector(Operator operator) const
     {
         return exitDirector(this.nonterminalByOperator[operator]);
     }
 
-    public int[] exitDirector(Nonterminal nonterminal)
+    public int[] exitDirector(const Nonterminal nonterminal) const
     {
         auto rule = this.grammar.ruleOf(nonterminal);
 

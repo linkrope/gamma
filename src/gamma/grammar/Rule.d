@@ -38,7 +38,7 @@ public class Rule
      * @precondition the given list is not empty and all alternatives have the same nonterminal on the left-hand side
      */
     public this(Alternative[] alternatives, Lowering lowering = Lowering())
-    in (!alternatives.empty)
+    in (!alternatives.empty && validLowering(alternatives, lowering))
     {
         auto nonterminal = alternatives.front.lhs.nonterminal;
 
@@ -48,18 +48,30 @@ public class Rule
         }
         this.alternatives_ = alternatives.dup;
         this.lowering_ = lowering;
-        if (hasExit)
-        {
-            assert(alternatives.length > 1 && alternatives.back.rhs.empty);
-            if (repeats)
-                foreach (alternative; bodyAlternatives)
-                {
-                    assert(!alternative.rhs.empty);
-                    auto continuation = cast(SymbolNode) alternative.rhs.back;
+    }
 
-                    assert(continuation !is null && continuation.symbol is nonterminal);
-                }
+    private static bool validLowering(Alternative[] alternatives, Lowering lowering)
+    {
+        if (lowering.kind != OperatorKind.option && lowering.kind != OperatorKind.repetition)
+            return true;
+        if (alternatives.length < 2 || !alternatives.back.rhs.empty)
+            return false;
+        if (lowering.kind == OperatorKind.repetition)
+        {
+            auto nonterminal = alternatives.front.lhs.nonterminal;
+
+            foreach (alternative; alternatives[0 .. $ - 1])
+            {
+                if (alternative.rhs.empty)
+                    return false;
+
+                auto continuation = cast(SymbolNode) alternative.rhs.back;
+
+                if (continuation is null || continuation.symbol !is nonterminal)
+                    return false;
+            }
         }
+        return true;
     }
 
     public Lowering lowering() const
@@ -85,12 +97,19 @@ public class Rule
 
     /** Returns the original body occurrences, excluding generated continuation. */
     public auto bodyRhs(Alternative alternative)
-    in (!hasExit || alternative !is exitAlternative)
+    in
+    {
+        import std.algorithm : canFind;
+
+        assert(this.alternatives_.canFind!(candidate => candidate is alternative));
+        assert(!hasExit || alternative !is exitAlternative);
+    }
+    do
     {
         return (repeats ? alternative.rhs[0 .. $ - 1] : alternative.rhs).dup;
     }
 
-    public Alternative exitAlternative()
+    public inout(Alternative) exitAlternative() inout
     in (hasExit)
     {
         return this.alternatives_.back;

@@ -93,7 +93,7 @@ public class Grammar
         return this.terminals_[index];
     }
 
-    public Rule ruleOf(Nonterminal nonterminal)
+    public inout(Rule) ruleOf(const Nonterminal nonterminal) inout
     {
         return this.rules_[nonterminal.index];
     }
