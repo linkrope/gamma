@@ -1,5 +1,4 @@
 @startuml
-' The dependency checker reads dotted arrows.
 package epsilon {
     package soag as epsilon.soag {}
 }
@@ -35,45 +34,24 @@ package gamma {
     gamma.input.epsilang ..> gamma.grammar.hyper
     gamma.lexgen ..> gamma.grammar.hyper
     gamma.lexgen ..> gamma.output
-    gamma.lexgen.lalr1 ..> gamma.grammar.hyper
-    gamma.lexgen.lalr1 ..> gamma.output
     gamma.lexgen.lalr1 ..> gamma.parsgen.lalr1
-    gamma.lexgen.lalr1 ..> gamma.runtime.lr
     gamma.parsgen.ell1 ..> gamma.grammar
     gamma.parsgen.ell1 ..> gamma.grammar.hyper
     gamma.parsgen.ell1 ..[#red]> gamma.input.epsilang
     gamma.parsgen.ell1 ..> gamma.lexgen
     gamma.parsgen.ell1 ..> gamma.output
     gamma.parsgen.ell1 ..> gamma.util
-    gamma.parsgen.lalr1 ..> gamma.runtime.lr
     gamma.parsgen.lalr1 ..> gamma.grammar.hyper
     gamma.parsgen.lalr1 ..> gamma.output
-    gamma.runtime ..[#red]> gamma.runtime.lr
+    gamma.parsgen.lalr1 ..> gamma.runtime.lr
     gamma.runtime.lr ..> gamma.runtime
 }
 
 epsilon.soag ..> epsilon
 gamma ..> epsilon.soag
-gamma ..> gamma.grammar.hyper
 gamma ..> gamma.input
 gamma ..> gamma.lexgen
 gamma ..> gamma.lexgen.lalr1
 gamma ..> gamma.parsgen.ell1
-gamma ..> gamma.parsgen.lalr1
 gamma.input ..> epsilon
-
-note right of gamma.grammar.hyper
-    The traditional lexer and EAGBuilder use the
-    terminal indices of Gamma's plain hyper grammar.
-end note
-
-note right of gamma.output
-    Shared source-writing utilities
-    such as FixWriter and SourceWriter.
-end note
-
-legend bottom
-    Dotted arrows are checked against current imports.
-    Red dotted arrows mark existing dependency debt.
-endlegend
 @enduml
