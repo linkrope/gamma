@@ -111,7 +111,9 @@ Groups, options, and repetitions remain explicit AST nodes while parsing so para
 - Repetition → right-recursive helper plus ε alternative.
 - Direct forms such as `S: ( ... ).` avoid a redundant wrapper helper.
 
-The lowered grammar is cached by `plainHyperGrammar`. [EBNFConverter.d](../src/gamma/grammar/hyper/EBNFConverter.d#L22)
+The lowered grammar is cached by `plainHyperGrammar`. Lowered rules retain their EBNF operator kind
+and whether they are inline. For options and repetitions the final empty alternative is the exit,
+and each repetition body ends with its generated continuation call. [EBNFConverter.d](../src/gamma/grammar/hyper/EBNFConverter.d#L22)
 
 ## The key migration seam
 
@@ -165,11 +167,14 @@ Gamma’s predictive parser is selected whenever Single-Sweep or SOAG is selecte
 including default evaluator fallback, unless `--lalr` is requested. SLAG retains its
 integrated Epsilon parser. Each selected ELL(1) path performs director-set analysis
 once. Gamma builds syntax trees directly without Epsilon’s synthetic-affix transformation.
-Analysis uses the original grammar objects and assigns overlapping lookahead
-tokens to earlier alternatives, warning about partial shadowing and reporting
-complete shadowing as an error. Original EBNF bodies have their own director sets and
-option/repetition exits retain distinct decisions. Repetition-body FOLLOW includes
-lookahead for continuation and exit. Generated procedures parse options
+Analysis computes FIRST and FOLLOW over the plain hyper grammar and assigns overlapping
+lookahead tokens to earlier alternatives, warning about partial shadowing and reporting
+complete shadowing as an error. Lowered-rule metadata identifies implicit exits and
+continuation calls for EBNF-specific director sets, lexical-tail decisions, left-recursion
+checks and redundant-operator warnings. The analysis maps decisions back to the original
+EBNF objects for code generation. Repetition-body FOLLOW includes lookahead for
+continuation and exit. The Test Grammar Builder can describe lowered operators directly
+for focused analysis tests. Generated procedures parse options
 conditionally and repetitions in a loop, building the corresponding recursive
 rule records in reverse order.
 Only reachable, productive nonterminals require parser procedures. Calls to

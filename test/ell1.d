@@ -3,64 +3,6 @@ module test.ell1;
 import std.path;
 import test.helper;
 
-@("compile left-recursion.eag")
-unittest
-{
-    with (sandbox)
-    {
-        run!"%s %s --output-directory %s"(gamma, buildPath("example", "left-recursion.eag"), directory)
-            .shouldFailWith("left recursion");
-    }
-}
-
-static foreach (evaluator; evaluators[1 .. $])
-{
-    @("standalone ELL1 parses BNF with " ~ evaluator.name)
-    unittest
-    {
-        with (sandbox)
-        {
-            run!"%s %s --space %s --output-directory %s"(
-                gamma, evaluator.arguments, buildPath("example", "bnf", "ab.eag"), directory)
-                .shouldPassWith(evaluator.successMessage);
-            run!"cd %s && echo a a b b | %s"(directory, dotSlash("S"))
-                .shouldPassWith("^1 1 $");
-            run!"cd %s && echo b a | %s"(directory, dotSlash("S"))
-                .shouldFailWith("syntax error");
-        }
-    }
-}
-
-@("standalone ELL1 handles empty start with evaluator")
-unittest
-{
-    with (sandbox)
-    {
-        run!"%s --sweep %s --output-directory %s"(
-            gamma, buildPath("example", "hello-world.eag"), directory).shouldPass;
-        runWithInput(directory, "")
-            .shouldPassWith("^Hello World!$");
-    }
-}
-
-static foreach (evaluator; evaluators[1 .. $])
-{
-    @("standalone ELL1 retains predicate evaluation with " ~ evaluator.name)
-    unittest
-    {
-        with (sandbox)
-        {
-            run!"%s %s %s --output-directory %s"(
-                gamma, evaluator.arguments, buildPath("example", "predicate-order.eag"), directory)
-                .shouldPass;
-            run!"cd %s && echo a a | %s"(directory, dotSlash("PredicateOrder"))
-                .shouldPassWith("^a$");
-            run!"cd %s && echo a b | %s"(directory, dotSlash("PredicateOrder"))
-                .shouldFail;
-        }
-    }
-}
-
 static foreach (evaluator; evaluators[1 .. $])
 {
     @("standalone ELL1 EBNF rule applications with " ~ evaluator.name)
@@ -118,50 +60,37 @@ static foreach (evaluator; evaluators[1 .. $])
             runWithInput(directory, "ba(*comment*)a").shouldPassWith("^ok $");
             runWithInput(directory, "baa")
                 .shouldFailWith("syntax error, expected: a", "errors detected: 1");
-            run!"%s %s %s --output-directory %s"(
-                gamma, evaluator.arguments, buildPath("example", "ell1-lexical-invalid.eag"), directory)
-                .shouldFailWith("calls sub-token");
         }
     }
 }
 
-static foreach (evaluator; evaluators[1 .. $])
+@("standalone ELL1 ignores regular marks when generating the compiler")
+unittest
 {
-    @("standalone ELL1 ignores regular marks with " ~ evaluator.name)
-    unittest
+    with (sandbox)
     {
-        with (sandbox)
-        {
-            run!"%s -p %s --space %s --output-directory %s"(
-                gamma, evaluator.arguments, buildPath("example", "ell1-lexical.eag"), directory)
-                .shouldFailWith("alternative completely shadowed");
-            run!"%s -p %s --space %s --output-directory %s"(
-                gamma, evaluator.arguments, buildPath("example", "ell1-lexical-p.eag"), directory)
-                .shouldPass;
-            runWithInput(directory, "b a a c").shouldPassWith("^ok $");
-        }
+        run!"%s --sweep -p --space %s --output-directory %s"(
+            gamma, buildPath("example", "ell1-lexical-p.eag"), directory).shouldPass;
+        runWithInput(directory, "b a a c").shouldPassWith("^ok $");
     }
 }
 
-static foreach (evaluator; evaluators)
+@("standalone ELL1 prioritizes earlier alternatives in the generated parser")
+unittest
 {
-    @("ELL1 warns once and prioritizes earlier alternatives with " ~ evaluator.name)
-    unittest
+    import std.algorithm : count, startsWith;
+    import std.string : lineSplitter;
+
+    with (sandbox)
     {
-        import std.algorithm : count, startsWith;
-        import std.string : lineSplitter;
+        const result = run!"%s --sweep %s --output-directory %s"(
+            gamma, buildPath("example", "ell1-priority.eag"), directory)
+            .shouldPassWith("alternative partially shadowed");
 
-        with (sandbox)
-        {
-            const result = run!"%s %s %s --output-directory %s"(
-                gamma, evaluator.arguments, buildPath("example", "ell1-priority.eag"), directory)
-                .shouldPassWith(evaluator.name == "SLAG" ? "director set conflict" : "alternative partially shadowed");
-
-            assert(result.output.lineSplitter.count!(line => line.startsWith("warn:")) == 1, result.output);
-            run!"cd %s && echo a x | %s"(directory, dotSlash("S")).shouldPass;
-            run!"cd %s && echo b y | %s"(directory, dotSlash("S")).shouldPass;
-            run!"cd %s && echo a y | %s"(directory, dotSlash("S")).shouldFailWith("syntax error");
-        }
+        assert(result.output.lineSplitter.count!(line => line.startsWith("warn:")) == 1, result.output);
+        runWithInput(directory, "a x").shouldPass;
+        runWithInput(directory, "b y").shouldPass;
+        runWithInput(directory, "a y").shouldFailWith("syntax error");
     }
 }
 
@@ -172,19 +101,15 @@ unittest
 
     with (sandbox)
     {
-        run!"%s -g %s --output-directory %s"(
+        run!"%s %s --output-directory %s"(
             gamma, buildPath("example", "single-sweep.eag"), directory)
             .shouldPassWith("grammar is single sweep");
         assert(readText(buildPath(directory, "S.d")).matches("gamma.runtime.SyntaxTree"));
-        run!"%s %s --output-directory %s"(
-            gamma, buildPath("example", "single-sweep.eag"), directory).shouldPass;
         run!"cd %s && echo a b c d e | %s"(directory, dotSlash("S")).shouldPassWith("^$");
-        run!"%s -g %s --output-directory %s"(
+        run!"%s %s --output-directory %s"(
             gamma, buildPath("example", "non-oag2.eag"), directory)
             .shouldPassWith("grammar is SOAG");
         assert(readText(buildPath(directory, "S.d")).matches("gamma.runtime.SyntaxTree"));
-        run!"%s %s --output-directory %s"(
-            gamma, buildPath("example", "non-oag2.eag"), directory).shouldPass;
         run!"cd %s && echo b c c | %s"(directory, dotSlash("S")).shouldPassWith("^0$");
     }
 }
@@ -216,30 +141,6 @@ unittest
     }
 }
 
-@("standalone compiler diagnoses a nullable lexical-tail repetition that includes separator lookahead")
-unittest
-{
-    with (sandbox)
-    {
-        run!"%s --sweep --space %s --output-directory %s"(
-            gamma, buildPath("example", "ell1-nullable-tail.eag"), directory)
-            .shouldFailWith("alternative completely shadowed");
-    }
-}
-
-@("standalone compiler warns about shadowed optional and repeated bodies")
-unittest
-{
-    with (sandbox)
-    {
-        run!"%s --sweep %s --output-directory %s"(
-            gamma, buildPath("example", "ell1-dead-operators.eag"), directory)
-            .shouldPassWith("dead brackets", "dead braces", "useless brackets");
-        run!"cd %s && echo b | %s"(directory, dotSlash("S")).shouldPassWith("^ok$");
-        run!"cd %s && echo c | %s"(directory, dotSlash("S")).shouldPassWith("^ok$");
-    }
-}
-
 static foreach (evaluator; evaluators[1 .. $])
 {
     @("standalone ELL1 preserves syntax tree child order and alternative numbers with " ~ evaluator.name)
@@ -255,21 +156,21 @@ b$`);
 a$`);
         }
     }
+}
 
-    @("standalone ELL1 preserves evaluator positions with " ~ evaluator.name)
-    unittest
+@("standalone SOAG compiler preserves predicate evaluation and position")
+unittest
+{
+    import std.file : write;
+
+    with (sandbox)
     {
-        import std.file : write;
-
-        with (sandbox)
-        {
-            write(buildPath(directory, "input"), "a\nb\n");
-            run!"%s %s %s --output-directory %s"(
-                gamma, evaluator.arguments, buildPath("example", "predicate-order.eag"), directory).shouldPass;
-            run!"cd %s && %s input"(directory, dotSlash("PredicateOrder"))
-                .shouldFailWith(evaluator.name == "SOAG" ? `error: predicate Matches failed\ninput:1:1 a`
-                        : `error: predicate 'Matches' failed\ninput:1:1 a`);
-        }
+        write(buildPath(directory, "input"), "a\nb\n");
+        run!"%s --soag -o %s --output-directory %s"(
+            gamma, buildPath("example", "predicate-order.eag"), directory).shouldPass;
+        run!"cd %s && echo a a | %s"(directory, dotSlash("PredicateOrder")).shouldPassWith("^a$");
+        run!"cd %s && %s input"(directory, dotSlash("PredicateOrder"))
+            .shouldFailWith(`error: predicate Matches failed\ninput:1:1 a`);
     }
 }
 

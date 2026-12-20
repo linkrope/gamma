@@ -11,6 +11,9 @@
  * Both take exact symbol names.
  * Nonterminals may have no rules.
  * Duplicate alternatives are retained, and whitespace is allowed between tokens.
+ * Declare lowered EBNF rules with group, option or repetition. Options and
+ * repetitions end with the generated empty alternative; each repetition body
+ * ends with the generated self-reference. Anonymous names denote inline operators.
  *
  * Use TestHyperGrammarBuilder for affixes.
  * Declare each parameterized nonterminal once with signature, using + for output and - for input domains.
@@ -43,6 +46,7 @@ module gamma.grammar.TestGrammarBuilder;
 import gamma.grammar.Grammar;
 import gamma.grammar.GrammarBuilder;
 import gamma.grammar.Nonterminal;
+import gamma.grammar.Rule : Rule;
 import io : Input, Position;
 import std.algorithm : canFind;
 import std.exception : enforce;
@@ -53,6 +57,23 @@ import std.typecons : Tuple;
 struct TestGrammarBuilder
 {
     mixin TestGrammarVocabulary;
+
+    private Rule.OperatorKind[string] operatorKindByName;
+
+    public void group(string name)
+    {
+        this.operatorKindByName[name] = Rule.OperatorKind.group;
+    }
+
+    public void option(string name)
+    {
+        this.operatorKindByName[name] = Rule.OperatorKind.option;
+    }
+
+    public void repetition(string name)
+    {
+        this.operatorKindByName[name] = Rule.OperatorKind.repetition;
+    }
 
     public Grammar grammar()
     in (!this.rules.empty, "no rules were supplied")
@@ -75,7 +96,21 @@ struct TestGrammarBuilder
             builder.star(nonterminal);
         }
 
-        return builder.buildGrammar(start);
+        import std.algorithm : startsWith;
+        import std.typecons : No, Yes;
+
+        Rule.Lowering[Nonterminal] loweringByNonterminal = null;
+
+        foreach (name, kind; this.operatorKindByName)
+        {
+            auto nonterminal = builder.nonterminalMap.get(name, null);
+
+            assert(nonterminal !is null && !builder.alternativesMap[nonterminal.index].empty,
+                format!"undefined lowered operator '%s'"(name));
+            loweringByNonterminal[nonterminal] = Rule.Lowering(kind,
+                name.startsWith("_") ? Yes.inlineOperator : No.inlineOperator);
+        }
+        return builder.buildGrammar(start, loweringByNonterminal);
     }
 }
 

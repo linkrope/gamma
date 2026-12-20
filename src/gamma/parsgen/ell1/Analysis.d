@@ -21,7 +21,7 @@ import std.array : array;
 import std.range : empty, front;
 import std.typecons : Flag, No, Yes;
 
-/** Predictive decisions keyed by the original grammar objects. */
+/** Predictive decisions for the plain grammar, also exposed on original EBNF objects. */
 public final class Analysis
 {
     private Grammar grammar;
@@ -33,28 +33,23 @@ public final class Analysis
     private Rule[Nonterminal] bodyByNonterminal;
     private Operator[Nonterminal] operatorByNonterminal;
     private Nonterminal[Operator] nonterminalByOperator;
-    private int[][Operator] exitByOperator;
     private bool valid_ = true;
     private LexicalAnalysis lexical;
 
     public this(Grammar grammar, Grammar plainGrammar = null,
         Flag!"ignoreRegularMarks" ignoreRegularMarks = No.ignoreRegularMarks)
     {
-        this.grammar = grammar;
-        if (plainGrammar is null)
-            plainGrammar = grammar.isPlain ? grammar : grammar.convert;
-        this.properties = new GrammarProperties(plainGrammar, grammar.starredNonterminals);
-        foreach (terminal; grammar.terminals)
+        this.grammar = plainGrammar is null ? (grammar.isPlain ? grammar : grammar.convert) : plainGrammar;
+        assert(this.grammar.isPlain);
+        this.properties = new GrammarProperties(this.grammar, this.grammar.starredNonterminals);
+        foreach (terminal; this.grammar.terminals)
             this.firstBySymbol[terminal] = [cast(int) terminal.index + firstUserToken];
-        foreach (nonterminal; grammar.nonterminals)
+        foreach (nonterminal; this.grammar.nonterminals)
         {
             this.firstBySymbol[nonterminal] = null;
             this.followByNonterminal[nonterminal] = null;
         }
-        foreach (rule; grammar.rules)
-            collect(rule, rule.lhs.nonterminal);
-        this.lexical = new LexicalAnalysis(grammar, this.properties, this.bodyByNonterminal,
-            &symbolOf, &isPredicate, ignoreRegularMarks);
+        this.lexical = new LexicalAnalysis(this.grammar, this.properties, &symbolOf, &isPredicate, ignoreRegularMarks);
         this.valid_ = this.lexical.valid;
         computeFirst;
         computeFollow;
@@ -62,14 +57,48 @@ public final class Analysis
         checkLeftRecursion;
         computeDirectors;
         if (this.valid_)
-            warnOperators(grammar, this);
-        foreach (rule; grammar.rules)
+            warnOperators(this.grammar, this);
+        if (grammar !is this.grammar)
+        {
+            foreach (rule; grammar.rules)
+                collect(rule, rule.lhs.nonterminal);
+            mapOriginalDecisions(grammar);
+        }
+    }
+
+    /** Associates lowered decisions with the source bodies used for code generation. */
+    private void mapOriginalDecisions(Grammar original)
+    {
+        foreach (rule; this.grammar.rules)
+        {
+            auto source = body(rule.lhs.nonterminal);
+            auto alternatives = rule.bodyAlternatives;
+
+            assert(source.alternatives.length == alternatives.length);
+            foreach (alternativeIndex, alternative; alternatives)
+            {
+                auto sourceAlternative = source.alternatives[alternativeIndex];
+                auto occurrences = rule.bodyRhs(alternative);
+
+                assert(sourceAlternative.rhs.length == occurrences.length);
+                this.directorByAlternative[sourceAlternative] = director(alternative);
+                foreach (nodeIndex, occurrence; occurrences)
+                {
+                    auto sourceOccurrence = sourceAlternative.rhs[nodeIndex];
+
+                    assert(symbolOf(sourceOccurrence) is symbolOf(occurrence));
+                    this.followByOccurrence[sourceOccurrence] = follow(occurrence);
+                }
+            }
+        }
+        foreach (rule; original.rules)
             if (auto operator = rule.directNamedOperator)
             {
                 auto tokens = entryDirector(operator);
 
                 cast(void) merge(tokens, exitDirector(operator));
                 this.directorByAlternative[rule.alternatives.front] = tokens;
+                this.followByOccurrence[operator] = follow(rule.lhs.nonterminal);
             }
     }
 
@@ -91,8 +120,7 @@ public final class Analysis
     /** Returns whether a nonterminal requires a generated parser procedure. */
     public bool isGenerated(Nonterminal nonterminal)
     {
-        return
-        body(nonterminal) !is null && !isPredicate(nonterminal)
+        return this.grammar.ruleOf(nonterminal) !is null && !isPredicate(nonterminal)
             && this.properties.isProductive(nonterminal) && this.properties.isReachable(nonterminal);
     }
 
@@ -158,7 +186,7 @@ public final class Analysis
     /** Returns the original body emitted for the given effective nonterminal. */
     public Rule body(Nonterminal nonterminal)
     {
-        return this.bodyByNonterminal.get(nonterminal, null);
+        return this.bodyByNonterminal.get(nonterminal, this.grammar.ruleOf(nonterminal));
     }
 
     public Operator operatorOf(Nonterminal nonterminal)
@@ -166,9 +194,16 @@ public final class Analysis
         return this.operatorByNonterminal.get(nonterminal, null);
     }
 
-    public int[] exitDirector(Operator operator) const
+    public int[] exitDirector(Operator operator)
     {
-        return this.exitByOperator.get(operator, null).dup;
+        return exitDirector(this.nonterminalByOperator[operator]);
+    }
+
+    public int[] exitDirector(Nonterminal nonterminal)
+    {
+        auto rule = this.grammar.ruleOf(nonterminal);
+
+        return rule !is null && rule.hasExit ? director(rule.exitAlternative) : null;
     }
 
     public int[] entryDirector(Operator operator) const
@@ -226,14 +261,15 @@ public final class Analysis
 
     private void computeFirst()
     {
+        auto rules = this.grammar.rules;
         bool changed = true;
 
         while (changed)
         {
             changed = false;
-            foreach (nonterminal, rule; this.bodyByNonterminal)
+            foreach (rule; rules)
                 foreach (alternative; rule.alternatives)
-                    changed |= merge(this.firstBySymbol[nonterminal], first(alternative));
+                    changed |= merge(this.firstBySymbol[rule.lhs.nonterminal], first(alternative));
         }
     }
 
@@ -241,26 +277,24 @@ public final class Analysis
     {
         this.followByNonterminal[this.grammar.startSymbol] = [endToken];
 
+        auto rules = this.grammar.rules;
         bool changed = true;
 
         while (changed)
         {
             changed = false;
-            foreach (nonterminal, rule; this.bodyByNonterminal)
+            foreach (rule; rules)
                 foreach (alternative; rule.alternatives)
-                    changed |= propagateFollow(nonterminal, alternative);
+                    changed |= propagateFollow(rule.lhs.nonterminal, alternative);
         }
     }
 
     private void computeOccurrenceFollow()
     {
-        foreach (nonterminal, rule; this.bodyByNonterminal)
+        foreach (rule; this.grammar.rules)
             foreach (alternative; rule.alternatives)
                 foreach (nodeIndex, occurrence; alternative.rhs)
-                    this.followByOccurrence[occurrence] = followAfter(nonterminal, alternative, nodeIndex);
-        foreach (operator, nonterminal; this.nonterminalByOperator)
-            if (operator !in this.followByOccurrence)
-                this.followByOccurrence[operator] = follow(nonterminal);
+                    this.followByOccurrence[occurrence] = followAfter(rule.lhs.nonterminal, alternative, nodeIndex);
     }
 
     private bool propagateFollow(Nonterminal lhs, Alternative alternative)
@@ -286,14 +320,7 @@ public final class Analysis
         if (crossesLexicalBoundary(lhs, symbolOf(alternative.rhs[nodeIndex])))
             cast(void) merge(tokens, [separatorToken]);
         if (nullable(suffix))
-        {
             cast(void) merge(tokens, follow(lhs));
-
-            auto operator = operatorOf(lhs);
-
-            if (operator !is null && operator.repeats)
-                cast(void) merge(tokens, first(lhs));
-        }
         return tokens;
     }
 
@@ -301,11 +328,12 @@ public final class Analysis
     {
         Nonterminal[][Nonterminal] leftCorners = null;
 
-        foreach (nonterminal, rule; this.bodyByNonterminal)
-            foreach (alternative; rule.alternatives)
-                leftCorners[nonterminal] ~= leftCornersOf(alternative);
-        foreach (nonterminal, rule; this.bodyByNonterminal)
+        foreach (rule; this.grammar.rules)
+            foreach (alternative; rule.bodyAlternatives)
+                leftCorners[rule.lhs.nonterminal] ~= leftCornersOf(rule.bodyRhs(alternative));
+        foreach (rule; this.grammar.rules)
         {
+            auto nonterminal = rule.lhs.nonterminal;
             Nonterminal[] pending = leftCorners.get(nonterminal, null).dup;
             Nonterminal[] visited = null;
 
@@ -328,11 +356,11 @@ public final class Analysis
         }
     }
 
-    private Nonterminal[] leftCornersOf(Alternative alternative)
+    private Nonterminal[] leftCornersOf(Node[] nodes)
     {
         Nonterminal[] result = null;
 
-        foreach (node; alternative.rhs)
+        foreach (node; nodes)
         {
             auto nonterminal = cast(Nonterminal) symbolOf(node);
 
@@ -348,46 +376,48 @@ public final class Analysis
      * fewer lookaheads warns; an entirely shadowed alternative is an error. */
     private void computeDirectors()
     {
-        foreach (nonterminal, rule; this.bodyByNonterminal)
+        foreach (rule; this.grammar.rules)
         {
+            auto nonterminal = rule.lhs.nonterminal;
+
             if (isPredicate(nonterminal))
                 continue;
 
             int[] used = null;
 
-            foreach (alternative; rule.alternatives)
-                assignDirector(nonterminal, alternative, used);
-
-            auto operator = operatorOf(nonterminal);
-
-            if (operator !is null && operator.hasExit)
-                assignOperatorExit(nonterminal, rule, operator, used);
+            foreach (alternative; rule.bodyAlternatives)
+                assignDirector(rule, alternative, used);
+            if (rule.hasExit)
+                assignOperatorExit(rule, used);
         }
     }
 
-    private void assignOperatorExit(Nonterminal nonterminal, Rule rule, Operator operator, ref int[] used)
+    private void assignOperatorExit(Rule rule, ref int[] used)
     {
+        auto nonterminal = rule.lhs.nonterminal;
+        auto exitAlternative = rule.exitAlternative;
         const lexicalTail = isLexicalTail(nonterminal) && !used.canFind(separatorToken);
-        auto exit = assignTokens(follow(nonterminal), used, operator.position,
+        auto exit = assignTokens(follow(nonterminal), used, exitAlternative.position,
             lexicalTail ? Yes.suppressConflict : No.suppressConflict);
 
         // The operator's entry decision uses FIRST before selecting a body alternative.
         const entry = first(nonterminal);
 
-        foreach (alternative; rule.alternatives)
+        foreach (alternative; rule.bodyAlternatives)
             this.directorByAlternative[alternative] = director(alternative)
                 .filter!(token => entry.canFind(token)).array;
         if (lexicalTail)
             exit = follow(nonterminal).filter!(token => !entry.canFind(token)).array;
-        this.exitByOperator[operator] = exit;
+        this.directorByAlternative[exitAlternative] = exit;
     }
 
-    private void assignDirector(Nonterminal nonterminal, Alternative alternative, ref int[] used)
+    private void assignDirector(Rule rule, Alternative alternative, ref int[] used)
     {
-        auto tokens = first(alternative);
+        auto rhs = rule.bodyRhs(alternative);
+        auto tokens = firstOf(rhs);
 
-        if (nullable(alternative.rhs))
-            cast(void) merge(tokens, follow(nonterminal));
+        if (nullable(rhs))
+            cast(void) merge(tokens, follow(rule.lhs.nonterminal));
         this.directorByAlternative[alternative] = assignTokens(tokens, used, alternative.position);
     }
 

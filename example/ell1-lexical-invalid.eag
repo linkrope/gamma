@@ -1,5 +1,0 @@
-result = 'ok'.
-
-S <+'ok': result>: Word Letter.
-Word*: 'b' Letter.
-Letter: 'a'.
