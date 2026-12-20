@@ -43,6 +43,9 @@ static foreach (parser; parsers)
                 .shouldPassWith("S grammar is single sweep");
             run!"cd %s && echo a a a b b b | %s"(directory, dotSlash("S"))
                 .shouldPassWith("^1 1 1 $");
+            static if (parser.name == "ELL")
+                run!"cd %s && echo b a | %s"(directory, dotSlash("S"))
+                    .shouldFailWith("syntax error");
         }
     }
 
@@ -70,6 +73,9 @@ static foreach (parser; parsers)
                 .shouldPassWith("S grammar is single sweep");
             run!"cd %s && %s input"(directory, dotSlash("S"))
                 .shouldPassWith("^Hello World!$");
+            static if (parser.name == "ELL")
+                run!"cd %s && %s < input"(directory, dotSlash("S"))
+                    .shouldPassWith("^Hello World!$");
         }
     }
 
@@ -121,6 +127,8 @@ static foreach (parser; parsers)
             run!"%s %s --sweep --space %s --output-directory %s"(
                 gamma, parser.arguments, buildPath("example", "predicate-order.eag"), directory)
                 .shouldPassWith("PredicateOrder grammar is single sweep");
+            static if (parser.name == "ELL")
+                run!"cd %s && echo a a | %s"(directory, dotSlash("PredicateOrder")).shouldPassWith("^a $");
             run!"cd %s && %s input"(directory, dotSlash("PredicateOrder"))
                 .shouldFailWith(`error: predicate 'Matches' failed\ninput:1:1 a`);
         }

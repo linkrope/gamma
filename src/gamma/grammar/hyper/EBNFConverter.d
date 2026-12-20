@@ -49,6 +49,8 @@ private class EBNFConverter : HyperVisitor
 
     Nonterminal[Nonterminal] effectiveNonterminal_;
 
+    Rule.Lowering[Nonterminal] loweringByNonterminal;
+
     void visit(Grammar grammar)
     in (grammar !is null)
     {
@@ -80,6 +82,8 @@ private class EBNFConverter : HyperVisitor
 
     void visit(Rule rule)
     {
+        if (rule.lowering.kind != Rule.OperatorKind.none)
+            this.loweringByNonterminal[rule.lhs.nonterminal] = rule.lowering;
         if (auto operator = rule.directNamedOperator)
         {
             auto innerNonterminal = operator.rule.lhs.nonterminal;
@@ -102,6 +106,7 @@ private class EBNFConverter : HyperVisitor
     {
         auto nonterminal = this.effectiveNonterminal(group.rule.lhs.nonterminal);
 
+        recordLowering(nonterminal, group, Rule.OperatorKind.group);
         this.rhsStack.back ~= new HyperSymbolNode(nonterminal, group.params, group.position);
         group.rule.accept(this);
     }
@@ -110,6 +115,7 @@ private class EBNFConverter : HyperVisitor
     {
         auto nonterminal = this.effectiveNonterminal(option.rule.lhs.nonterminal);
 
+        recordLowering(nonterminal, option, Rule.OperatorKind.option);
         this.rhsStack.back ~= new HyperSymbolNode(nonterminal, option.params, option.position);
         option.rule.accept(this);
 
@@ -123,6 +129,7 @@ private class EBNFConverter : HyperVisitor
     {
         auto nonterminal = this.effectiveNonterminal(repetition.rule.lhs.nonterminal);
 
+        recordLowering(nonterminal, repetition, Rule.OperatorKind.repetition);
         this.rhsStack.back ~= new HyperSymbolNode(nonterminal, repetition.params, repetition.position);
         repetition.rule.accept(this);
 
@@ -144,6 +151,14 @@ private class EBNFConverter : HyperVisitor
 
         this.alternatives ~= new Alternative(this.effectiveLhs(alternative.lhs), rhs, alternative.position);
         this.rhsStack.popBack;
+    }
+
+    private void recordLowering(Nonterminal nonterminal, Operator operator, Rule.OperatorKind kind)
+    {
+        import std.typecons : No, Yes;
+
+        this.loweringByNonterminal[nonterminal] = Rule.Lowering(kind,
+            nonterminal is operator.rule.lhs.nonterminal ? Yes.inlineOperator : No.inlineOperator);
     }
 
     private Nonterminal effectiveNonterminal(Nonterminal nonterminal)
@@ -175,7 +190,7 @@ private class EBNFConverter : HyperVisitor
                 .filter!(alternative => alternative.lhs.nonterminal == nonterminal);
 
             if (!alternatives.empty)
-                rules ~= new Rule(alternatives.array);
+                rules ~= new Rule(alternatives.array, this.loweringByNonterminal.get(nonterminal, Rule.Lowering()));
         }
 
         return new Grammar(this.nonterminals, this.terminals, rules, this.startSymbol, this.starredNonterminals);

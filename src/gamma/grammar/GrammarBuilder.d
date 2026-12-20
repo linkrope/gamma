@@ -165,13 +165,15 @@ public struct GrammarBuilder
         return buildGrammar(startSymbol);
     }
 
-    package(gamma.grammar) Grammar buildGrammar(Nonterminal startSymbol)
+    package(gamma.grammar) Grammar buildGrammar(Nonterminal startSymbol,
+        Rule.Lowering[Nonterminal] loweringByNonterminal = null)
     {
         Rule[] rules = null;
 
         foreach (alternatives; alternativesMap)
             if (!alternatives.empty)
-                rules ~= new Rule(alternatives);
+                rules ~= new Rule(alternatives, loweringByNonterminal.get(alternatives.front.lhs.nonterminal, Rule
+                        .Lowering()));
 
         return new Grammar(this.nonterminals, this.terminals, rules, startSymbol, this.starredNonterminals);
     }

@@ -45,6 +45,9 @@ static foreach (parser; parsers)
                 .shouldPassWith("grammar is SOAG");
             run!"cd %s && echo a a a b b b | %s"(directory, dotSlash("S"))
                 .shouldPassWith("^1 1 1 $");
+            static if (parser.name == "ELL")
+                run!"cd %s && echo b a | %s"(directory, dotSlash("S"))
+                    .shouldFailWith("syntax error");
         }
     }
 

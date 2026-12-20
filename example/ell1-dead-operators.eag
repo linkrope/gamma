@@ -1,2 +1,0 @@
-result = 'ok'.
-S <+'ok': result>: 'a' | [ 'a' ] 'b' | { 'a' } 'c' | 'd' | [ 'e' ] 'd'.
