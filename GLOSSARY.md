@@ -19,3 +19,6 @@ _Avoid_: Quoted terminal
 **Compact syntax tree**:
 The evaluator-compatible, contiguous representation of a parsed program's rule applications, constructed directly by lexing and parsing. It omits terminal occurrences.
 _Avoid_: Epsilon syntax tree
+
+**ELL(1)**:
+Extended LL(1) predictive parsing over EBNF expressions, with options and repetitions represented explicitly as conditional and iterative parsing constructs.
