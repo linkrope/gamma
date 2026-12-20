@@ -68,7 +68,7 @@ private void writeRule(File output, Nonterminal nonterminal, Analysis analysis)
             continue;
         output.writefln!"    case %(%s, %):"(director);
         foreach (node; alternative.rhs)
-            writeOccurrence(output, node, analysis);
+            writeOccurrence(output, nonterminal, node, analysis);
         if (repetition)
         {
             output.writefln!"        frames ~= RepetitionFrame(%s, children, position);"(index + 1);
@@ -91,7 +91,7 @@ private void writeRule(File output, Nonterminal nonterminal, Analysis analysis)
     output.writeln("}");
 }
 
-private void writeOccurrence(File output, Node node, Analysis analysis)
+private void writeOccurrence(File output, Nonterminal lhs, Node node, Analysis analysis)
 {
     auto symbol = analysis.symbolOf(node);
 
@@ -102,6 +102,17 @@ private void writeOccurrence(File output, Node node, Analysis analysis)
         auto nonterminal = cast(Nonterminal) symbol;
         assert(nonterminal !is null);
         if (!analysis.isPredicate(nonterminal))
+        {
+            const boundary = analysis.crossesLexicalBoundary(lhs, nonterminal);
+
+            if (boundary)
+                output.writeln("        S.Get = &S.Get3;");
             output.writefln!"        children ~= parse%s();"(nonterminal.index);
+            if (boundary)
+            {
+                output.writeln("        if (token == 2) S.Get(token);");
+                output.writeln("        S.Get = &S.Get2;");
+            }
+        }
     }
 }

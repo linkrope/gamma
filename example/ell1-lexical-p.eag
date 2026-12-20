@@ -1,0 +1,5 @@
+result = 'ok'.
+
+S <+'ok': result>: Word 'c'.
+Word*: 'b' {Letter}.
+Letter: 'a'.

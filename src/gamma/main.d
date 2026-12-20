@@ -257,12 +257,13 @@ private string generateELL1Parser(HyperGrammar hyperGrammar, const Arguments arg
     import gamma.parsgen.ell1.Analysis : Analysis;
     import gamma.parsgen.ell1.CodeGenerator : generateParser;
     import std.exception : enforce;
+    import std.typecons : No, Yes;
 
     if (!arguments.standaloneEll1)
         return ELL1Gen.GenerateParser(settings);
-    enforce(hyperGrammar.starredNonterminals.empty,
-        "standalone ELL(1) currently supports grammars without starred nonterminals");
-    auto analysis = new Analysis(hyperGrammar.grammar, hyperGrammar.plainHyperGrammar.grammar);
+
+    auto analysis = new Analysis(hyperGrammar.grammar, hyperGrammar.plainHyperGrammar.grammar,
+        settings.p ? Yes.ignoreRegularMarks : No.ignoreRegularMarks);
     enforce(analysis.valid);
     return generateParser(hyperGrammar.grammar, analysis, settings.outputDirectory, epsilonEAG.hyperArityMask);
 }

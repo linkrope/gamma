@@ -98,3 +98,41 @@ static foreach (evaluator; evaluators[1 .. $])
         }
     }
 }
+
+static foreach (evaluator; evaluators[1 .. $])
+{
+    @("standalone ELL1 lexical boundaries with " ~ evaluator.name)
+    unittest
+    {
+        with (sandbox)
+        {
+            run!"%s --standalone-ell1 %s --space %s --output-directory %s"(
+                gamma, evaluator.arguments, buildPath("example", "ell1-lexical.eag"), directory)
+                .shouldPass;
+            run!"cd %s && echo 'ba a' | %s"(directory, dotSlash("S")).shouldPassWith("^ok $");
+            run!"cd %s && echo 'ba(*comment*)a' | %s"(directory, dotSlash("S")).shouldPassWith("^ok $");
+            run!"cd %s && echo 'baa' | %s"(directory, dotSlash("S")).shouldFailWith("syntax error");
+            run!"%s --standalone-ell1 %s %s --output-directory %s"(
+                gamma, evaluator.arguments, buildPath("example", "ell1-lexical-invalid.eag"), directory)
+                .shouldFailWith("calls sub-token");
+        }
+    }
+}
+
+static foreach (evaluator; evaluators[1 .. $])
+{
+    @("standalone ELL1 ignores regular marks with " ~ evaluator.name)
+    unittest
+    {
+        with (sandbox)
+        {
+            run!"%s --standalone-ell1 -p %s --space %s --output-directory %s"(
+                gamma, evaluator.arguments, buildPath("example", "ell1-lexical.eag"), directory)
+                .shouldFailWith("alternative completely shadowed");
+            run!"%s --standalone-ell1 -p %s --space %s --output-directory %s"(
+                gamma, evaluator.arguments, buildPath("example", "ell1-lexical-p.eag"), directory)
+                .shouldPass;
+            run!"cd %s && echo 'b a a c' | %s"(directory, dotSlash("S")).shouldPassWith("^ok $");
+        }
+    }
+}
