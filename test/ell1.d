@@ -15,7 +15,7 @@ unittest
 
 static foreach (evaluator; evaluators[1 .. $])
 {
-    @("standalone ELL1 EBNF rule applications with " ~ evaluator.name)
+    @("ELL(1) EBNF rule applications with " ~ evaluator.name)
     unittest
     {
         with (sandbox)
@@ -35,7 +35,7 @@ static foreach (evaluator; evaluators[1 .. $])
 
 static foreach (evaluator; evaluators[1 .. $])
 {
-    @("standalone ELL1 nested repetition and groups with " ~ evaluator.name)
+    @("ELL(1) nested repetition and groups with " ~ evaluator.name)
     unittest
     {
         with (sandbox)
@@ -56,7 +56,7 @@ static foreach (evaluator; evaluators[1 .. $])
     }
 }
 
-@("default evaluator selection falls back to standalone ELL1")
+@("default evaluator selection falls back to ELL(1)")
 unittest
 {
     import std.file : readText;
@@ -76,7 +76,7 @@ unittest
     }
 }
 
-@("standalone compiler handles help and multiple input files")
+@("generated compiler handles help and multiple input files")
 unittest
 {
     with (sandbox)
@@ -90,7 +90,7 @@ unittest
     }
 }
 
-@("standalone SOAG compiler preserves predicate evaluation and position")
+@("SOAG compiler preserves predicate evaluation and position")
 unittest
 {
     import std.file : write;
