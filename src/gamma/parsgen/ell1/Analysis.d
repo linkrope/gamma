@@ -13,8 +13,10 @@ import gamma.grammar.Rule : Rule;
 import gamma.grammar.Symbol : Symbol;
 import gamma.grammar.SymbolNode : SymbolNode;
 import gamma.grammar.Terminal : Terminal;
+import gamma.parsgen.ell1.LexicalAnalysis : LexicalAnalysis;
 import gamma.util.Position : markError, Position;
 import std.algorithm : canFind;
+import std.typecons : Flag, No, Yes;
 
 /** Predictive decisions keyed by the original grammar objects. */
 public final class Analysis
@@ -30,8 +32,10 @@ public final class Analysis
     private Nonterminal[Operator] nonterminalByOperator;
     private int[][Operator] exitByOperator;
     private bool valid_ = true;
+    private LexicalAnalysis lexical;
 
-    public this(Grammar grammar, Grammar plainGrammar = null)
+    public this(Grammar grammar, Grammar plainGrammar = null,
+        Flag!"ignoreRegularMarks" ignoreRegularMarks = No.ignoreRegularMarks)
     {
         this.grammar = grammar;
         if (plainGrammar is null)
@@ -46,6 +50,9 @@ public final class Analysis
         }
         foreach (rule; grammar.rules)
             collect(rule, rule.lhs.nonterminal);
+        this.lexical = new LexicalAnalysis(grammar, this.properties, this.bodyByNonterminal,
+            &symbolOf, &isPredicate, ignoreRegularMarks);
+        this.valid_ = this.lexical.valid;
         computeFirst;
         computeFollow;
         computeOccurrenceFollow;
@@ -68,6 +75,23 @@ public final class Analysis
     public bool isPredicate(Symbol symbol)
     {
         return symbol != this.grammar.startSymbol && this.properties.isStrongNullable(symbol);
+    }
+
+    /** Returns whether the nonterminal is parsed in lexical scanner mode. */
+    public bool isLexical(Nonterminal nonterminal) const
+    {
+        return this.lexical.isLexical(nonterminal);
+    }
+
+    /** Returns whether an option or repetition may prefer continuation at a lexical tail. */
+    public bool isLexicalTail(Nonterminal nonterminal) const
+    {
+        return this.lexical.isLexicalTail(nonterminal);
+    }
+
+    public bool crossesLexicalBoundary(Nonterminal lhs, Symbol rhs) const
+    {
+        return this.lexical.crossesLexicalBoundary(lhs, rhs);
     }
 
     public int[] first(Symbol symbol)
@@ -232,6 +256,8 @@ public final class Analysis
     {
         auto suffix = alternative.rhs[nodeIndex + 1 .. $];
         auto tokens = firstOf(suffix);
+        if (crossesLexicalBoundary(lhs, symbolOf(alternative.rhs[nodeIndex])))
+            cast(void) merge(tokens, [2]);
         if (nullable(suffix))
         {
             cast(void) merge(tokens, follow(lhs));
@@ -296,7 +322,8 @@ public final class Analysis
                 assignDirector(nonterminal, alternative, used);
             auto operator = operatorOf(nonterminal);
             if (cast(Option) operator || cast(Repetition) operator)
-                this.exitByOperator[operator] = assignTokens(follow(nonterminal), used, operator.position);
+                this.exitByOperator[operator] = assignTokens(follow(nonterminal), used, operator.position,
+                    isLexicalTail(nonterminal) && !used.canFind(2) ? Yes.suppressConflict : No.suppressConflict);
         }
     }
 
@@ -316,7 +343,8 @@ public final class Analysis
         this.directorByAlternative[alternative] = assignTokens(tokens, used, alternative.position);
     }
 
-    private int[] assignTokens(int[] tokens, ref int[] used, Position position)
+    private int[] assignTokens(int[] tokens, ref int[] used, Position position,
+        Flag!"suppressConflict" suppressConflict = No.suppressConflict)
     {
         import log : warn;
 
@@ -324,7 +352,7 @@ public final class Analysis
         foreach (token; tokens)
             if (!used.canFind(token))
                 remaining ~= token;
-        if (remaining.length != tokens.length)
+        if (!suppressConflict && remaining.length != tokens.length)
         {
             if (remaining.length == 0)
             {

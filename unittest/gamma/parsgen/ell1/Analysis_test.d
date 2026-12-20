@@ -132,3 +132,109 @@ unittest
         assert(analysis.exitDirector(operator).length == 0);
     }
 }
+
+@("lexical boundary propagates separator follow through subtokens")
+unittest
+{
+    TestGrammarBuilder builder;
+
+    with (builder)
+    {
+        rule("S", "Word stop");
+        rule("Word", "Letter");
+        rule("Letter", "a");
+        starred("Word");
+    }
+    auto grammar = builder.grammar;
+    auto analysis = new Analysis(grammar);
+
+    assert(analysis.valid);
+    assert(analysis.follow(grammar.rules[1].lhs.nonterminal).canFind(2));
+    assert(analysis.follow(grammar.rules[2].lhs.nonterminal).canFind(2));
+}
+
+@("lexical tail overlap permits greedy repetition unless marks are ignored")
+unittest
+{
+    import gamma.grammar.hyper.Operator : Operator;
+    import gamma.grammar.Nonterminal : Nonterminal;
+    import gamma.input.epsilang.fixture : fixture;
+    import std.typecons : Yes;
+
+    with (fixture)
+    {
+        parse("S <+'ok': result>: Word 'a'. Word*: 'b' {Letter} P. Letter: 'a'. P:. result = 'ok'.").pass;
+        auto grammar = hyperGrammar.grammar;
+        auto word = grammar.rules[1];
+        auto analysis = new Analysis(grammar);
+        auto repetition = cast(Operator) word.alternatives[0].rhs[1];
+
+        assert(analysis.valid);
+        assert(analysis.isLexicalTail(cast(Nonterminal) analysis.symbolOf(repetition)));
+        assert(analysis.exitDirector(repetition) == [2]);
+        auto ignored = new Analysis(grammar, null, Yes.ignoreRegularMarks);
+        assert(!ignored.valid);
+        assert(!ignored.follow(word.lhs.nonterminal).canFind(2));
+    }
+}
+
+@("lexical subtokens cannot be called by syntax")
+unittest
+{
+    TestGrammarBuilder builder;
+
+    with (builder)
+    {
+        rule("S", "Word Letter");
+        rule("Word", "Letter");
+        rule("Letter", "a");
+        starred("Word");
+    }
+    assert(!(new Analysis(builder.grammar)).valid);
+}
+
+@("nullable starred token invalidates grammar")
+unittest
+{
+    TestGrammarBuilder builder;
+
+    with (builder)
+    {
+        rule("S", "Word b");
+        rule("Word", "a");
+        rule("Word");
+        starred("Word");
+    }
+    assert(!(new Analysis(builder.grammar)).valid);
+}
+
+@("starred start symbol invalidates grammar")
+unittest
+{
+    TestGrammarBuilder builder;
+
+    with (builder)
+    {
+        rule("S", "a");
+        starred("S");
+    }
+    assert(!(new Analysis(builder.grammar)).valid);
+}
+
+@("an option in a non-tail lexical call has no conflict exemption")
+unittest
+{
+    import gamma.input.epsilang.fixture : fixture;
+
+    with (fixture)
+    {
+        parse("S <+'ok': result>: Word. Word*: A 'a'. A: ['a']. result = 'ok'.").pass;
+        auto grammar = hyperGrammar.grammar;
+        auto analysis = new Analysis(grammar);
+        auto nonterminal = grammar.rules[2].lhs.nonterminal;
+
+        assert(!analysis.valid);
+        assert(analysis.isLexical(nonterminal));
+        assert(!analysis.isLexicalTail(nonterminal));
+    }
+}
