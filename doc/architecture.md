@@ -169,8 +169,9 @@ Analysis uses the original grammar objects and assigns overlapping lookahead
 tokens to earlier alternatives, warning about partial shadowing and reporting
 complete shadowing as an error. Original EBNF bodies have their own director sets and
 option/repetition exits retain distinct decisions. Repetition-body FOLLOW includes
-lookahead for continuation and exit. Generated procedures parse repetitions in
-a loop and build the corresponding recursive rule records in reverse order.
+lookahead for continuation and exit. Generated procedures parse options
+conditionally and repetitions in a loop, building the corresponding recursive
+rule records in reverse order.
 Only reachable, productive nonterminals require parser procedures. Calls to
 nonproductive nonterminals produce the legacy runtime error. Operator entry
 decisions use FIRST, and a repetition stops when its body consumes no input.
