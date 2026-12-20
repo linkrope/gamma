@@ -1,0 +1,4 @@
+Result = 'ok'.
+
+S <+ 'ok': Result>: 'a' 'x' | Choice 'y'.
+Choice: 'a' | 'b'.

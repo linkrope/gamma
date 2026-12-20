@@ -59,9 +59,6 @@ struct Arguments
     @(NamedArgument.Description("Generate LALR parser (experimental)"))
     bool lalr;
 
-    @(NamedArgument("standalone-ell1").Description("Generate standalone ELL(1) parser (experimental)"))
-    bool standaloneEll1;
-
     @(NamedArgument.Description("Generate SLAG evaluator"))
     bool slag;
 
@@ -92,8 +89,6 @@ struct Arguments
 
         static foreach (conflict; [
             Conflict("lalr", "slag"),
-            Conflict("standaloneEll1", "slag"),
-            Conflict("standaloneEll1", "lalr"),
             Conflict("slag", "sweep"),
             Conflict("slag", "soag"),
             Conflict("sweep", "soag"),
@@ -132,7 +127,7 @@ void command(Arguments arguments)
         if (!slag && !sweep && !soag)
         {
             // try all evaluators until one fits
-            slag = !lalr && !standaloneEll1;
+            slag = !lalr;
             sweep = true;
             soag = true;
         }
@@ -178,8 +173,6 @@ void compile(Input input, const Arguments arguments)
     epsilonEAG = eag.toEAG;
 
     Predicates.Check;
-
-    testLegacyELL1(arguments, settings);
 
     string[] fileNames = null;
 
@@ -233,7 +226,7 @@ void compile(Input input, const Arguments arguments)
     }
     else if (needsTree)
     {
-        fileNames = generateELL1Parser(eag.hyperEBNFGrammar, arguments, settings) ~ fileNames;
+        fileNames = generateELL1Parser(eag.hyperEBNFGrammar, settings) ~ fileNames;
     }
 
     settings.outputDirectory.generateRecipe(fileNames, arguments);
@@ -242,25 +235,12 @@ void compile(Input input, const Arguments arguments)
         settings.outputDirectory.build;
 }
 
-private void testLegacyELL1(const Arguments arguments, const Settings settings)
+private string generateELL1Parser(HyperGrammar hyperGrammar, const Settings settings)
 {
-    import ELL1Gen = epsilon.ell1gen;
-    import std.exception : enforce;
-
-    if (!arguments.lalr && !arguments.standaloneEll1)
-        enforce(ELL1Gen.Test(settings));
-}
-
-private string generateELL1Parser(HyperGrammar hyperGrammar, const Arguments arguments, const Settings settings)
-{
-    import ELL1Gen = epsilon.ell1gen;
     import gamma.parsgen.ell1.Analysis : Analysis;
     import gamma.parsgen.ell1.CodeGenerator : generateParser;
     import std.exception : enforce;
     import std.typecons : No, Yes;
-
-    if (!arguments.standaloneEll1)
-        return ELL1Gen.GenerateParser(settings);
 
     auto analysis = new Analysis(hyperGrammar.grammar, hyperGrammar.plainHyperGrammar.grammar,
         settings.p ? Yes.ignoreRegularMarks : No.ignoreRegularMarks);
