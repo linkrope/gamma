@@ -38,7 +38,7 @@ unittest
     {
         run!"%s --sweep %s --output-directory %s"(
             gamma, buildPath("example", "hello-world.eag"), directory).shouldPass;
-        run!"cd %s && echo | %s"(directory, dotSlash("S"))
+        runWithInput(directory, "")
             .shouldPassWith("^Hello World!$");
     }
 }
@@ -71,11 +71,11 @@ static foreach (evaluator; evaluators[1 .. $])
             run!"%s %s --space %s --output-directory %s"(
                 gamma, evaluator.arguments, buildPath("example", "ebnf.eag"), directory)
                 .shouldPass;
-            run!"cd %s && echo 'a,,' | %s"(directory, dotSlash("S"))
+            runWithInput(directory, "a,,")
                 .shouldPassWith(evaluator.name == "SOAG" ? "^0$" : "^a , , $");
-            run!"cd %s && echo 'b,a,b' | %s"(directory, dotSlash("S"))
+            runWithInput(directory, "b,a,b")
                 .shouldPassWith(evaluator.name == "SOAG" ? "^0$" : "^b , a , b $");
-            run!"cd %s && echo 'a,b,a b b a' | %s"(directory, dotSlash("S"))
+            runWithInput(directory, "a,b,a b b a")
                 .shouldPassWith(evaluator.name == "SOAG" ? "^0$" : "^a , b , a b b a $");
         }
     }
@@ -91,14 +91,14 @@ static foreach (evaluator; evaluators[1 .. $])
             run!"%s %s --space %s --output-directory %s"(
                 gamma, evaluator.arguments, buildPath("example", "ebnf-nested.eag"), directory)
                 .shouldPass;
-            run!"cd %s && echo 'x' | %s"(directory, dotSlash("S")).shouldPassWith("^ok $");
-            run!"cd %s && echo 'a b c d x' | %s"(directory, dotSlash("S")).shouldPassWith("^ok $");
-            run!"cd %s && echo 'b e d a b c d x' | %s"(directory, dotSlash("S")).shouldPassWith("^ok $");
-            run!"cd %s && echo 'a b c x' | %s"(directory, dotSlash("S"))
+            runWithInput(directory, "x").shouldPassWith("^ok $");
+            runWithInput(directory, "a b c d x").shouldPassWith("^ok $");
+            runWithInput(directory, "b e d a b c d x").shouldPassWith("^ok $");
+            runWithInput(directory, "a b c x")
                 .shouldFailWith("syntax error, expected: d", "errors detected: 1");
-            run!"cd %s && echo 'a b c' | %s"(directory, dotSlash("S"))
+            runWithInput(directory, "a b c")
                 .shouldFailWith("syntax error, expected: d", "errors detected: 1");
-            run!"cd %s && echo 'a b c x a' | %s"(directory, dotSlash("S"))
+            runWithInput(directory, "a b c x a")
                 .shouldFailWith("syntax error, expected: d", "syntax error, end expected", "errors detected: 2");
         }
     }
@@ -114,9 +114,9 @@ static foreach (evaluator; evaluators[1 .. $])
             run!"%s %s --space %s --output-directory %s"(
                 gamma, evaluator.arguments, buildPath("example", "ell1-lexical.eag"), directory)
                 .shouldPass;
-            run!"cd %s && echo 'ba a' | %s"(directory, dotSlash("S")).shouldPassWith("^ok $");
-            run!"cd %s && echo 'ba(*comment*)a' | %s"(directory, dotSlash("S")).shouldPassWith("^ok $");
-            run!"cd %s && echo 'baa' | %s"(directory, dotSlash("S"))
+            runWithInput(directory, "ba a").shouldPassWith("^ok $");
+            runWithInput(directory, "ba(*comment*)a").shouldPassWith("^ok $");
+            runWithInput(directory, "baa")
                 .shouldFailWith("syntax error, expected: a", "errors detected: 1");
             run!"%s %s %s --output-directory %s"(
                 gamma, evaluator.arguments, buildPath("example", "ell1-lexical-invalid.eag"), directory)
@@ -138,7 +138,7 @@ static foreach (evaluator; evaluators[1 .. $])
             run!"%s -p %s --space %s --output-directory %s"(
                 gamma, evaluator.arguments, buildPath("example", "ell1-lexical-p.eag"), directory)
                 .shouldPass;
-            run!"cd %s && echo 'b a a c' | %s"(directory, dotSlash("S")).shouldPassWith("^ok $");
+            runWithInput(directory, "b a a c").shouldPassWith("^ok $");
         }
     }
 }
@@ -249,9 +249,9 @@ static foreach (evaluator; evaluators[1 .. $])
         {
             run!"%s %s %s --output-directory %s"(
                 gamma, evaluator.arguments, buildPath("example", "ell1-tree-order.eag"), directory).shouldPass;
-            run!"cd %s && echo 'a b' | %s"(directory, dotSlash("S")).shouldPassWith(`^a
+            runWithInput(directory, "a b").shouldPassWith(`^a
 b$`);
-            run!"cd %s && echo 'b a' | %s"(directory, dotSlash("S")).shouldPassWith(`^b
+            runWithInput(directory, "b a").shouldPassWith(`^b
 a$`);
         }
     }
@@ -271,4 +271,12 @@ a$`);
                         : `error: predicate 'Matches' failed\ninput:1:1 a`);
         }
     }
+}
+
+private Result runWithInput(string directory, string input)
+{
+    import std.file : write;
+
+    write(buildPath(directory, "input"), input);
+    return run!"cd %s && %s < input"(directory, dotSlash("S"));
 }
