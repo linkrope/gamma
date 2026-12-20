@@ -43,7 +43,9 @@ unittest
 @("converting a lowered grammar preserves EBNF metadata")
 unittest
 {
-    import gamma.grammar.Rule : Rule;
+    import gamma.grammar.hyper.GrammarDiff : diff;
+    import gamma.grammar.TestGrammarBuilder : TestGrammarBuilder;
+    import std.range : empty, front;
 
     auto input = fixture;
 
@@ -51,16 +53,33 @@ unittest
 
     auto plain = input.hyperGrammar.plainHyperGrammar.grammar;
     auto converted = plain.convert;
-    auto repetition = converted.rules[1];
-    auto option = converted.rules[2];
-    auto group = converted.rules[3];
+    auto analysis = new Analysis(plain, converted);
+    TestGrammarBuilder builder;
 
-    assert(repetition.lowering.kind == Rule.OperatorKind.repetition);
-    assert(!repetition.lowering.inlineOperator);
-    assert(option.lowering.kind == Rule.OperatorKind.option);
-    assert(option.lowering.inlineOperator);
-    assert(group.lowering.kind == Rule.OperatorKind.group);
-    assert(group.lowering.inlineOperator);
-    assert(repetition.exitAlternative.rhs.length == 0);
-    assert(repetition.bodyRhs(repetition.alternatives[0]).length == 2);
+    with (builder)
+    {
+        rule("S", "A c");
+        rule("A", "_3 _4 A");
+        rule("A");
+        rule("_3", "a");
+        rule("_3");
+        rule("_4", "b");
+        rule("_4", "d");
+        nonterminal("_2");
+        repetition("A");
+        option("_3");
+        group("_4");
+    }
+    auto expected = builder.grammar;
+    const difference = diff(converted, expected);
+
+    assert(difference.empty, difference);
+    assert(analysis.valid);
+    foreach (ruleIndex, rule; converted.rules)
+        assert(rule.lowering == expected.rules[ruleIndex].lowering);
+    auto repetition = converted.rules[1];
+
+    assert(repetition.exitAlternative.rhs.empty);
+    assert(repetition.bodyRhs(repetition.alternatives.front).length == 2);
+    assert(analysis.director(plain.rules[1].alternatives.front).length == 3);
 }

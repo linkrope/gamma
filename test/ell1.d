@@ -75,22 +75,29 @@ unittest
     }
 }
 
-@("standalone ELL1 prioritizes earlier alternatives in the generated parser")
-unittest
+static foreach (evaluator; evaluators[0 .. 2])
 {
-    import std.algorithm : count, startsWith;
-    import std.string : lineSplitter;
-
-    with (sandbox)
+    @("ELL1 executes prioritized choices and redundant operators with " ~ evaluator.name)
+    unittest
     {
-        const result = run!"%s --sweep %s --output-directory %s"(
-            gamma, buildPath("example", "ell1-priority.eag"), directory)
-            .shouldPassWith("alternative partially shadowed");
+        import std.algorithm : count, startsWith;
+        import std.string : lineSplitter;
 
-        assert(result.output.lineSplitter.count!(line => line.startsWith("warn:")) == 1, result.output);
-        runWithInput(directory, "a x").shouldPass;
-        runWithInput(directory, "b y").shouldPass;
-        runWithInput(directory, "a y").shouldFailWith("syntax error");
+        with (sandbox)
+        {
+            const result = run!"%s %s %s --output-directory %s"(
+                gamma, evaluator.arguments, buildPath("example", "ell1-priority.eag"), directory)
+                .shouldPassWith(evaluator.name == "SLAG" ? "director set conflict" : "alternative partially shadowed",
+                    "dead brackets", "dead braces", "useless brackets");
+
+            assert(result.output.lineSplitter.count!(line => line.startsWith("warn:")) == 7, result.output);
+            runWithInput(directory, "a x").shouldPass;
+            runWithInput(directory, "b y").shouldPass;
+            runWithInput(directory, "a y").shouldFailWith("syntax error");
+            runWithInput(directory, "c").shouldPass;
+            runWithInput(directory, "d").shouldPass;
+            runWithInput(directory, "f e").shouldPass;
+        }
     }
 }
 
