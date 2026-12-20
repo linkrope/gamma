@@ -53,8 +53,8 @@ which the analyzer enforces in [analyzer.d](../src/gamma/input/epsilang/analyzer
 | `src/gamma/output/` | Shared source-writing utilities such as template inclusion and indentation |
 | `src/gamma/parsgen/lalr1/` | Experimental LALR parser generation and shared LALR table construction and serialization |
 | `src/gamma/parsgen/ell1/` | Standalone ELL(1) analysis and recursive-descent emitter |
-| `src/epsilon/` | Mature LL(1) generator and evaluator backends |
-| `src/gamma/runtime/` | Runtime support for generated LALR parsers |
+| `src/epsilon/` | Mature ELL(1) generator and evaluator backends |
+| `src/gamma/runtime/` | Shared runtime support for generated parsers and evaluators |
 | `fix/` | D source templates spliced into generated compilers |
 | `example/`, `test/`, `unittest/` | Grammar corpus and regression coverage |
 
