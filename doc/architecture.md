@@ -162,10 +162,14 @@ creates visit sequences, and optionally performs storage/liveness optimization.
 ## Standalone ELL(1) path
 
 The experimental `--standalone-ell1` option selects Gamma’s predictive parser
-for plain grammars without starred nonterminals and with Single-Sweep or SOAG.
+for grammars without starred nonterminals and with Single-Sweep or SOAG.
 Analysis uses the original grammar objects and assigns overlapping lookahead
 tokens to earlier alternatives, warning about partial shadowing and reporting
-complete shadowing as an error. Generated procedures consume the traditional
+complete shadowing as an error. Original EBNF bodies have their own director sets and
+option/repetition exits retain distinct decisions. Repetition-body FOLLOW includes
+lookahead for continuation and exit. Generated procedures parse repetitions in
+a loop and build the corresponding recursive rule records in reverse order.
+Generated procedures consume the traditional
 lexer and build compact rule records directly using the shared syntax-tree
 runtime. Strongly nullable predicates other than the start symbol are handled
 by the evaluator without syntax-tree records. Syntax errors terminate parsing

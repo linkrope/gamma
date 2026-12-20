@@ -83,3 +83,52 @@ unittest
     assert(!analysis.isPredicate(grammar.startSymbol));
     assert(!analysis.valid);
 }
+
+@("repetition body sees continuation and exit through nested option")
+unittest
+{
+    import gamma.grammar.hyper.Operator : Operator;
+    import gamma.input.epsilang.fixture : fixture;
+
+    with (fixture)
+    {
+        parse("S <+'ok': result>: { ['a'] 'b' } 'c'. result = 'ok'.").pass;
+        auto grammar = hyperGrammar.grammar;
+        auto repetition = cast(Operator) grammar.ruleOf(grammar.startSymbol).alternatives[0].rhs[0];
+        auto body = repetition.rule.alternatives[0];
+        auto analysis = new Analysis(grammar);
+
+        assert(analysis.valid);
+        assert(analysis.first(repetition).canFind(3));
+        assert(analysis.first(repetition).canFind(4));
+        assert(analysis.follow(repetition) == [5]);
+        assert(analysis.follow(body.rhs[0]) == [4]);
+        assert(analysis.follow(body.rhs[1]).canFind(3));
+        assert(analysis.follow(body.rhs[1]).canFind(4));
+        assert(analysis.follow(body.rhs[1]).canFind(5));
+        assert(analysis.exitDirector(repetition) == [5]);
+    }
+}
+
+@("direct named option retains the implicit exit decision")
+unittest
+{
+    import gamma.grammar.hyper.Operator : directNamedOperator;
+    import gamma.input.epsilang.fixture : fixture;
+
+    with (fixture)
+    {
+        parse("S <+'ok': result>: A 'a'. A: ['a' | 'b']. result = 'ok'.").pass;
+        auto grammar = hyperGrammar.grammar;
+        auto rule = grammar.rules[1];
+        auto operator = rule.directNamedOperator;
+        auto analysis = new Analysis(grammar);
+
+        assert(operator !is null);
+        assert(!analysis.valid);
+        assert(analysis.symbolOf(operator) is rule.lhs.nonterminal);
+        assert(analysis.entryDirector(operator).canFind(3));
+        assert(analysis.entryDirector(operator).canFind(4));
+        assert(analysis.exitDirector(operator).length == 0);
+    }
+}
