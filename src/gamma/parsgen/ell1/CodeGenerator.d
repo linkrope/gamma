@@ -48,6 +48,7 @@ private void writeRule(File output, Nonterminal nonterminal, Analysis analysis)
     auto operator = analysis.operatorOf(nonterminal);
     const repetition = cast(Repetition) operator !is null;
     const option = cast(Option) operator !is null;
+    const exit = operator is null ? null : analysis.exitDirector(operator);
 
     output.writefln!"SyntaxTreeNode parse%s() {"(nonterminal.index);
     if (repetition)
@@ -56,13 +57,9 @@ private void writeRule(File output, Nonterminal nonterminal, Analysis analysis)
         output.writeln("    iterations: while (true) {");
     }
     output.writeln("    const position = S.Pos;\n    SyntaxTreeNode[] children;");
-    if (option)
-    {
-        const exit = analysis.exitDirector(operator);
-        if (exit.length != 0)
-            output.writefln!"    if ([%(%s, %)].canFind(token)) return ruleNode(%s, null, position);"(exit, rule
-                    .alternatives.length + 1);
-    }
+    if (option && exit.length != 0)
+        output.writefln!"    if ([%(%s, %)].canFind(token)) return ruleNode(%s, null, position);"(exit,
+            rule.alternatives.length + 1);
     output.writeln("    switch (token) {");
     foreach (index, alternative; rule.alternatives)
     {
@@ -80,12 +77,8 @@ private void writeRule(File output, Nonterminal nonterminal, Analysis analysis)
         else
             output.writefln!"        return ruleNode(%s, children, position);"(index + 1);
     }
-    if (repetition)
-    {
-        const exit = analysis.exitDirector(operator);
-        if (exit.length != 0)
-            output.writefln!"    case %(%s, %): break iterations;"(exit);
-    }
+    if (repetition && exit.length != 0)
+        output.writefln!"    case %(%s, %): break iterations;"(exit);
     output.writeln("    default: fail();\n    }");
     if (repetition)
     {
