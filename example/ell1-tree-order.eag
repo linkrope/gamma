@@ -1,5 +1,0 @@
-value = 'a' | 'b'.
-result = value value.
-S <+value value1: result>: Value <value> Value <value1>.
-Value <+'a': value>: 'a'.
-Value <+'b': value>: 'b'.

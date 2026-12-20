@@ -43,3 +43,38 @@ unittest
     assert(recovery.synchronization(rule.alternatives[0].rhs[1]) == [0, 3, 4]);
     assert(recovery.synchronization(rule.alternatives[0].rhs[2]) == [0, 4]);
 }
+
+@("lowered repetition recovery sees continuation and exit without following generated recursion")
+unittest
+{
+    import std.range : empty, front;
+
+    TestGrammarBuilder builder;
+
+    with (builder)
+    {
+        rule("S", "_1 x");
+        rule("_1", "_2 b _3 d _1");
+        rule("_1");
+        rule("_2", "a");
+        rule("_2");
+        rule("_3", "c");
+        rule("_3", "e");
+        repetition("_1");
+        option("_2");
+        group("_3");
+    }
+    auto grammar = builder.grammar;
+    auto analysis = new Analysis(grammar);
+    auto recovery = new Recovery(grammar, analysis);
+    auto repetition = grammar.rules[1];
+    auto body = repetition.alternatives.front;
+
+    assert(analysis.valid);
+    assert(recovery.isAnonymous(repetition.lhs.nonterminal));
+    assert(recovery.defaultAlternative(repetition.lhs.nonterminal) is null);
+    assert(recovery.synchronization(body.rhs[3]) == [0, 3, 4, 5, 6]);
+    assert(recovery.synchronization(body.rhs[4]).empty);
+    assert(recovery.expected(repetition.lhs.nonterminal) == [3, 4, 6]);
+    assert(recovery.expected(grammar.rules[2].lhs.nonterminal) == [4, 6]);
+}

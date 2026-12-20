@@ -27,18 +27,6 @@ public abstract class Operator : Node
 
     public abstract void accept(HyperVisitor visitor);
 
-    /** Returns whether this operator has an implicit empty alternative. */
-    public bool hasExit() const
-    {
-        return false;
-    }
-
-    /** Returns whether the operator parses successive body applications. */
-    public bool repeats() const
-    {
-        return false;
-    }
-
     public Params params()
     {
         return this.params_;
