@@ -94,17 +94,20 @@ public bool Test(Settings settings)
 
 public string Generate(Settings settings)
 {
-    info!"ELL(1) writing %s"(eag.BaseName);
+    import std.exception : enforce;
+
+    info!"ELL(1) testing %s"(eag.BaseName);
 
     Init(settings);
     scope (exit)
         Finit;
 
-    if (!GrammarOk)
-        assert(0, "TODO: error handling for parser generator");
+    enforce(GrammarOk);
     ComputeDir;
-    if (Error)
-        assert(0, "TODO: error handling for parser generator");
+    enforce(!Error);
+    if (!Warning)
+        info!"%s grammar is ELL(1)"(eag.BaseName);
+    info!"ELL(1) writing %s"(eag.BaseName);
     ComputeDefaultAlts;
     ComputeSets;
 

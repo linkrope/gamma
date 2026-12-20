@@ -140,7 +140,7 @@ The default evaluation strategy is:
 2. **Single sweep** — create a parse tree, topologically schedule semantic work, then evaluate.
 3. **SOAG** — general fallback, using partitioned visits for complex dependency graphs.
 
-The LL(1) generator computes FIRST/FOLLOW/director sets, rejects incompatible grammars,
+The integrated Epsilon ELL(1) generator for SLAG computes FIRST/FOLLOW/director sets, rejects incompatible grammars,
 creates recovery defaults, and emits parser procedures.
 [ell1gen.d](../src/epsilon/ell1gen.d#L349)
 
@@ -149,7 +149,7 @@ emits `<Start>Lex` directly from the plain hyper grammar.
 EBNF lowering preserves terminal indices.
 EAGBuilder uses those indices for its hyper-terminal table and terminal factors
 while retaining its own compact nonterminal mapping and EBNF rule construction.
-The generated lexer and Epsilon’s LL parser both add three to the terminal index
+The generated lexer and both ELL(1) parsers add three to the terminal index
 because IDs 0–2 are reserved for end of input, unknown token, and separator.
 
 Single-sweep evaluation derives an ordering between RHS factors from variable dependencies.
@@ -161,8 +161,10 @@ creates visit sequences, and optionally performs storage/liveness optimization.
 
 ## Standalone ELL(1) path
 
-The experimental `--standalone-ell1` option selects Gamma’s predictive parser
-for grammars with Single-Sweep or SOAG.
+Gamma’s predictive parser is selected whenever Single-Sweep or SOAG is selected,
+including default evaluator fallback, unless `--lalr` is requested. SLAG retains its
+integrated Epsilon parser. Each selected ELL(1) path performs director-set analysis
+once. Gamma builds syntax trees directly without Epsilon’s synthetic-affix transformation.
 Analysis uses the original grammar objects and assigns overlapping lookahead
 tokens to earlier alternatives, warning about partial shadowing and reporting
 complete shadowing as an error. Original EBNF bodies have their own director sets and
