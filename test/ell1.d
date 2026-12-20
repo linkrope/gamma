@@ -12,3 +12,51 @@ unittest
             .shouldFailWith("left recursion");
     }
 }
+
+static foreach (evaluator; evaluators[1 .. $])
+{
+    @("standalone ELL1 parses BNF with " ~ evaluator.name)
+    unittest
+    {
+        with (sandbox)
+        {
+            run!"%s --standalone-ell1 %s --space %s --output-directory %s"(
+                gamma, evaluator.arguments, buildPath("example", "bnf", "ab.eag"), directory)
+                .shouldPassWith(evaluator.successMessage);
+            run!"cd %s && echo a a b b | %s"(directory, dotSlash("S"))
+                .shouldPassWith("^1 1 $");
+            run!"cd %s && echo b a | %s"(directory, dotSlash("S"))
+                .shouldFailWith("syntax error");
+        }
+    }
+}
+
+@("standalone ELL1 handles empty start with evaluator")
+unittest
+{
+    with (sandbox)
+    {
+        run!"%s --standalone-ell1 --sweep %s --output-directory %s"(
+            gamma, buildPath("example", "hello-world.eag"), directory).shouldPass;
+        run!"cd %s && echo | %s"(directory, dotSlash("S"))
+            .shouldPassWith("^Hello World!$");
+    }
+}
+
+static foreach (evaluator; evaluators[1 .. $])
+{
+    @("standalone ELL1 retains predicate evaluation with " ~ evaluator.name)
+    unittest
+    {
+        with (sandbox)
+        {
+            run!"%s --standalone-ell1 %s %s --output-directory %s"(
+                gamma, evaluator.arguments, buildPath("example", "predicate-order.eag"), directory)
+                .shouldPass;
+            run!"cd %s && echo a a | %s"(directory, dotSlash("PredicateOrder"))
+                .shouldPassWith("^a$");
+            run!"cd %s && echo a b | %s"(directory, dotSlash("PredicateOrder"))
+                .shouldFail;
+        }
+    }
+}
