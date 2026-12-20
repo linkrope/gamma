@@ -95,6 +95,7 @@ unittest
         parse("S <+'ok': result>: { ['a'] 'b' } 'c'. result = 'ok'.").pass;
         auto grammar = hyperGrammar.grammar;
         auto repetition = cast(Operator) grammar.ruleOf(grammar.startSymbol).alternatives[0].rhs[0];
+        assert(repetition !is null);
         auto body = repetition.rule.alternatives[0];
         auto analysis = new Analysis(grammar);
 
@@ -170,7 +171,11 @@ unittest
         auto repetition = cast(Operator) word.alternatives[0].rhs[1];
 
         assert(analysis.valid);
-        assert(analysis.isLexicalTail(cast(Nonterminal) analysis.symbolOf(repetition)));
+        assert(repetition !is null);
+        auto nonterminal = cast(Nonterminal) analysis.symbolOf(repetition);
+
+        assert(nonterminal !is null);
+        assert(analysis.isLexicalTail(nonterminal));
         assert(analysis.exitDirector(repetition) == [2]);
         auto ignored = new Analysis(grammar, null, Yes.ignoreRegularMarks);
         assert(!ignored.valid);

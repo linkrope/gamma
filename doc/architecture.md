@@ -171,6 +171,9 @@ complete shadowing as an error. Original EBNF bodies have their own director set
 option/repetition exits retain distinct decisions. Repetition-body FOLLOW includes
 lookahead for continuation and exit. Generated procedures parse repetitions in
 a loop and build the corresponding recursive rule records in reverse order.
+Only reachable, productive nonterminals require parser procedures. Calls to
+nonproductive nonterminals produce the legacy runtime error. Operator entry
+decisions use FIRST, and a repetition stops when its body consumes no input.
 Lexical analysis classifies starred nonterminals and their subtokens, propagates
 separator lookahead at syntax-to-lexical boundaries, and preserves greedy option
 and repetition decisions at lexical tails. The `-p` option disables regular-token

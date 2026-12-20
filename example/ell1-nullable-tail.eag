@@ -1,0 +1,3 @@
+result = 'ok'.
+S <+'ok': result>: Word 'a'.
+Word*: 'b' { ['a'] }.

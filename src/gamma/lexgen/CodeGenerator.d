@@ -11,6 +11,7 @@ import std.utf : byCodeUnit;
 public string generateLexer(HyperGrammar grammar, string outputDirectory)
 in (grammar.grammar.isPlain)
 {
+    import gamma.lexgen.Token : firstUserToken;
     import gamma.output.FixWriter : includeFix;
     import io : Input;
     import log : info;
@@ -19,8 +20,6 @@ in (grammar.grammar.isPlain)
     import std.path : buildPath;
     import std.stdio : File;
 
-    // The LL parser reserves 0, 1, and 2 for end of input, unknown token, and separator.
-    enum firstUserToken = 3;
     enum predefinedTokenWidth = 8;
     enum fixName = "lexgen.fix.d";
     const compilerName = grammar.startSymbol.toString;

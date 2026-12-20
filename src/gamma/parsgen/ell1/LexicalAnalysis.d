@@ -30,6 +30,7 @@ package final class LexicalAnalysis
         this.bodyByNonterminal = bodyByNonterminal;
         this.symbolOf = symbolOf;
         this.isPredicate = isPredicate;
+
         auto starred = grammar.starredNonterminals;
 
         foreach (nonterminal; starred.byKey)
@@ -82,6 +83,7 @@ package final class LexicalAnalysis
     private void pruneNonTailCalls(Alternative alternative)
     {
         bool atTail = true;
+
         foreach_reverse (node; alternative.rhs)
         {
             auto child = cast(Nonterminal) this.symbolOf(node);
