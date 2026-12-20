@@ -3,10 +3,18 @@ module $;
 import S = $Lex;
 import Eval = $Eval;
 import gamma.runtime.SyntaxTree : SyntaxTreeNode, reset, root, positions, tree, ruleNode, setRoot;
-import io : Input, read;
+import io : Input, Position, read;
+import std.algorithm : canFind;
 import log : error;
 
 private int token;
+
+private struct RepetitionFrame
+{
+    size_t alternative;
+    SyntaxTreeNode[] children;
+    Position position;
+}
 
 private noreturn fail()
 {

@@ -60,3 +60,41 @@ static foreach (evaluator; evaluators[1 .. $])
         }
     }
 }
+
+static foreach (evaluator; evaluators[1 .. $])
+{
+    @("standalone ELL1 EBNF rule applications with " ~ evaluator.name)
+    unittest
+    {
+        with (sandbox)
+        {
+            run!"%s --standalone-ell1 %s --space %s --output-directory %s"(
+                gamma, evaluator.arguments, buildPath("example", "ebnf.eag"), directory)
+                .shouldPass;
+            run!"cd %s && echo 'a,,' | %s"(directory, dotSlash("S"))
+                .shouldPassWith(evaluator.name == "SOAG" ? "^0$" : "^a , , $");
+            run!"cd %s && echo 'b,a,b' | %s"(directory, dotSlash("S"))
+                .shouldPassWith(evaluator.name == "SOAG" ? "^0$" : "^b , a , b $");
+            run!"cd %s && echo 'a,b,a b b a' | %s"(directory, dotSlash("S"))
+                .shouldPassWith(evaluator.name == "SOAG" ? "^0$" : "^a , b , a b b a $");
+        }
+    }
+}
+
+static foreach (evaluator; evaluators[1 .. $])
+{
+    @("standalone ELL1 nested repetition and groups with " ~ evaluator.name)
+    unittest
+    {
+        with (sandbox)
+        {
+            run!"%s --standalone-ell1 %s --space %s --output-directory %s"(
+                gamma, evaluator.arguments, buildPath("example", "ebnf-nested.eag"), directory)
+                .shouldPass;
+            run!"cd %s && echo 'x' | %s"(directory, dotSlash("S")).shouldPassWith("^ok $");
+            run!"cd %s && echo 'a b c d x' | %s"(directory, dotSlash("S")).shouldPassWith("^ok $");
+            run!"cd %s && echo 'b e d a b c d x' | %s"(directory, dotSlash("S")).shouldPassWith("^ok $");
+            run!"cd %s && echo 'a b c x' | %s"(directory, dotSlash("S")).shouldFailWith("syntax error");
+        }
+    }
+}

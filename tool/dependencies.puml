@@ -40,6 +40,8 @@ package gamma {
     gamma.lexgen.lalr1 ..> gamma.parsgen.lalr1
     gamma.lexgen.lalr1 ..> gamma.runtime.lr
     gamma.parsgen.ell1 ..> gamma.grammar
+    gamma.parsgen.ell1 ..> gamma.grammar.hyper
+    gamma.parsgen.ell1 ..[#red]> gamma.input.epsilang
     gamma.parsgen.ell1 ..> gamma.output
     gamma.parsgen.ell1 ..> gamma.util
     gamma.parsgen.lalr1 ..> gamma.runtime.lr

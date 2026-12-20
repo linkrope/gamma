@@ -260,9 +260,9 @@ private string generateELL1Parser(HyperGrammar hyperGrammar, const Arguments arg
 
     if (!arguments.standaloneEll1)
         return ELL1Gen.GenerateParser(settings);
-    enforce(hyperGrammar.grammar.isPlain && hyperGrammar.starredNonterminals.empty,
-        "standalone ELL(1) currently supports plain grammars without starred nonterminals");
-    auto analysis = new Analysis(hyperGrammar.grammar);
+    enforce(hyperGrammar.starredNonterminals.empty,
+        "standalone ELL(1) currently supports grammars without starred nonterminals");
+    auto analysis = new Analysis(hyperGrammar.grammar, hyperGrammar.plainHyperGrammar.grammar);
     enforce(analysis.valid);
     return generateParser(hyperGrammar.grammar, analysis, settings.outputDirectory, epsilonEAG.hyperArityMask);
 }

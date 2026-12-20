@@ -3,16 +3,21 @@ module gamma.parsgen.ell1.Analysis;
 import gamma.grammar.Alternative : Alternative;
 import gamma.grammar.Grammar : Grammar;
 import gamma.grammar.GrammarProperties : GrammarProperties;
+import gamma.grammar.hyper.EBNFConverter : convert;
+import gamma.grammar.hyper.Operator : directNamedOperator, Operator;
+import gamma.grammar.hyper.Option : Option;
+import gamma.grammar.hyper.Repetition : Repetition;
 import gamma.grammar.Node : Node;
 import gamma.grammar.Nonterminal : Nonterminal;
+import gamma.grammar.Rule : Rule;
 import gamma.grammar.Symbol : Symbol;
 import gamma.grammar.SymbolNode : SymbolNode;
 import gamma.grammar.Terminal : Terminal;
-import gamma.util.Position : markError;
+import gamma.util.Position : markError, Position;
 import std.algorithm : canFind;
 
 /** Predictive decisions keyed by the original grammar objects. */
-public class Analysis
+public final class Analysis
 {
     private Grammar grammar;
     private GrammarProperties properties;
@@ -20,13 +25,18 @@ public class Analysis
     private int[][Nonterminal] followByNonterminal;
     private int[][Alternative] directorByAlternative;
     private int[][Node] followByOccurrence;
+    private Rule[Nonterminal] bodyByNonterminal;
+    private Operator[Nonterminal] operatorByNonterminal;
+    private Nonterminal[Operator] nonterminalByOperator;
+    private int[][Operator] exitByOperator;
     private bool valid_ = true;
 
-    public this(Grammar grammar)
-    in (grammar.isPlain)
+    public this(Grammar grammar, Grammar plainGrammar = null)
     {
         this.grammar = grammar;
-        this.properties = new GrammarProperties(grammar, grammar.starredNonterminals);
+        if (plainGrammar is null)
+            plainGrammar = grammar.isPlain ? grammar : grammar.convert;
+        this.properties = new GrammarProperties(plainGrammar, grammar.starredNonterminals);
         foreach (terminal; grammar.terminals)
             this.firstBySymbol[terminal] = [cast(int) terminal.index + 3];
         foreach (nonterminal; grammar.nonterminals)
@@ -34,11 +44,20 @@ public class Analysis
             this.firstBySymbol[nonterminal] = null;
             this.followByNonterminal[nonterminal] = null;
         }
+        foreach (rule; grammar.rules)
+            collect(rule, rule.lhs.nonterminal);
         computeFirst;
         computeFollow;
         computeOccurrenceFollow;
         checkLeftRecursion;
         computeDirectors;
+        foreach (rule; grammar.rules)
+            if (auto operator = rule.directNamedOperator)
+            {
+                auto tokens = entryDirector(operator);
+                cast(void) merge(tokens, exitDirector(operator));
+                this.directorByAlternative[rule.alternatives[0]] = tokens;
+            }
     }
 
     public bool valid() const
@@ -58,9 +77,7 @@ public class Analysis
 
     public int[] first(Node node)
     {
-        auto occurrence = cast(SymbolNode) node;
-        assert(occurrence !is null);
-        return first(occurrence.symbol);
+        return first(symbolOf(node));
     }
 
     public int[] first(Alternative alternative)
@@ -83,13 +100,68 @@ public class Analysis
         return this.directorByAlternative.get(alternative, null).dup;
     }
 
+    /** Returns the effective nonterminal of an original operator occurrence. */
+    public Symbol symbolOf(Node node)
+    {
+        if (auto operator = cast(Operator) node)
+            return this.nonterminalByOperator[operator];
+
+        auto occurrence = cast(SymbolNode) node;
+
+        assert(occurrence !is null);
+        return occurrence.symbol;
+    }
+
+    /** Returns the original body emitted for the given effective nonterminal. */
+    public Rule body(Nonterminal nonterminal)
+    {
+        return this.bodyByNonterminal.get(nonterminal, null);
+    }
+
+    public Operator operatorOf(Nonterminal nonterminal)
+    {
+        return this.operatorByNonterminal.get(nonterminal, null);
+    }
+
+    public int[] exitDirector(Operator operator)
+    {
+        return this.exitByOperator.get(operator, null).dup;
+    }
+
+    public int[] entryDirector(Operator operator)
+    {
+        int[] tokens = null;
+        foreach (alternative; operator.rule.alternatives)
+            cast(void) merge(tokens, director(alternative));
+        return tokens;
+    }
+
+    private void collect(Rule rule, Nonterminal nonterminal)
+    {
+        if (auto operator = rule.directNamedOperator)
+        {
+            collectOperator(operator, nonterminal);
+            return;
+        }
+        this.bodyByNonterminal[nonterminal] = rule;
+        foreach (alternative; rule.alternatives)
+            foreach (node; alternative.rhs)
+                if (auto operator = cast(Operator) node)
+                    collectOperator(operator, operator.rule.lhs.nonterminal);
+    }
+
+    private void collectOperator(Operator operator, Nonterminal nonterminal)
+    {
+        this.operatorByNonterminal[nonterminal] = operator;
+        this.nonterminalByOperator[operator] = nonterminal;
+        collect(operator.rule, nonterminal);
+    }
+
     private bool nullable(Node[] nodes)
     {
         foreach (node; nodes)
         {
-            auto occurrence = cast(SymbolNode) node;
-            assert(occurrence !is null);
-            if (!this.properties.isNullable(occurrence.symbol))
+            if (!this.properties.isNullable(symbolOf(node)))
                 return false;
         }
         return true;
@@ -100,10 +172,8 @@ public class Analysis
         int[] tokens = null;
         foreach (node; nodes)
         {
-            auto occurrence = cast(SymbolNode) node;
-            assert(occurrence !is null);
-            cast(void) merge(tokens, first(occurrence.symbol));
-            if (!this.properties.isNullable(occurrence.symbol))
+            cast(void) merge(tokens, first(node));
+            if (!this.properties.isNullable(symbolOf(node)))
                 break;
         }
         return tokens;
@@ -115,9 +185,9 @@ public class Analysis
         while (changed)
         {
             changed = false;
-            foreach (rule; this.grammar.rules)
+            foreach (nonterminal, rule; this.bodyByNonterminal)
                 foreach (alternative; rule.alternatives)
-                    changed |= merge(this.firstBySymbol[rule.lhs.nonterminal], first(alternative));
+                    changed |= merge(this.firstBySymbol[nonterminal], first(alternative));
         }
     }
 
@@ -128,53 +198,57 @@ public class Analysis
         while (changed)
         {
             changed = false;
-            foreach (rule; this.grammar.rules)
+            foreach (nonterminal, rule; this.bodyByNonterminal)
                 foreach (alternative; rule.alternatives)
-                    changed |= propagateFollow(alternative);
+                    changed |= propagateFollow(nonterminal, alternative);
         }
     }
 
     private void computeOccurrenceFollow()
     {
-        foreach (rule; this.grammar.rules)
+        foreach (nonterminal, rule; this.bodyByNonterminal)
             foreach (alternative; rule.alternatives)
                 foreach (nodeIndex, occurrence; alternative.rhs)
-                    this.followByOccurrence[occurrence] = followAfter(alternative, nodeIndex);
+                    this.followByOccurrence[occurrence] = followAfter(nonterminal, alternative, nodeIndex);
+        foreach (operator, nonterminal; this.nonterminalByOperator)
+            if (operator !in this.followByOccurrence)
+                this.followByOccurrence[operator] = follow(nonterminal);
     }
 
-    private bool propagateFollow(Alternative alternative)
+    private bool propagateFollow(Nonterminal lhs, Alternative alternative)
     {
         bool changed = false;
         foreach (index, node; alternative.rhs)
         {
-            auto occurrence = cast(SymbolNode) node;
-            assert(occurrence !is null);
-            auto nonterminal = cast(Nonterminal) occurrence.symbol;
+            auto nonterminal = cast(Nonterminal) symbolOf(node);
             if (nonterminal is null || isPredicate(nonterminal))
                 continue;
-            changed |= merge(this.followByNonterminal[nonterminal], followAfter(alternative, index));
+            changed |= merge(this.followByNonterminal[nonterminal], followAfter(lhs, alternative, index));
         }
         return changed;
     }
 
-    private int[] followAfter(Alternative alternative, size_t nodeIndex)
+    private int[] followAfter(Nonterminal lhs, Alternative alternative, size_t nodeIndex)
     {
         auto suffix = alternative.rhs[nodeIndex + 1 .. $];
         auto tokens = firstOf(suffix);
         if (nullable(suffix))
-            cast(void) merge(tokens, follow(alternative.lhs.nonterminal));
+        {
+            cast(void) merge(tokens, follow(lhs));
+            if (cast(Repetition) operatorOf(lhs))
+                cast(void) merge(tokens, first(lhs));
+        }
         return tokens;
     }
 
     private void checkLeftRecursion()
     {
         Nonterminal[][Nonterminal] leftCorners;
-        foreach (rule; this.grammar.rules)
+        foreach (nonterminal, rule; this.bodyByNonterminal)
             foreach (alternative; rule.alternatives)
-                leftCorners[rule.lhs.nonterminal] ~= leftCornersOf(alternative);
-        foreach (rule; this.grammar.rules)
+                leftCorners[nonterminal] ~= leftCornersOf(alternative);
+        foreach (nonterminal, rule; this.bodyByNonterminal)
         {
-            auto nonterminal = rule.lhs.nonterminal;
             Nonterminal[] pending = leftCorners.get(nonterminal, null).dup;
             Nonterminal[] visited = null;
             for (size_t index = 0; index < pending.length; ++index)
@@ -200,12 +274,10 @@ public class Analysis
         Nonterminal[] result = null;
         foreach (node; alternative.rhs)
         {
-            auto occurrence = cast(SymbolNode) node;
-            assert(occurrence !is null);
-            auto nonterminal = cast(Nonterminal) occurrence.symbol;
+            auto nonterminal = cast(Nonterminal) symbolOf(node);
             if (nonterminal !is null && !isPredicate(nonterminal))
                 result ~= nonterminal;
-            if (!this.properties.isNullable(occurrence.symbol))
+            if (!this.properties.isNullable(symbolOf(node)))
                 break;
         }
         return result;
@@ -215,23 +287,39 @@ public class Analysis
      * fewer lookaheads warns; an entirely shadowed alternative is an error. */
     private void computeDirectors()
     {
-        foreach (rule; this.grammar.rules)
+        foreach (nonterminal, rule; this.bodyByNonterminal)
         {
-            if (isPredicate(rule.lhs.nonterminal))
+            if (isPredicate(nonterminal))
                 continue;
             int[] used = null;
             foreach (alternative; rule.alternatives)
-                assignDirector(alternative, used);
+                assignDirector(nonterminal, alternative, used);
+            auto operator = operatorOf(nonterminal);
+            if (cast(Option) operator || cast(Repetition) operator)
+                this.exitByOperator[operator] = assignTokens(follow(nonterminal), used, operator.position);
         }
     }
 
-    private void assignDirector(Alternative alternative, ref int[] used)
+    private void assignDirector(Nonterminal nonterminal, Alternative alternative, ref int[] used)
+    {
+        auto tokens = first(alternative);
+        if (nullable(alternative.rhs))
+        {
+            cast(void) merge(tokens, follow(nonterminal));
+            if (cast(Repetition) operatorOf(nonterminal))
+            {
+                alternative.position.markError("nullable repetition body");
+                this.valid_ = false;
+                cast(void) merge(tokens, first(nonterminal));
+            }
+        }
+        this.directorByAlternative[alternative] = assignTokens(tokens, used, alternative.position);
+    }
+
+    private int[] assignTokens(int[] tokens, ref int[] used, Position position)
     {
         import log : warn;
 
-        auto tokens = first(alternative);
-        if (nullable(alternative.rhs))
-            cast(void) merge(tokens, follow(alternative.lhs.nonterminal));
         int[] remaining = null;
         foreach (token; tokens)
             if (!used.canFind(token))
@@ -240,14 +328,14 @@ public class Analysis
         {
             if (remaining.length == 0)
             {
-                alternative.position.markError("alternative completely shadowed");
+                position.markError("alternative completely shadowed");
                 this.valid_ = false;
             }
             else
-                warn!"alternative partially shadowed\n%s"(alternative.position);
+                warn!"alternative partially shadowed\n%s"(position);
         }
-        this.directorByAlternative[alternative] = remaining;
         cast(void) merge(used, tokens);
+        return remaining;
     }
 }
 
