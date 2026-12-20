@@ -344,7 +344,7 @@ void build(const string outputDirectory, const string[] fileNames, const Argumen
 
     string[] args;
 
-    if (arguments.dub || arguments.lalr)
+    if (arguments.dub)
     {
         args = ["dub", "build"];
     }
@@ -360,6 +360,12 @@ void build(const string outputDirectory, const string[] fileNames, const Argumen
             ~ absolutePath("src/io.d")
             ~ absolutePath("src/log.d")
             ~ absolutePath("src/epsilon/soag/listacks.d")
+            ~ absolutePath("src/gamma/runtime/Lexer.d")
+            ~ absolutePath("src/gamma/runtime/SyntaxTree.d")
+            ~ absolutePath("src/gamma/runtime/lr/LR1Lexer.d")
+            ~ absolutePath("src/gamma/runtime/lr/LR1Parser.d")
+            ~ absolutePath("src/gamma/runtime/lr/LR1ParserTables.d")
+            ~ absolutePath("src/gamma/runtime/lr/SyntaxTreeLexer.d")
             ~ format!"-of=%s"(buildPath(targetPath, name.executableName));
         // dfmt on
     }
