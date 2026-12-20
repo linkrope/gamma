@@ -25,6 +25,7 @@ private void warnOperatorsIn(Grammar grammar, Analysis analysis, Rule rule, cons
 
     if (conditional && !possible.empty)
         warnDecision(rule, possible, entry, analysis.follow(nonterminal));
+
     const singleAlternativeLookahead = conditional ? entry : possible;
 
     foreach (alternative; alternatives)
