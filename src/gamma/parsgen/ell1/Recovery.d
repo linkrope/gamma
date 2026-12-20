@@ -3,13 +3,13 @@ module gamma.parsgen.ell1.Recovery;
 import gamma.grammar.Alternative : Alternative;
 import gamma.grammar.Grammar : Grammar;
 import gamma.grammar.hyper.AnonymousNonterminal : AnonymousNonterminal;
-import gamma.grammar.hyper.Option : Option;
-import gamma.grammar.hyper.Repetition : Repetition;
 import gamma.grammar.Node : Node;
 import gamma.grammar.Nonterminal : Nonterminal;
 import gamma.grammar.Terminal : Terminal;
+import gamma.lexgen.Token : endToken, separatorToken;
 import gamma.parsgen.ell1.Analysis : Analysis;
-import std.algorithm : canFind;
+import gamma.parsgen.ell1.TokenSet : unionTokens;
+import std.range : empty;
 
 /** Computes synchronization sets and terminating default alternatives. */
 public final class Recovery
@@ -24,8 +24,8 @@ public final class Recovery
     {
         this.analysis = analysis;
         foreach (nonterminal; grammar.nonterminals)
-            if (!isAnonymous(nonterminal) && analysis.body(nonterminal) !is null && !analysis.isPredicate(nonterminal))
-                computeSets(nonterminal, nonterminal == grammar.startSymbol ? [0] : null, null);
+            if (!isAnonymous(nonterminal) && analysis.isGenerated(nonterminal))
+                computeSets(nonterminal, nonterminal == grammar.startSymbol ? [endToken] : null, null);
         computeDefaults(grammar);
     }
 
@@ -34,22 +34,22 @@ public final class Recovery
         return cast(AnonymousNonterminal) nonterminal !is null;
     }
 
-    public int[] synchronization(Node occurrence)
+    public int[] synchronization(Node occurrence) const
     {
         return this.recoveryByOccurrence.get(occurrence, null).dup;
     }
 
-    public int[] synchronization(Nonterminal nonterminal)
+    public int[] synchronization(Nonterminal nonterminal) const
     {
         return this.recoveryByNonterminal.get(nonterminal, null).dup;
     }
 
-    public int[] expected(Nonterminal nonterminal)
+    public int[] expected(Nonterminal nonterminal) const
     {
         return this.expectedByNonterminal.get(nonterminal, null).dup;
     }
 
-    public Alternative defaultAlternative(Nonterminal nonterminal)
+    public const(Alternative) defaultAlternative(Nonterminal nonterminal) const
     {
         return this.defaultByNonterminal.get(nonterminal, null);
     }
@@ -58,13 +58,14 @@ public final class Recovery
     {
         auto operator = this.analysis.operatorOf(nonterminal);
 
-        return cast(Option) operator !is null || cast(Repetition) operator !is null;
+        return operator !is null && operator.hasExit;
     }
 
     private int[] computeSets(Nonterminal nonterminal, int[] local, int[] initialFollow)
     {
         const first = this.analysis.first(nonterminal);
-        const repetition = cast(Repetition) this.analysis.operatorOf(nonterminal) !is null;
+        const repetition = this.analysis.operatorOf(nonterminal) !is null && this.analysis.operatorOf(nonterminal)
+            .repeats;
 
         foreach (alternative; this.analysis.body(nonterminal).alternatives)
             computeAlternativeSets(nonterminal, alternative, local, repetition ? first : null);
@@ -91,9 +92,9 @@ public final class Recovery
                 tokens = unionTokens(tokens, this.analysis.first(symbol));
             else if (isAnonymous(child))
                 tokens = computeSets(child, tokens, this.analysis.crossesLexicalBoundary(nonterminal, symbol)
-                        ? unionTokens(following, [2]) : following);
+                        ? unionTokens(following, [separatorToken]) : following);
             else if (this.analysis.crossesLexicalBoundary(nonterminal, symbol))
-                tokens = unionTokens(tokens, [2]);
+                tokens = unionTokens(tokens, [separatorToken]);
             this.recoveryByOccurrence[occurrence] = tokens;
             tokens = unionTokens(tokens, this.analysis.first(symbol));
             if (!this.analysis.isNullable(symbol))
@@ -110,65 +111,68 @@ public final class Recovery
         size_t remainingDependencies;
     }
 
-    private void computeDefaults(Grammar grammar)
+    private struct DefaultCandidates
     {
         Candidate[] candidates;
         size_t[][Nonterminal] dependents;
         size_t[] ready;
         size_t[Nonterminal] slotByNonterminal;
+    }
+
+    private void computeDefaults(Grammar grammar)
+    {
+        DefaultCandidates work = DefaultCandidates();
 
         foreach (nonterminal; grammar.nonterminals)
             if (requiresDefault(nonterminal))
-                registerCandidates(nonterminal, candidates, dependents, ready, slotByNonterminal);
-        while (ready.length != 0)
+                registerCandidates(nonterminal, work);
+        while (!work.ready.empty)
         {
-            const slot = preferredSlot(ready, candidates);
-            auto selected = candidates[ready[slot]];
-            const last = ready[$ - 1];
+            const slot = preferredSlot(work.ready, work.candidates);
+            auto selected = work.candidates[work.ready[slot]];
+            const last = work.ready[$ - 1];
 
-            ready[slot] = last;
-            slotByNonterminal[candidates[last].nonterminal] = slot;
-            ready.length--;
-            slotByNonterminal.remove(selected.nonterminal);
+            work.ready[slot] = last;
+            work.slotByNonterminal[work.candidates[last].nonterminal] = slot;
+            work.ready.length--;
+            work.slotByNonterminal.remove(selected.nonterminal);
             this.defaultByNonterminal[selected.nonterminal] = selected.alternative;
-            foreach_reverse (dependent; dependents.get(selected.nonterminal, null))
-                if (--candidates[dependent].remainingDependencies == 0)
-                    markReady(dependent, candidates, ready, slotByNonterminal);
+            foreach_reverse (dependent; work.dependents.get(selected.nonterminal, null))
+                if (--work.candidates[dependent].remainingDependencies == 0)
+                    markReady(dependent, work);
         }
     }
 
-    private void registerCandidates(Nonterminal nonterminal, ref Candidate[] candidates,
-        ref size_t[][Nonterminal] dependents, ref size_t[] ready, ref size_t[Nonterminal] slotByNonterminal)
+    private void registerCandidates(Nonterminal nonterminal, ref DefaultCandidates work)
     {
         foreach (priority, alternative; this.analysis.body(nonterminal).alternatives)
         {
             auto dependencies = dependenciesOf(alternative);
-            const candidateIndex = candidates.length;
+            const candidateIndex = work.candidates.length;
 
-            candidates ~= Candidate(nonterminal, alternative, priority, dependencies.length);
+            work.candidates ~= Candidate(nonterminal, alternative, priority, dependencies.length);
             foreach (dependency; dependencies)
-                dependents[dependency] ~= candidateIndex;
-            if (dependencies.length == 0)
-                markReady(candidateIndex, candidates, ready, slotByNonterminal);
+                work.dependents[dependency] ~= candidateIndex;
+            if (dependencies.empty)
+                markReady(candidateIndex, work);
         }
     }
 
-    private void markReady(size_t candidateIndex, Candidate[] candidates, ref size_t[] ready,
-        ref size_t[Nonterminal] slotByNonterminal)
+    private void markReady(size_t candidateIndex, ref DefaultCandidates work)
     {
-        auto candidate = candidates[candidateIndex];
+        auto candidate = work.candidates[candidateIndex];
 
         if (candidate.nonterminal in this.defaultByNonterminal)
             return;
-        if (auto slot = candidate.nonterminal in slotByNonterminal)
+        if (auto slot = candidate.nonterminal in work.slotByNonterminal)
         {
-            if (candidate.priority < candidates[ready[*slot]].priority)
-                ready[*slot] = candidateIndex;
+            if (candidate.priority < work.candidates[work.ready[*slot]].priority)
+                work.ready[*slot] = candidateIndex;
         }
         else
         {
-            slotByNonterminal[candidate.nonterminal] = ready.length;
-            ready ~= candidateIndex;
+            work.slotByNonterminal[candidate.nonterminal] = work.ready.length;
+            work.ready ~= candidateIndex;
         }
     }
 
@@ -188,7 +192,7 @@ public final class Recovery
 
     private Nonterminal[] dependenciesOf(Alternative alternative)
     {
-        Nonterminal[] dependencies;
+        Nonterminal[] dependencies = null;
 
         foreach (occurrence; alternative.rhs)
             if (auto nonterminal = cast(Nonterminal) this.analysis.symbolOf(occurrence))
@@ -199,21 +203,8 @@ public final class Recovery
 
     private bool requiresDefault(Nonterminal nonterminal)
     {
-        return this.analysis.body(nonterminal) !is null && !this.analysis.isPredicate(nonterminal)
+        return this.analysis.isGenerated(nonterminal)
             && !canExit(nonterminal);
     }
 
-}
-
-private int[] unionTokens(const int[] lhs, const int[] rhs)
-{
-    import std.algorithm : sort;
-
-    auto tokens = lhs.dup;
-
-    foreach (token; rhs)
-        if (!tokens.canFind(token))
-            tokens ~= token;
-    tokens.sort;
-    return tokens;
 }

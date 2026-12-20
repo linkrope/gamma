@@ -188,3 +188,87 @@ unittest
         run!"cd %s && echo b c c | %s"(directory, dotSlash("S")).shouldPassWith("^0$");
     }
 }
+
+@("standalone compiler handles help and multiple input files")
+unittest
+{
+    with (sandbox)
+    {
+        run!"%s --sweep %s --output-directory %s"(
+            gamma, buildPath("example", "hello-world.eag"), directory).shouldPass;
+        run!"cd %s && %s --help"(directory, dotSlash("S")).shouldPassWith("Usage:", "Compile each file");
+        run!"cd %s && %s --unknown"(directory, dotSlash("S")).shouldFailWith("Unrecognized option");
+        run!"cd %s && touch first second && %s first second"(directory, dotSlash("S"))
+            .shouldPassWith("Hello World![\\s\\S]*Hello World!");
+    }
+}
+
+@("standalone compiler rejects a call to a nonproductive nonterminal")
+unittest
+{
+    with (sandbox)
+    {
+        run!"%s --sweep %s --output-directory %s"(
+            gamma, buildPath("example", "ell1-nonproductive.eag"), directory).shouldPass;
+        run!"cd %s && echo a | %s"(directory, dotSlash("S")).shouldPassWith("^ok$");
+        run!"cd %s && echo b | %s"(directory, dotSlash("S"))
+            .shouldFailWith("runtime error: call of nonproductive nonterminal");
+    }
+}
+
+@("standalone compiler diagnoses a nullable lexical-tail repetition that includes separator lookahead")
+unittest
+{
+    with (sandbox)
+    {
+        run!"%s --sweep --space %s --output-directory %s"(
+            gamma, buildPath("example", "ell1-nullable-tail.eag"), directory)
+            .shouldFailWith("alternative completely shadowed");
+    }
+}
+
+@("standalone compiler warns about shadowed optional and repeated bodies")
+unittest
+{
+    with (sandbox)
+    {
+        run!"%s --sweep %s --output-directory %s"(
+            gamma, buildPath("example", "ell1-dead-operators.eag"), directory)
+            .shouldPassWith("dead brackets", "dead braces", "useless brackets");
+        run!"cd %s && echo b | %s"(directory, dotSlash("S")).shouldPassWith("^ok$");
+        run!"cd %s && echo c | %s"(directory, dotSlash("S")).shouldPassWith("^ok$");
+    }
+}
+
+static foreach (evaluator; evaluators[1 .. $])
+{
+    @("standalone ELL1 preserves syntax tree child order and alternative numbers with " ~ evaluator.name)
+    unittest
+    {
+        with (sandbox)
+        {
+            run!"%s %s %s --output-directory %s"(
+                gamma, evaluator.arguments, buildPath("example", "ell1-tree-order.eag"), directory).shouldPass;
+            run!"cd %s && echo 'a b' | %s"(directory, dotSlash("S")).shouldPassWith(`^a
+b$`);
+            run!"cd %s && echo 'b a' | %s"(directory, dotSlash("S")).shouldPassWith(`^b
+a$`);
+        }
+    }
+
+    @("standalone ELL1 preserves evaluator positions with " ~ evaluator.name)
+    unittest
+    {
+        import std.file : write;
+
+        with (sandbox)
+        {
+            write(buildPath(directory, "input"), "a\nb\n");
+            run!"%s %s %s --output-directory %s"(
+                gamma, evaluator.arguments, buildPath("example", "predicate-order.eag"), directory).shouldPass;
+            run!"cd %s && %s input"(directory, dotSlash("PredicateOrder"))
+                .shouldFailWith(evaluator.name == "SOAG" ? `error: predicate Matches failed\ninput:1:1 a`
+                        : `error: predicate 'Matches' failed\ninput:1:1 a`);
+        }
+    }
+}

@@ -37,7 +37,7 @@ private void recover(const int[] expected, const int[] synchronization)
     ++errorCount;
     const items = expected.dup.sort.map!(value => S.Repr(value)).array;
     error!"syntax error, expected: %-(%s, %)\n%s"(items, S.Pos);
-    while (token != 0 && !synchronization.canFind(token)
+    while (token != S.eot && !synchronization.canFind(token)
         && !recoveryStack.any!(tokens => tokens.canFind(token)))
         S.Get(token);
     trace!"restart point\n%s"(S.Pos);
@@ -56,28 +56,19 @@ private void consume(int expected, const int[] synchronization)
         trace!"symbol inserted: %s\n%s"(S.Repr(expected), S.Pos);
 }
 
-int main(string[] args)
+private int compile(Input input, bool info, bool write)
 {
     import core.stdc.stdlib : EXIT_FAILURE;
-    import log : Level, levels;
-    import std.getopt : getopt;
-    import std.stdio : stdin;
 
-    bool info;
-    bool verbose;
-    bool write;
-
-    getopt(args, "info|i", &info, "verbose|v", &verbose, "write|w", &write);
-    if (verbose)
-        levels |= Level.trace;
-    Input input = args.length > 1 ? read(args[1]) : read("stdin", stdin);
     reset;
+    errorCount = 0;
+    recoveryStack = null;
     S.Init(input);
     advance;
     setRoot(parse$().address);
-    while (token == 2)
+    while (token == S.whitespace)
         advance;
-    if (token != 0)
+    if (token != S.eot)
     {
         ++errorCount;
         error!"syntax error, end expected\n%s"(S.Pos);
@@ -85,6 +76,63 @@ int main(string[] args)
     if (!Eval.EvalInitSucceeds())
         return EXIT_FAILURE;
     Eval.TraverseSyntaxTree(tree, positions, errorCount, root, $, info, write);
+    return 0;
+}
+
+int main(string[] args)
+{
+    import core.stdc.stdlib : EXIT_FAILURE;
+    import log : Level, levels;
+    import std.exception : ErrnoException;
+    import std.getopt : defaultGetoptPrinter, getopt, GetoptResult;
+    import std.range : dropOne, empty, front;
+    import std.stdio : stdin, writefln, writeln;
+
+    bool info = false;
+    bool verbose = false;
+    bool write = false;
+    GetoptResult result = GetoptResult();
+
+    try
+    {
+        result = getopt(args,
+            "info|i", "Show heap usage information.", &info,
+            "verbose|v", "Print verbose parser error messages.", &verbose,
+            "write|w", "Toggle default for writing output.", &write);
+    }
+    catch (Exception exception)
+    {
+        error!"%s"(exception.msg);
+        return EXIT_FAILURE;
+    }
+    if (result.helpWanted)
+    {
+        import std.path : baseName;
+
+        writefln!"Usage: %s [options] <file>..."(args.front.baseName);
+        writeln("Compile each file.");
+        defaultGetoptPrinter("Options:", result.options);
+        return 0;
+    }
+    if (verbose)
+        levels |= Level.trace;
+    try
+    {
+        if (args.dropOne.empty)
+            return compile(read("stdin", stdin), info, write);
+        foreach (arg; args.dropOne)
+        {
+            const status = compile(read(arg), info, write);
+
+            if (status != 0)
+                return status;
+        }
+    }
+    catch (ErrnoException exception)
+    {
+        error!"%s"(exception.msg);
+        return EXIT_FAILURE;
+    }
     return 0;
 }
 

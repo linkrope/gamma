@@ -1,0 +1,3 @@
+result = 'ok'.
+S <+'ok': result>: 'a' | Dead.
+Dead: 'b' Dead | 'c' Dead.

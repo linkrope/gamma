@@ -23,6 +23,11 @@ public class Option : Operator
         visitor.visit(this);
     }
 
+    public override bool hasExit() const
+    {
+        return true;
+    }
+
     public Params endParams()
     {
         return this.endParams_;
