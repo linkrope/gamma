@@ -90,13 +90,16 @@ public class Rule
     }
 
     /** Returns the alternatives corresponding to the original operator body. */
-    public Alternative[] bodyAlternatives()
+    public inout(Alternative)[] bodyAlternatives() inout
     {
-        return (hasExit ? this.alternatives_[0 .. $ - 1] : this.alternatives_).dup;
+        inout(Alternative)[] alternatives = null;
+
+        alternatives ~= hasExit ? this.alternatives_[0 .. $ - 1] : this.alternatives_;
+        return alternatives;
     }
 
     /** Returns the original body occurrences, excluding generated continuation. */
-    public auto bodyRhs(Alternative alternative)
+    public auto bodyRhs(inout(Alternative) alternative) inout
     in
     {
         import std.algorithm : canFind;
@@ -106,7 +109,12 @@ public class Rule
     }
     do
     {
-        return (repeats ? alternative.rhs[0 .. $ - 1] : alternative.rhs).dup;
+        import gamma.grammar.Node : Node;
+
+        inout(Node)[] occurrences = null;
+
+        occurrences ~= repeats ? alternative.rhs[0 .. $ - 1] : alternative.rhs;
+        return occurrences;
     }
 
     public inout(Alternative) exitAlternative() inout
