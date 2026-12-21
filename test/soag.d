@@ -12,7 +12,7 @@ static foreach (parser; parsers)
     @(format!"compile ebnf.eag as SOAG with %s and evaluate both start alternatives"(parser.name))
     unittest
     {
-        foreach (storageOption; ["", "-o"])
+        foreach (const storageOption; ["", "-o"])
         {
             with (sandbox)
             {
