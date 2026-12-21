@@ -1,4 +1,0 @@
-// Repeated sequences containing an option and a choice of grouped alternatives.
-Result = 'ok'.
-
-S <+ 'ok': Result>: { ['a'] 'b' ('c' | 'e') 'd' } 'x'.

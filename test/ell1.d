@@ -15,7 +15,7 @@ unittest
 
 static foreach (evaluator; evaluators[1 .. $])
 {
-    @("ELL(1) EBNF rule applications with " ~ evaluator.name)
+    @("ELL(1) EBNF rule applications and recovery with " ~ evaluator.name)
     unittest
     {
         with (sandbox)
@@ -29,29 +29,14 @@ static foreach (evaluator; evaluators[1 .. $])
                 .shouldPassWith(evaluator.name == "SOAG" ? "^0$" : "^b , a , b $");
             runWithInput(directory, "a,b,a b b a")
                 .shouldPassWith(evaluator.name == "SOAG" ? "^0$" : "^a , b , a b b a $");
-        }
-    }
-}
-
-static foreach (evaluator; evaluators[1 .. $])
-{
-    @("ELL(1) nested repetition and groups with " ~ evaluator.name)
-    unittest
-    {
-        with (sandbox)
-        {
-            run!"%s %s --space %s --output-directory %s"(
-                gamma, evaluator.arguments, buildPath("example", "ebnf-nested.eag"), directory)
-                .shouldPass;
-            runWithInput(directory, "x").shouldPassWith("^ok $");
-            runWithInput(directory, "a b c d x").shouldPassWith("^ok $");
-            runWithInput(directory, "b e d a b c d x").shouldPassWith("^ok $");
-            runWithInput(directory, "a b c x")
-                .shouldFailWith("syntax error, expected: d", "errors detected: 1");
-            runWithInput(directory, "a b c")
-                .shouldFailWith("syntax error, expected: d", "errors detected: 1");
-            runWithInput(directory, "a b c x a")
-                .shouldFailWith("syntax error, expected: d", "syntax error, end expected", "errors detected: 2");
+            runWithInput(directory, `"a", "", "ab"`)
+                .shouldPassWith(evaluator.name == "SOAG" ? "^0$" : "^a , , a b $");
+            runWithInput(directory, `"a", "" "ab"`)
+                .shouldFailWith("syntax error, expected: ,", "errors detected: 1");
+            runWithInput(directory, `"a", "", "ab`)
+                .shouldFailWith(`syntax error, expected: "`, "errors detected: 1");
+            runWithInput(directory, `"a", "" "ab" a`)
+                .shouldFailWith("syntax error, expected: ,", "syntax error, end expected", "errors detected: 2");
         }
     }
 }
