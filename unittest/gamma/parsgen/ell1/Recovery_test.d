@@ -53,13 +53,13 @@ unittest
 
     with (builder)
     {
-        rule("S", "_1 x");
-        rule("_1", "_2 b _3 d _1");
+        rule("S", "_1 f");
+        rule("_1", "_2 b _3 e _1");
         rule("_1");
         rule("_2", "a");
         rule("_2");
         rule("_3", "c");
-        rule("_3", "e");
+        rule("_3", "d");
         repetition("_1");
         option("_2");
         group("_3");

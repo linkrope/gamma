@@ -56,7 +56,7 @@ struct Arguments
     @(NamedArgument("w", "write").Description("Write compilation output as default"))
     bool write;
 
-    @(NamedArgument.Description("Generate LALR parser (experimental)"))
+    @(NamedArgument.Description("Generate LR(1) parser using LALR tables"))
     bool lalr;
 
     @(NamedArgument.Description("Generate SLAG evaluator"))
