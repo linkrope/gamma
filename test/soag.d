@@ -9,6 +9,26 @@ import test.helper;
 
 static foreach (parser; parsers)
 {
+    @(format!"compile ebnf.eag as SOAG with %s and evaluate both start alternatives"(parser.name))
+    unittest
+    {
+        foreach (storageOption; ["", "-o"])
+        {
+            with (sandbox)
+            {
+                run!"%s %s --soag %s --space %s --output-directory %s"(
+                    gamma, parser.arguments, storageOption, buildPath("example", "ebnf.eag"), directory)
+                    .shouldPassWith("grammar is SOAG");
+                write(buildPath(directory, "input"), "a,,");
+                run!"cd %s && %s input"(directory, dotSlash("S"))
+                    .shouldPassWith("^a , , $");
+                write(buildPath(directory, "input"), `"a", "", "ab"`);
+                run!"cd %s && %s input"(directory, dotSlash("S"))
+                    .shouldPassWith("^a , , a b $");
+            }
+        }
+    }
+
     @(format!"compile abc.eag as SOAG with %s and run compiler"(parser.name))
     unittest
     {
