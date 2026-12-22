@@ -175,6 +175,8 @@ Gamma generates recursive-descent parsers for Single-Sweep and SOAG, unless `--l
 SLAG uses the Epsilon parser with affix evaluation during parsing.
 [Analysis](../src/gamma/parsgen/ell1/Analysis.d)
 computes FIRST, FOLLOW and director sets over the plain hyper grammar.
+These and the recovery synchronization sets are represented by fixed-size `BitArray`s
+indexed by token number. The emitter enumerates set bits in token-number order.
 [CodeGenerator](../src/gamma/parsgen/ell1/CodeGenerator.d)
 emits procedures with conditional options and iterative repetitions using the EBNF metadata
 described in [ADR 0002](adr/0002-retain-ebnf-metadata-in-the-plain-grammar.md).

@@ -5,7 +5,7 @@ import gamma.grammar.hyper.TestLoweredGrammarBuilder : TestLoweredGrammarBuilder
 import gamma.grammar.TestGrammarBuilder : symbol;
 import gamma.parsgen.ell1.Analysis;
 import log : Level, logger;
-import std.algorithm : canFind, count;
+import std.algorithm : canFind, count, equal;
 import std.range : empty, front;
 
 @("nullable prefix and follow determine directors")
@@ -24,13 +24,13 @@ unittest
     auto rule = grammar.rules[1];
 
     assert(analysis.valid);
-    assert(analysis.first(grammar.startSymbol).canFind(3));
-    assert(analysis.first(grammar.startSymbol).canFind(4));
-    assert(analysis.follow(rule.lhs.nonterminal) == [3]);
-    assert(analysis.director(rule.alternatives[1]) == [3]);
+    assert(analysis.first(grammar.startSymbol)[3]);
+    assert(analysis.first(grammar.startSymbol)[4]);
+    assert(analysis.follow(rule.lhs.nonterminal).bitsSet.equal([3]));
+    assert(analysis.director(rule.alternatives[1]).bitsSet.equal([3]));
     auto startAlternative = grammar.ruleOf(grammar.startSymbol).alternatives[0];
-    assert(analysis.follow(startAlternative.rhs[0]) == [3]);
-    assert(analysis.follow(startAlternative.rhs[1]) == [0]);
+    assert(analysis.follow(startAlternative.rhs[0]).bitsSet.equal([3]));
+    assert(analysis.follow(startAlternative.rhs[1]).bitsSet.equal([0]));
 }
 
 @("earlier alternatives retain overlapping lookahead and warn once")
@@ -53,10 +53,52 @@ unittest
     auto rule = grammar.ruleOf(grammar.startSymbol);
 
     assert(analysis.valid);
-    assert(analysis.director(rule.alternatives.front) == [3]);
-    assert(analysis.director(rule.alternatives[1]) == [6]);
+    assert(analysis.director(rule.alternatives.front).bitsSet.equal([3]));
+    assert(analysis.director(rule.alternatives[1]).bitsSet.equal([6]));
     assert(logger.entries.count!(entry => entry.level == Level.warn) == 1);
     assert(logger.entries.canFind!(entry => entry.message.canFind("alternative partially shadowed")));
+}
+
+@("token sets span machine words and queries return independent copies")
+unittest
+{
+    import gamma.lexgen.Token : firstUserToken;
+    import gamma.parsgen.ell1.Recovery : Recovery;
+    import std.format : format;
+
+    enum choiceCount = size_t.sizeof * 8 + 3;
+    TestLoweredGrammarBuilder builder;
+
+    with (builder)
+    {
+        rule("S", "Choice Tail");
+        foreach (index; 0 .. choiceCount)
+            rule("Choice", format!"t%c%c"(cast(char)('a' + index / 26), cast(char)('a' + index % 26)));
+        rule("Tail", "z");
+    }
+    auto grammar = builder.loweredGrammar;
+    auto analysis = new Analysis(grammar);
+    auto choice = grammar.rules[1];
+    auto start = grammar.rules.front.alternatives.front;
+    auto recovery = new Recovery(grammar, analysis);
+    const lastChoiceToken = firstUserToken + choiceCount - 1;
+    const tailToken = lastChoiceToken + 1;
+    auto first = analysis.first(grammar.startSymbol);
+    auto synchronization = recovery.synchronization(start.rhs.front);
+
+    assert(analysis.valid);
+    assert(first.length == tailToken + 1);
+    assert(first.count == choiceCount);
+    assert(first[firstUserToken] && first[lastChoiceToken]);
+    assert(analysis.follow(choice.lhs.nonterminal).bitsSet.equal([tailToken]));
+    assert(analysis.director(choice.alternatives[$ - 1]).bitsSet.equal([lastChoiceToken]));
+    assert(synchronization[tailToken]);
+
+    first[lastChoiceToken] = false;
+    synchronization[tailToken] = false;
+
+    assert(analysis.first(grammar.startSymbol)[lastChoiceToken]);
+    assert(recovery.synchronization(start.rhs.front)[tailToken]);
 }
 
 @("complete shadowing invalidates the grammar")
@@ -125,14 +167,14 @@ unittest
     auto analysis = new Analysis(grammar);
 
     assert(analysis.valid);
-    assert(analysis.first(repetition.lhs.nonterminal).canFind(4));
-    assert(analysis.first(repetition.lhs.nonterminal).canFind(5));
-    assert(analysis.follow(repetition.lhs.nonterminal) == [3]);
-    assert(analysis.follow(body.rhs.front) == [4]);
-    assert(analysis.follow(body.rhs[1]).canFind(3));
-    assert(analysis.follow(body.rhs[1]).canFind(4));
-    assert(analysis.follow(body.rhs[1]).canFind(5));
-    assert(analysis.exitDirector(repetition.lhs.nonterminal) == [3]);
+    assert(analysis.first(repetition.lhs.nonterminal)[4]);
+    assert(analysis.first(repetition.lhs.nonterminal)[5]);
+    assert(analysis.follow(repetition.lhs.nonterminal).bitsSet.equal([3]));
+    assert(analysis.follow(body.rhs.front).bitsSet.equal([4]));
+    assert(analysis.follow(body.rhs[1])[3]);
+    assert(analysis.follow(body.rhs[1])[4]);
+    assert(analysis.follow(body.rhs[1])[5]);
+    assert(analysis.exitDirector(repetition.lhs.nonterminal).bitsSet.equal([3]));
 }
 
 @("direct named option retains the implicit exit decision")
@@ -153,9 +195,9 @@ unittest
     auto analysis = new Analysis(grammar);
 
     assert(!analysis.valid);
-    assert(analysis.director(rule.alternatives.front) == [3]);
-    assert(analysis.director(rule.alternatives[1]) == [4]);
-    assert(analysis.exitDirector(rule.lhs.nonterminal).empty);
+    assert(analysis.director(rule.alternatives.front).bitsSet.equal([3]));
+    assert(analysis.director(rule.alternatives[1]).bitsSet.equal([4]));
+    assert(analysis.exitDirector(rule.lhs.nonterminal).bitsSet.empty);
 }
 
 @("lexical boundary propagates separator follow through subtokens")
@@ -174,8 +216,8 @@ unittest
     auto analysis = new Analysis(grammar);
 
     assert(analysis.valid);
-    assert(analysis.follow(grammar.rules[1].lhs.nonterminal).canFind(2));
-    assert(analysis.follow(grammar.rules[2].lhs.nonterminal).canFind(2));
+    assert(analysis.follow(grammar.rules[1].lhs.nonterminal)[2]);
+    assert(analysis.follow(grammar.rules[2].lhs.nonterminal)[2]);
 }
 
 @("lexical tail remains greedy when followed by a predicate")
@@ -200,7 +242,7 @@ unittest
 
     assert(analysis.valid);
     assert(analysis.isLexicalTail(repetition));
-    assert(analysis.exitDirector(repetition) == [2]);
+    assert(analysis.exitDirector(repetition).bitsSet.equal([2]));
 }
 
 @("lexical subtokens cannot be called by syntax")
@@ -298,8 +340,8 @@ unittest
 
     assert(analysis.valid);
     assert(analysis.isLexicalTail(grammar.rules[3].lhs.nonterminal));
-    assert(analysis.director(repetition.alternatives[1]) == [2]);
-    assert(analysis.exitDirector(repetition.lhs.nonterminal) == [2]);
+    assert(analysis.director(repetition.alternatives[1]).bitsSet.equal([2]));
+    assert(analysis.exitDirector(repetition.lhs.nonterminal).bitsSet.equal([2]));
     assert(!logger.entries.canFind!(entry => entry.level == Level.warn));
     const source = generatedParser(grammar, analysis);
 
@@ -336,8 +378,8 @@ unittest
     auto repetition = grammar.rules[2];
 
     assert(!analysis.valid);
-    assert(analysis.director(repetition.alternatives.front) == [3]);
-    assert(analysis.exitDirector(repetition.lhs.nonterminal).empty);
+    assert(analysis.director(repetition.alternatives.front).bitsSet.equal([3]));
+    assert(analysis.exitDirector(repetition.lhs.nonterminal).bitsSet.empty);
     assert(logger.entries.canFind!(entry => entry.message.canFind("alternative completely shadowed")));
     assert(!logger.entries.canFind!(entry => entry.message.canFind("left recursion")));
 }
@@ -399,12 +441,12 @@ unittest
     assert(logger.entries.canFind!(entry => entry.message.canFind("dead braces")));
     assert(logger.entries.canFind!(entry => entry.message.canFind("useless brackets")));
     assert(logger.entries.count!(entry => entry.level == Level.warn) == 7);
-    assert(analysis.director(start.alternatives[0]) == [3]);
-    assert(analysis.director(start.alternatives[1]) == [9]);
-    assert(analysis.director(start.alternatives[2]) == [6]);
-    assert(analysis.director(start.alternatives[3]) == [7]);
-    assert(analysis.director(start.alternatives[4]) == [8]);
-    assert(analysis.director(start.alternatives[5]) == [10]);
+    assert(analysis.director(start.alternatives[0]).bitsSet.equal([3]));
+    assert(analysis.director(start.alternatives[1]).bitsSet.equal([9]));
+    assert(analysis.director(start.alternatives[2]).bitsSet.equal([6]));
+    assert(analysis.director(start.alternatives[3]).bitsSet.equal([7]));
+    assert(analysis.director(start.alternatives[4]).bitsSet.equal([8]));
+    assert(analysis.director(start.alternatives[5]).bitsSet.equal([10]));
 
     const source = generatedParser(grammar, analysis);
 
@@ -442,7 +484,7 @@ unittest
 
     assert(analysis.valid);
     assert(!analysis.isLexical(grammar.rules[1].lhs.nonterminal));
-    assert(analysis.exitDirector(repetition.lhs.nonterminal) == [3]);
+    assert(analysis.exitDirector(repetition.lhs.nonterminal).bitsSet.equal([3]));
 
     const source = generatedParser(grammar, analysis);
 
@@ -501,7 +543,7 @@ unittest
     assert(!converted.isInlineOperator(repetition.lhs.nonterminal));
     assert(converted.isInlineOperator(converted.rules[2].lhs.nonterminal));
     assert(LoweredGrammar(converted.grammar).kindOf(repetition.lhs.nonterminal) == OperatorKind.none);
-    assert(analysis.director(converted.rules[1].alternatives.front).length == 3);
+    assert(analysis.director(converted.rules[1].alternatives.front).count == 3);
 }
 
 @("lowered rule body queries preserve qualifiers and copy their arrays")
@@ -559,7 +601,7 @@ unittest
     assert(analysis.valid);
     assert(analysis.isGenerated(grammar.startSymbol));
     assert(!analysis.isGenerated(grammar.rules[1].lhs.nonterminal));
-    assert(analysis.director(grammar.rules.front.alternatives[1]) == [4, 5]);
+    assert(analysis.director(grammar.rules.front.alternatives[1]).bitsSet.equal([4, 5]));
 
     const source = generatedParser(grammar, analysis);
 
