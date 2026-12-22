@@ -6,8 +6,7 @@ import gamma.grammar.hyper.Group;
 import gamma.grammar.hyper.HyperLhsNode;
 import gamma.grammar.hyper.HyperSymbolNode;
 import gamma.grammar.hyper.HyperVisitor;
-import gamma.grammar.hyper.LoweredGrammar : LoweredGrammar, OperatorKind;
-import gamma.grammar.hyper.Operator;
+import gamma.grammar.hyper.LoweredGrammar : LoweredGrammar, Operator;
 import gamma.grammar.hyper.Option;
 import gamma.grammar.hyper.Repetition;
 import gamma.grammar.hyper.RepetitionAlternative;
@@ -50,7 +49,7 @@ private class EBNFConverter : HyperVisitor
 
     Nonterminal[Nonterminal] effectiveNonterminal_;
 
-    OperatorKind[Nonterminal] operatorByNonterminal;
+    Operator[const(Nonterminal)] operatorByNonterminal;
 
     void visit(Grammar grammar)
     in (grammar !is null)
@@ -83,6 +82,8 @@ private class EBNFConverter : HyperVisitor
 
     void visit(Rule rule)
     {
+        import gamma.grammar.hyper.Operator : directNamedOperator;
+
         if (auto operator = rule.directNamedOperator)
         {
             auto innerNonterminal = operator.rule.lhs.nonterminal;
@@ -105,7 +106,7 @@ private class EBNFConverter : HyperVisitor
     {
         auto nonterminal = this.effectiveNonterminal(group.rule.lhs.nonterminal);
 
-        this.operatorByNonterminal[nonterminal] = OperatorKind.group;
+        this.operatorByNonterminal[nonterminal] = Operator.group;
         this.rhsStack.back ~= new HyperSymbolNode(nonterminal, group.params, group.position);
         group.rule.accept(this);
     }
@@ -114,7 +115,7 @@ private class EBNFConverter : HyperVisitor
     {
         auto nonterminal = this.effectiveNonterminal(option.rule.lhs.nonterminal);
 
-        this.operatorByNonterminal[nonterminal] = OperatorKind.option;
+        this.operatorByNonterminal[nonterminal] = Operator.option;
         this.rhsStack.back ~= new HyperSymbolNode(nonterminal, option.params, option.position);
         option.rule.accept(this);
 
@@ -128,7 +129,7 @@ private class EBNFConverter : HyperVisitor
     {
         auto nonterminal = this.effectiveNonterminal(repetition.rule.lhs.nonterminal);
 
-        this.operatorByNonterminal[nonterminal] = OperatorKind.repetition;
+        this.operatorByNonterminal[nonterminal] = Operator.repetition;
         this.rhsStack.back ~= new HyperSymbolNode(nonterminal, repetition.params, repetition.position);
         repetition.rule.accept(this);
 
@@ -190,6 +191,8 @@ private class EBNFConverter : HyperVisitor
 
 private bool isInlinedOperator(Alternative alternative)
 {
+    import gamma.grammar.hyper.Operator : Operator;
+
     if (alternative.rhs.length != 1)
         return false;
 
