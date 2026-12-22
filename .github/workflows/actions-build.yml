@@ -23,7 +23,7 @@ jobs:
             upload-path: ./gamma.exe
             upload-name: gamma.windows-amd64.exe
           - os: Linux
-            runner: ubuntu-latest
+            runner: ubuntu-24.04
             upload-path: ./gamma
             upload-name: gamma.linux-amd64
           - os: MacOS
@@ -43,6 +43,8 @@ jobs:
           compiler: ${{ inputs.compiler_version }}
 
       - name: Build & run tests
+        env:
+          DFLAGS: ${{ matrix.os != 'MacOS' && '-mcpu=x86-64-v2' || '' }}
         run: |
           dub build --build=${{inputs.build_type}}
           dub test --build=unittest --config=example

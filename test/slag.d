@@ -4,6 +4,24 @@ import std.file;
 import std.path;
 import test.helper;
 
+@("forward DFLAGS when building an ELL compiler")
+unittest
+{
+    import std.process : execute;
+
+    with (sandbox)
+    {
+        const flag = "-gamma-invalid-compiler-option";
+        const result = execute([
+            dotSlash("gamma"), "--runtime", "test/runtime",
+            "--output-directory", directory, buildPath("example", "abc.eag")
+        ],
+        ["DFLAGS": flag]);
+
+        result.shouldFailWith(flag);
+    }
+}
+
 @("compile abc.eag as SLAG and run compiler")
 unittest
 {

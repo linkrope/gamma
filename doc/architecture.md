@@ -25,7 +25,7 @@ while legacy Epsilon modules still generate and evaluate most compiled compilers
 
 The orchestration is [main.d](../src/gamma/main.d#L148).
 It analyzes a grammar, converts it to `epsilon.EAG`, selects a backend,
-writes generated D plus a standalone `dub.json`, and builds unless `--generate` is passed.
+writes generated D plus a standalone `dub.json`, and runs `dub build` unless `--generate` is passed.
 
 ## What an EAG is
 

@@ -6,7 +6,7 @@ import std.typecons;
 
 static immutable parsers = [
     Parser("ELL", ""),
-    Parser("LR", "--lalr --runtime test/runtime"),
+    Parser("LR", "--lalr"),
 ];
 
 static immutable lalr = parsers.find!`a.name == "LR"`.front;
@@ -54,7 +54,7 @@ private struct Sandbox
 {
     const string directory;
 
-    const string gamma = dotSlash("gamma");
+    const string gamma = dotSlash("gamma") ~ " --runtime test/runtime";
 }
 
 alias Result = Tuple!(int, "status", string, "output");
