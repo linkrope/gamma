@@ -35,7 +35,7 @@ struct Arguments
     @(NamedArgument.Description("Disable collapsing constant trees"))
     bool c;
 
-    @(NamedArgument("g").Description("Generate only, do not compile"))
+    @(NamedArgument("g", "generate").Description("Generate only, do not compile"))
     bool generate;
 
     @(NamedArgument.Description("Disable optimizing of variable storage in compiled compiler"))
