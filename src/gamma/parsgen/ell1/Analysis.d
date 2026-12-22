@@ -12,10 +12,9 @@ import gamma.grammar.Terminal : Terminal;
 import gamma.lexgen.Token : endToken, firstUserToken, separatorToken;
 import gamma.parsgen.ell1.LexicalAnalysis : LexicalAnalysis;
 import gamma.parsgen.ell1.OperatorWarnings : warnOperators;
-import gamma.parsgen.ell1.TokenSet : merge;
 import gamma.util.Position : markError, Position;
-import std.algorithm : canFind, filter;
-import std.array : array;
+import std.algorithm : canFind;
+import std.bitmanip : BitArray;
 import std.range : empty;
 import std.typecons : Flag, No, Yes;
 
@@ -35,10 +34,11 @@ public final class Analysis
 {
     private LoweredGrammar grammar;
     private GrammarProperties properties;
-    private int[][Symbol] firstBySymbol;
-    private int[][Nonterminal] followByNonterminal;
-    private int[][Alternative] directorByAlternative;
-    private int[][Node] followByOccurrence;
+    private size_t tokenCount;
+    private BitArray[Symbol] firstBySymbol;
+    private BitArray[Nonterminal] followByNonterminal;
+    private BitArray[Alternative] directorByAlternative;
+    private BitArray[Node] followByOccurrence;
     private bool valid_ = true;
     private LexicalAnalysis lexical;
 
@@ -48,12 +48,18 @@ public final class Analysis
     {
         this.grammar = grammar;
         this.properties = new GrammarProperties(this.grammar, this.grammar.starredNonterminals);
+        this.tokenCount = grammar.terminals.length + firstUserToken;
         foreach (terminal; this.grammar.terminals)
-            this.firstBySymbol[terminal] = [cast(int) terminal.index + firstUserToken];
+        {
+            auto first = emptyTokenSet;
+
+            first[terminal.index + firstUserToken] = true;
+            this.firstBySymbol[terminal] = first;
+        }
         foreach (nonterminal; this.grammar.nonterminals)
         {
-            this.firstBySymbol[nonterminal] = null;
-            this.followByNonterminal[nonterminal] = null;
+            this.firstBySymbol[nonterminal] = emptyTokenSet;
+            this.followByNonterminal[nonterminal] = emptyTokenSet;
         }
         this.lexical = new LexicalAnalysis(this.grammar, this.properties, &symbolOf, &isPredicate,
             parsesLexicalNonterminals);
@@ -106,34 +112,42 @@ public final class Analysis
         return this.lexical.crossesLexicalBoundary(lhs, rhs);
     }
 
-    public int[] first(Symbol symbol) const
+    package BitArray emptyTokenSet() const
     {
-        return this.firstBySymbol.get(symbol, null).dup;
+        BitArray tokens = BitArray();
+
+        tokens.length = this.tokenCount;
+        return tokens;
     }
 
-    public int[] first(Node node)
+    public BitArray first(Symbol symbol) const
+    {
+        return this.firstBySymbol.get(symbol, emptyTokenSet).dup;
+    }
+
+    public BitArray first(Node node)
     {
         return first(symbolOf(node));
     }
 
-    public int[] first(Alternative alternative)
+    public BitArray first(Alternative alternative)
     {
         return firstOf(alternative.rhs);
     }
 
-    public int[] follow(Nonterminal nonterminal) const
+    public BitArray follow(Nonterminal nonterminal) const
     {
-        return this.followByNonterminal.get(nonterminal, null).dup;
+        return this.followByNonterminal.get(nonterminal, emptyTokenSet).dup;
     }
 
-    public int[] follow(Node occurrence) const
+    public BitArray follow(Node occurrence) const
     {
-        return this.followByOccurrence.get(occurrence, null).dup;
+        return this.followByOccurrence.get(occurrence, emptyTokenSet).dup;
     }
 
-    public int[] director(const Alternative alternative) const
+    public BitArray director(const Alternative alternative) const
     {
-        return this.directorByAlternative.get(alternative, null).dup;
+        return this.directorByAlternative.get(alternative, emptyTokenSet).dup;
     }
 
     /** Returns the symbol of a plain grammar occurrence. */
@@ -145,11 +159,11 @@ public final class Analysis
         return occurrence.symbol;
     }
 
-    public int[] exitDirector(const Nonterminal nonterminal) const
+    public BitArray exitDirector(const Nonterminal nonterminal) const
     {
         auto alternative = this.grammar.exitAlternative(nonterminal);
 
-        return alternative !is null ? director(alternative) : null;
+        return alternative !is null ? director(alternative) : emptyTokenSet;
     }
 
     private bool nullable(Node[] nodes)
@@ -162,14 +176,16 @@ public final class Analysis
         return true;
     }
 
-    private int[] firstOf(Node[] nodes)
+    private BitArray firstOf(Node[] nodes)
     {
-        int[] tokens = null;
+        auto tokens = emptyTokenSet;
 
         foreach (node; nodes)
         {
-            cast(void) merge(tokens, first(node));
-            if (!this.properties.isNullable(symbolOf(node)))
+            auto symbol = symbolOf(node);
+
+            tokens |= this.firstBySymbol[symbol];
+            if (!this.properties.isNullable(symbol))
                 break;
         }
         return tokens;
@@ -184,18 +200,25 @@ public final class Analysis
         {
             changed = false;
             foreach (rule; rules)
+            {
+                auto nonterminal = rule.lhs.nonterminal;
+                const oldCount = this.firstBySymbol[nonterminal].count;
+
                 foreach (alternative; rule.alternatives)
-                    changed |= merge(this.firstBySymbol[rule.lhs.nonterminal], first(alternative));
+                    this.firstBySymbol[nonterminal] |= first(alternative);
+                changed |= this.firstBySymbol[nonterminal].count != oldCount;
+            }
         }
     }
 
     private void computeFollow()
     {
-        this.followByNonterminal[this.grammar.startSymbol] = [endToken];
-
+        auto startFollow = emptyTokenSet;
         auto rules = this.grammar.rules;
         bool changed = true;
 
+        startFollow[endToken] = true;
+        this.followByNonterminal[this.grammar.startSymbol] = startFollow;
         while (changed)
         {
             changed = false;
@@ -223,20 +246,23 @@ public final class Analysis
 
             if (nonterminal is null || isPredicate(nonterminal))
                 continue;
-            changed |= merge(this.followByNonterminal[nonterminal], followAfter(lhs, alternative, nodeIndex));
+            const oldCount = this.followByNonterminal[nonterminal].count;
+
+            this.followByNonterminal[nonterminal] |= followAfter(lhs, alternative, nodeIndex);
+            changed |= this.followByNonterminal[nonterminal].count != oldCount;
         }
         return changed;
     }
 
-    private int[] followAfter(Nonterminal lhs, Alternative alternative, size_t nodeIndex)
+    private BitArray followAfter(Nonterminal lhs, Alternative alternative, size_t nodeIndex)
     {
         auto suffix = alternative.rhs[nodeIndex + 1 .. $];
         auto tokens = firstOf(suffix);
 
         if (crossesLexicalBoundary(lhs, symbolOf(alternative.rhs[nodeIndex])))
-            cast(void) merge(tokens, [separatorToken]);
+            tokens[separatorToken] = true;
         if (nullable(suffix))
-            cast(void) merge(tokens, follow(lhs));
+            tokens |= this.followByNonterminal[lhs];
         return tokens;
     }
 
@@ -304,7 +330,7 @@ public final class Analysis
                 continue;
 
             auto body = this.grammar.body(rule);
-            int[] used = null;
+            auto used = emptyTokenSet;
 
             foreach (alternative; body.alternatives)
                 assignDirector(rule, alternative, used);
@@ -313,12 +339,12 @@ public final class Analysis
         }
     }
 
-    private void assignOperatorExit(Rule rule, ref int[] used)
+    private void assignOperatorExit(Rule rule, ref BitArray used)
     {
         auto nonterminal = rule.lhs.nonterminal;
         auto body = this.grammar.body(rule);
         auto exitAlternative = body.exitAlternative;
-        const lexicalTail = isLexicalTail(nonterminal) && !used.canFind(separatorToken);
+        const lexicalTail = isLexicalTail(nonterminal) && !used[separatorToken];
         auto exit = assignTokens(follow(nonterminal), used, exitAlternative.position,
             lexicalTail ? Yes.suppressConflict : No.suppressConflict);
 
@@ -326,36 +352,32 @@ public final class Analysis
         const entry = first(nonterminal);
 
         foreach (alternative; body.alternatives)
-            this.directorByAlternative[alternative] = director(alternative)
-                .filter!(token => entry.canFind(token)).array;
+            this.directorByAlternative[alternative] &= entry;
         if (lexicalTail)
-            exit = follow(nonterminal).filter!(token => !entry.canFind(token)).array;
+            exit = follow(nonterminal) - entry;
         this.directorByAlternative[exitAlternative] = exit;
     }
 
-    private void assignDirector(Rule rule, Alternative alternative, ref int[] used)
+    private void assignDirector(Rule rule, Alternative alternative, ref BitArray used)
     {
         auto rhs = this.grammar.body(rule).rhs(alternative);
         auto tokens = firstOf(rhs);
 
         if (nullable(rhs))
-            cast(void) merge(tokens, follow(rule.lhs.nonterminal));
+            tokens |= this.followByNonterminal[rule.lhs.nonterminal];
         this.directorByAlternative[alternative] = assignTokens(tokens, used, alternative.position);
     }
 
-    private int[] assignTokens(int[] tokens, ref int[] used, Position position,
+    private BitArray assignTokens(const BitArray tokens, ref BitArray used, Position position,
         Flag!"suppressConflict" suppressConflict = No.suppressConflict)
     {
         import log : warn;
 
-        int[] remaining = null;
+        auto remaining = tokens - used;
 
-        foreach (token; tokens)
-            if (!used.canFind(token))
-                remaining ~= token;
-        if (!suppressConflict && remaining.length != tokens.length)
+        if (!suppressConflict && remaining != tokens)
         {
-            if (remaining.empty)
+            if (remaining.bitsSet.empty)
             {
                 position.markError("alternative completely shadowed");
                 this.valid_ = false;
@@ -363,7 +385,7 @@ public final class Analysis
             else
                 warn!"alternative partially shadowed\n%s"(position);
         }
-        cast(void) merge(used, tokens);
+        used |= tokens;
         return remaining;
     }
 }

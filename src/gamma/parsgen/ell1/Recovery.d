@@ -8,7 +8,7 @@ import gamma.grammar.Nonterminal : Nonterminal;
 import gamma.grammar.Terminal : Terminal;
 import gamma.lexgen.Token : endToken, separatorToken;
 import gamma.parsgen.ell1.Analysis : Analysis;
-import gamma.parsgen.ell1.TokenSet : unionTokens;
+import std.bitmanip : BitArray;
 import std.range : empty;
 
 /** Computes synchronization sets and terminating default alternatives. */
@@ -16,9 +16,9 @@ public final class Recovery
 {
     private LoweredGrammar grammar;
     private Analysis analysis;
-    private int[][Node] recoveryByOccurrence;
-    private int[][Nonterminal] recoveryByNonterminal;
-    private int[][Nonterminal] expectedByNonterminal;
+    private BitArray[Node] recoveryByOccurrence;
+    private BitArray[Nonterminal] recoveryByNonterminal;
+    private BitArray[Nonterminal] expectedByNonterminal;
     private Alternative[Nonterminal] defaultByNonterminal;
 
     public this(LoweredGrammar grammar, Analysis analysis)
@@ -27,7 +27,12 @@ public final class Recovery
         this.analysis = analysis;
         foreach (nonterminal; grammar.nonterminals)
             if (!isAnonymous(nonterminal) && analysis.isGenerated(nonterminal))
-                computeSets(nonterminal, nonterminal == grammar.startSymbol ? [endToken] : null, null);
+            {
+                auto local = analysis.emptyTokenSet;
+
+                local[endToken] = nonterminal == grammar.startSymbol;
+                computeSets(nonterminal, local, analysis.emptyTokenSet);
+            }
         computeDefaults(grammar);
     }
 
@@ -36,19 +41,19 @@ public final class Recovery
         return this.grammar.isInlineOperator(nonterminal);
     }
 
-    public int[] synchronization(Node occurrence) const
+    public BitArray synchronization(Node occurrence) const
     {
-        return this.recoveryByOccurrence.get(occurrence, null).dup;
+        return this.recoveryByOccurrence.get(occurrence, this.analysis.emptyTokenSet).dup;
     }
 
-    public int[] synchronization(Nonterminal nonterminal) const
+    public BitArray synchronization(Nonterminal nonterminal) const
     {
-        return this.recoveryByNonterminal.get(nonterminal, null).dup;
+        return this.recoveryByNonterminal.get(nonterminal, this.analysis.emptyTokenSet).dup;
     }
 
-    public int[] expected(Nonterminal nonterminal) const
+    public BitArray expected(Nonterminal nonterminal) const
     {
-        return this.expectedByNonterminal.get(nonterminal, null).dup;
+        return this.expectedByNonterminal.get(nonterminal, this.analysis.emptyTokenSet).dup;
     }
 
     public const(Alternative) defaultAlternative(Nonterminal nonterminal) const
@@ -61,23 +66,27 @@ public final class Recovery
         return this.grammar.body(this.grammar.ruleOf(nonterminal)).hasExit;
     }
 
-    private int[] computeSets(Nonterminal nonterminal, int[] local, int[] initialFollow)
+    private BitArray computeSets(Nonterminal nonterminal, const BitArray local, const BitArray initialFollow)
     {
         const first = this.analysis.first(nonterminal);
         auto body = this.grammar.body(this.grammar.ruleOf(nonterminal));
+        const continuation = body.repeats ? first : this.analysis.emptyTokenSet;
 
         foreach (alternative; body.alternatives)
-            computeAlternativeSets(nonterminal, body.rhs(alternative), local, body.repeats ? first : null);
-        this.recoveryByNonterminal[nonterminal] = unionTokens(local, first);
-        this.expectedByNonterminal[nonterminal] = canExit(nonterminal) && isAnonymous(nonterminal)
-            ? unionTokens(first, initialFollow) : first.dup;
-        return this.recoveryByNonterminal[nonterminal];
+            computeAlternativeSets(nonterminal, body.rhs(alternative), local, continuation);
+
+        auto synchronization = local | first;
+
+        this.recoveryByNonterminal[nonterminal] = synchronization.dup;
+        this.expectedByNonterminal[nonterminal] = body.hasExit && isAnonymous(nonterminal)
+            ? first | initialFollow : first.dup;
+        return synchronization;
     }
 
-    private void computeAlternativeSets(Nonterminal nonterminal, Node[] occurrences, const int[] local,
-        const int[] continuation)
+    private void computeAlternativeSets(Nonterminal nonterminal, Node[] occurrences, const BitArray local,
+        const BitArray continuation)
     {
-        auto tokens = unionTokens(local, continuation);
+        auto tokens = local | continuation;
         auto following = continuation.dup;
 
         foreach_reverse (occurrence; occurrences)
@@ -87,18 +96,26 @@ public final class Recovery
 
             if (this.analysis.isPredicate(symbol))
                 continue;
+
+            const first = this.analysis.first(symbol);
+
             if (cast(Terminal) symbol)
-                tokens = unionTokens(tokens, this.analysis.first(symbol));
+                tokens |= first;
             else if (isAnonymous(child))
-                tokens = computeSets(child, tokens, this.analysis.crossesLexicalBoundary(nonterminal, symbol)
-                        ? unionTokens(following, [separatorToken]) : following);
+            {
+                auto childFollow = following.dup;
+
+                if (this.analysis.crossesLexicalBoundary(nonterminal, symbol))
+                    childFollow[separatorToken] = true;
+                tokens = computeSets(child, tokens, childFollow);
+            }
             else if (this.analysis.crossesLexicalBoundary(nonterminal, symbol))
-                tokens = unionTokens(tokens, [separatorToken]);
-            this.recoveryByOccurrence[occurrence] = tokens;
-            tokens = unionTokens(tokens, this.analysis.first(symbol));
+                tokens[separatorToken] = true;
+            this.recoveryByOccurrence[occurrence] = tokens.dup;
+            tokens |= first;
             if (!this.analysis.isNullable(symbol))
-                following = null;
-            following = unionTokens(following, this.analysis.first(symbol));
+                following[] = false;
+            following |= first;
         }
     }
 

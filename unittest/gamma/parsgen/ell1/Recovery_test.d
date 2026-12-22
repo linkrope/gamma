@@ -3,6 +3,7 @@ module gamma.parsgen.ell1.Recovery_test;
 import gamma.grammar.hyper.TestLoweredGrammarBuilder : TestLoweredGrammarBuilder;
 import gamma.parsgen.ell1.Analysis;
 import gamma.parsgen.ell1.Recovery;
+import std.algorithm : equal;
 
 @("recovery defaults break recursive alternative dependencies")
 unittest
@@ -20,8 +21,8 @@ unittest
     auto rule = grammar.ruleOf(grammar.startSymbol);
 
     assert(recovery.defaultAlternative(grammar.startSymbol) is rule.alternatives[1]);
-    assert(recovery.synchronization(rule.alternatives[0].rhs[0]) == [0, 3, 4]);
-    assert(recovery.synchronization(rule.alternatives[0].rhs[1]) == [0]);
+    assert(recovery.synchronization(rule.alternatives[0].rhs[0]).bitsSet.equal([0, 3, 4]));
+    assert(recovery.synchronization(rule.alternatives[0].rhs[1]).bitsSet.equal([0]));
 }
 
 @("recovery synchronization retains tokens beyond mandatory suffixes")
@@ -39,9 +40,9 @@ unittest
     auto recovery = new Recovery(grammar, analysis);
     auto rule = grammar.ruleOf(grammar.startSymbol);
 
-    assert(recovery.synchronization(rule.alternatives[0].rhs[0]) == [0, 3, 4]);
-    assert(recovery.synchronization(rule.alternatives[0].rhs[1]) == [0, 3, 4]);
-    assert(recovery.synchronization(rule.alternatives[0].rhs[2]) == [0, 4]);
+    assert(recovery.synchronization(rule.alternatives[0].rhs[0]).bitsSet.equal([0, 3, 4]));
+    assert(recovery.synchronization(rule.alternatives[0].rhs[1]).bitsSet.equal([0, 3, 4]));
+    assert(recovery.synchronization(rule.alternatives[0].rhs[2]).bitsSet.equal([0, 4]));
 }
 
 @("lowered repetition recovery sees continuation and exit without following generated recursion")
@@ -73,8 +74,8 @@ unittest
     assert(analysis.valid);
     assert(recovery.isAnonymous(repetition.lhs.nonterminal));
     assert(recovery.defaultAlternative(repetition.lhs.nonterminal) is null);
-    assert(recovery.synchronization(body.rhs[3]) == [0, 3, 4, 5, 6]);
-    assert(recovery.synchronization(body.rhs[4]).empty);
-    assert(recovery.expected(repetition.lhs.nonterminal) == [3, 4, 6]);
-    assert(recovery.expected(grammar.rules[2].lhs.nonterminal) == [4, 6]);
+    assert(recovery.synchronization(body.rhs[3]).bitsSet.equal([0, 3, 4, 5, 6]));
+    assert(recovery.synchronization(body.rhs[4]).bitsSet.empty);
+    assert(recovery.expected(repetition.lhs.nonterminal).bitsSet.equal([3, 4, 6]));
+    assert(recovery.expected(grammar.rules[2].lhs.nonterminal).bitsSet.equal([4, 6]));
 }

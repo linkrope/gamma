@@ -29,13 +29,13 @@ private void advance()
 private void recover(const int[] expected, const int[] synchronization)
 {
     import log : trace;
-    import std.algorithm : any, map, sort;
+    import std.algorithm : any, map;
     import std.array : array;
 
     if (repairMode)
         return;
     ++errorCount;
-    const items = expected.dup.sort.map!(value => S.Repr(value)).array;
+    const items = expected.map!(value => S.Repr(value)).array;
     error!"syntax error, expected: %-(%s, %)\n%s"(items, S.Pos);
     while (token != S.eot && !synchronization.canFind(token)
         && !recoveryStack.any!(tokens => tokens.canFind(token)))

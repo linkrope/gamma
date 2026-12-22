@@ -8,6 +8,7 @@ import gamma.lexgen.Token : firstUserToken;
 import gamma.output.ParserOutputOptions : ParserOutputOptions;
 import gamma.parsgen.ell1.Analysis : Analysis;
 import gamma.parsgen.ell1.Recovery : Recovery;
+import std.bitmanip : BitArray;
 import std.format : format;
 import std.range : empty, front;
 import std.stdio : File;
@@ -89,22 +90,22 @@ private struct Emitter
         const exit = analysis.exitDirector(nonterminal);
 
         output.writeln("    iterations: while (true) {");
-        if (body.hasExit && !body.repeats && !exit.empty)
-            output.writefln!"    if ([%(%s, %)].canFind(token)) return ruleNode(%s, null, S.Pos);"(exit,
+        if (body.hasExit && !body.repeats && !exit.bitsSet.empty)
+            output.writefln!"    if ([%(%s, %)].canFind(token)) return ruleNode(%s, null, S.Pos);"(exit.bitsSet,
                 rule.alternatives.length);
         output.writeln("    switch (token) {");
         foreach (alternativeIndex, alternative; body.alternatives)
         {
             const director = analysis.director(alternative);
 
-            if (director.empty)
+            if (director.bitsSet.empty)
                 continue;
-            output.writefln!"    case %(%s, %): {"(director);
+            output.writefln!"    case %(%s, %): {"(director.bitsSet);
             writeAlternative(nonterminal, alternativeIndex);
             output.writeln("    }");
         }
-        if (body.repeats && !exit.empty)
-            output.writefln!"    case %(%s, %): break iterations;"(exit);
+        if (body.repeats && !exit.bitsSet.empty)
+            output.writefln!"    case %(%s, %): break iterations;"(exit.bitsSet);
         writeRecovery(nonterminal);
         output.writeln("    }\n    }");
     }
@@ -125,14 +126,14 @@ private struct Emitter
             auto alternative = recovery.defaultAlternative(nonterminal);
             const director = analysis.director(alternative);
 
-            if (!director.empty)
-                output.writefln!"            goto case %s;"(director.front);
+            if (!director.bitsSet.empty)
+                output.writefln!"            goto case %s;"(director.bitsSet.front);
             else
                 output.writeln("            assert(0);");
         }
         output.writeln("        }");
-        output.writefln!"        recover([%(%s, %)], [%(%s, %)]);"(recovery.expected(nonterminal),
-            recovery.synchronization(nonterminal));
+        output.writefln!"        recover([%(%s, %)], [%(%s, %)]);"(recovery.expected(nonterminal).bitsSet,
+            recovery.synchronization(nonterminal).bitsSet);
         output.writeln("        continue iterations;\n    }");
     }
 
@@ -160,7 +161,8 @@ private struct Emitter
         const synchronization = recovery.synchronization(node);
 
         if (auto terminal = cast(Terminal) symbol)
-            output.writefln!"        consume(%s, [%(%s, %)]);"(terminal.index + firstUserToken, synchronization);
+            output.writefln!"        consume(%s, [%(%s, %)]);"(terminal.index + firstUserToken,
+                synchronization.bitsSet);
         else if (!analysis.isPredicate(symbol))
         {
             auto nonterminal = cast(Nonterminal) symbol;
@@ -178,13 +180,13 @@ private struct Emitter
         }
     }
 
-    void writeCall(Nonterminal lhs, Nonterminal nonterminal, const int[] synchronization)
+    void writeCall(Nonterminal lhs, Nonterminal nonterminal, const BitArray synchronization)
     {
         const boundary = analysis.crossesLexicalBoundary(lhs, nonterminal);
         const named = !recovery.isAnonymous(nonterminal);
 
         if (named)
-            output.writefln!"        recoveryStack ~= cast(const(int)[]) [%(%s, %)];"(synchronization);
+            output.writefln!"        recoveryStack ~= cast(const(int)[]) [%(%s, %)];"(synchronization.bitsSet);
         if (boundary)
             output.writeln("        S.Get = &S.Get3;");
         output.writefln!"        children ~= parse%s();"(nonterminal.index);
