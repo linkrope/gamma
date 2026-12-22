@@ -38,7 +38,7 @@ declarations and applications, something a context-free grammar alone cannot exp
 its compiler with:
 
 ```sh
-dub run -- --runtime . example/decl-appl.eag
+dub run -- example/decl-appl.eag
 ```
 
 Gamma writes the generated `DeclAppl` compiler to the current directory. Run it on an application
@@ -59,24 +59,13 @@ dub build
 Use `gamma` to generate the full `OberonO` compiler (letter `O`, not digit `0`):
 
 ```sh
-./gamma --runtime . --space example/oberon0.eag
+./gamma --space example/oberon0.eag
 ```
 
 Run the generated `OberonO` compiler on some Oberon-0 source file:
 
 ```sh
 ./OberonO test/oberon0/Sample.Mod
-```
-
-Gamma uses DUB to build generated compilers. By default, DUB resolves the `gamma:runtime`
-package. Use `--runtime DIRECTORY` to use a local copy of the package, as in the examples above.
-Use `--generate` to generate the D sources and `dub.json` without building.
-
-Set the `DC` and `DFLAGS` environment variables to select the D compiler and pass compiler flags
-to DUB. For example, on an x86-64 system with LDC:
-
-```sh
-DC=ldc2 DFLAGS="-mcpu=x86-64-v2" ./gamma --runtime . example/decl-appl.eag
 ```
 
 ## Status
