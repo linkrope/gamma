@@ -5,7 +5,7 @@ import std.path : buildPath;
 import std.process : executeShell;
 import test.helper;
 
-@("forward DFLAGS when building an ELL compiler")
+@("forward DFLAGS when building a compiler")
 unittest
 {
     with (sandbox)
@@ -19,7 +19,7 @@ unittest
     }
 }
 
-@("generate an ELL compiler without building it")
+@("generate a compiler without building it")
 unittest
 {
     import std.file : exists;
