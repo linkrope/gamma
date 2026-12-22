@@ -5,23 +5,24 @@ import gamma.grammar.Node : Node;
 import gamma.grammar.Nonterminal : Nonterminal;
 import gamma.grammar.Terminal : Terminal;
 import gamma.lexgen.Token : firstUserToken;
-import gamma.output.ParserOutputOptions : ParserOutputOptions;
 import gamma.parsgen.ell1.Analysis : Analysis;
 import gamma.parsgen.ell1.Recovery : Recovery;
 import std.bitmanip : BitArray;
-import std.format : format;
 import std.range : empty, front;
 import std.stdio : File;
 
-/** Emits recursive-descent procedures that construct evaluator-compatible rule records. */
-public string[] generateCode(LoweredGrammar grammar, Analysis analysis, const ParserOutputOptions options)
+/**
+ * Emits recursive-descent procedures that construct evaluator-compatible rule records.
+ */
+public string[] generateCode(LoweredGrammar grammar, Analysis analysis, string outputDirectory,
+    int hyperArityMask)
 in (analysis.valid)
 {
     import gamma.output.FixWriter : includeFix;
     import io : Input;
     import std.path : buildPath;
 
-    const fileName = buildPath(options.directory, format!"%s.d"(options.compilerModuleName));
+    const fileName = buildPath(outputDirectory, "Parser.d");
 
     enum fixName = "ell1parser.fix.d";
 
@@ -29,15 +30,9 @@ in (analysis.valid)
     auto output = File(fileName, "w");
 
     includeFix(fix, output, '$', fixName);
-    output.write(options.compilerModuleName);
-    includeFix(fix, output, '$', fixName);
-    output.write(options.lexerModuleName);
-    includeFix(fix, output, '$', fixName);
-    output.write(options.evaluatorModuleName);
-    includeFix(fix, output, '$', fixName);
     output.write(grammar.startSymbol.index);
     includeFix(fix, output, '$', fixName);
-    output.write(options.hyperArityMask);
+    output.write(hyperArityMask);
     includeFix(fix, output, '$', fixName);
 
     auto emitter = Emitter(output, grammar, analysis, new Recovery(grammar, analysis));

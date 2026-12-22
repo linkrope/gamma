@@ -1,4 +1,4 @@
-module $;
+module Lexer;
 
 import io : Input, Position;
 import log;
@@ -448,5 +448,5 @@ void BuildTree()
             input.popFront;
     }
 
-    // END $.
+    // END Lexer.
     $

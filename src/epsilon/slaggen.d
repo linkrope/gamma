@@ -642,7 +642,7 @@ public void GenDeclarations(Settings settings)
         while (c != Term)
         {
             enforce(c != 0,
-                "error: unexpected end of eSLAGGen.fix.d");
+                "error: unexpected end of slag.fix.d");
 
             output.write(c);
             Fix.popFront;
@@ -661,7 +661,7 @@ public void GenDeclarations(Settings settings)
         while (c != Term)
         {
             enforce(c != 0,
-                "error: unexpected end of eSLAGGen.fix.d");
+                "error: unexpected end of slag.fix.d");
 
             Fix.popFront;
             c = Fix.front.to!char;
@@ -728,7 +728,7 @@ public void GenDeclarations(Settings settings)
         Tab.writefln!"long %s"(TabTimeStamp);
     }
 
-    enum fixName = "slaggen.fix.d";
+    enum fixName = "slag.fix.d";
     const name = eag.BaseName ~ (TraversePass ? "Eval.EvalTab" : ".EvalTab");
     const TabTimeStamp = MonoTime.currTime.ticks;
 

@@ -13,6 +13,42 @@ unittest
     }
 }
 
+@("all compiler backends use fixed generated module names")
+unittest
+{
+    import std.algorithm : canFind;
+    import std.file : readText;
+    import std.format : format;
+    import std.json : parseJSON;
+
+    foreach (arguments; ["--slag", "--sweep", "--soag", "--lalr --sweep"])
+    {
+        with (sandbox)
+        {
+            run!"%s %s -g %s --output-directory %s"(
+                gamma, arguments, buildPath("example", "hello-world.eag"), directory).shouldPass;
+            assert(readText(buildPath(directory, "Lexer.d")).matches("^module Lexer;"));
+            assert(readText(buildPath(directory, "Parser.d")).matches(`import[^\n]*\bLexer\b`));
+            const recipe = readText(buildPath(directory, "dub.json")).parseJSON;
+
+            assert(recipe["targetName"].str == "S");
+            assert(readText(buildPath(directory, "Parser.d")).matches("^module Parser;"));
+            assert(recipe["sourceFiles"].array.canFind!(file => file.str == "Lexer.d"));
+            if (arguments != "--slag")
+                assert(readText(buildPath(directory, "Evaluator.d")).matches("^module Evaluator;"));
+            if (arguments == "--lalr --sweep")
+            {
+                foreach (moduleName; ["LRTables", "LexerTables", "SyntaxTreeWriter"])
+                {
+                    const source = readText(buildPath(directory, format!"%s.d"(moduleName)));
+
+                    assert(source.matches(format!"^module %s;"(moduleName)));
+                }
+            }
+        }
+    }
+}
+
 static foreach (evaluator; evaluators[1 .. $])
 {
     @("ELL(1) EBNF rule applications and recovery with " ~ evaluator.name)
@@ -51,12 +87,12 @@ unittest
         run!"%s %s --output-directory %s"(
             gamma, buildPath("example", "single-sweep.eag"), directory)
             .shouldPassWith("grammar is single sweep");
-        assert(readText(buildPath(directory, "S.d")).matches("gamma.runtime.SyntaxTree"));
+        assert(readText(buildPath(directory, "Parser.d")).matches("gamma.runtime.SyntaxTree"));
         run!"cd %s && echo a b c d e | %s"(directory, dotSlash("S")).shouldPassWith("^$");
         run!"%s %s --output-directory %s"(
             gamma, buildPath("example", "non-oag2.eag"), directory)
             .shouldPassWith("grammar is SOAG");
-        assert(readText(buildPath(directory, "S.d")).matches("gamma.runtime.SyntaxTree"));
+        assert(readText(buildPath(directory, "Parser.d")).matches("gamma.runtime.SyntaxTree"));
         run!"cd %s && echo b c c | %s"(directory, dotSlash("S")).shouldPassWith("^0$");
     }
 }

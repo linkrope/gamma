@@ -8,7 +8,7 @@ import std.utf : byCodeUnit;
 /**
  * Writes the simple lexer used by the LL parser.
  */
-public auto generateLexer(HyperGrammar hyperGrammar, string compilerName, string outputDirectory)
+public string[] generateLexer(HyperGrammar hyperGrammar, string outputDirectory)
 in (hyperGrammar.grammar.isPlain)
 {
     import gamma.lexgen.Token : firstUserToken;
@@ -19,17 +19,15 @@ in (hyperGrammar.grammar.isPlain)
     import std.exception : enforce;
     import std.path : buildPath;
     import std.stdio : File;
-    import std.typecons : tuple;
 
     enum predefinedTokenWidth = 8;
-    enum fixName = "lexgen.fix.d";
+    enum fixName = "lexer.fix.d";
     const terminals = hyperGrammar.terminals;
-    const moduleName = format!"%sLex"(compilerName);
-    const fileName = buildPath(outputDirectory, format!"%s.d"(moduleName));
+    const fileName = buildPath(outputDirectory, "Lexer.d");
     size_t maxTokenWidth = predefinedTokenWidth;
     bool valid = true;
 
-    info!"LexGen writing %s"(compilerName);
+    info!"LexGen writing %s"(hyperGrammar.startSymbol.toString);
     foreach (terminal; terminals)
     {
         const width = terminalWidth(terminal.toString);
@@ -43,8 +41,6 @@ in (hyperGrammar.grammar.isPlain)
     auto output = File(fileName, "w");
 
     includeFix(fix, output, '$', fixName);
-    output.write(moduleName);
-    includeFix(fix, output, '$', fixName);
     output.write(maxTokenWidth + 1);
     includeFix(fix, output, '$', fixName);
     output.write(terminals.length + firstUserToken);
@@ -53,11 +49,9 @@ in (hyperGrammar.grammar.isPlain)
         output.writefln!"Enter(%s, %s);"(terminal.index + firstUserToken,
             terminalLiteral(terminal.toString));
     includeFix(fix, output, '$', fixName);
-    output.write(moduleName);
-    includeFix(fix, output, '$', fixName);
     output.close;
 
-    return tuple!("moduleName", "fileNames")(moduleName, [fileName]);
+    return [fileName];
 }
 
 private size_t terminalWidth(string spelling)

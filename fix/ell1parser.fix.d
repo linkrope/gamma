@@ -1,7 +1,7 @@
-module $;
+module Parser;
 
-import S = $;
-import Eval = $;
+import S = Lexer;
+import Eval = Evaluator;
 import gamma.runtime.SyntaxTree : SyntaxTreeNode, reset, root, positions, tree, ruleNode, setRoot;
 import io : Input, Position, read;
 import std.algorithm : canFind;

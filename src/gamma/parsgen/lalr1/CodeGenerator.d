@@ -2,7 +2,6 @@ module gamma.parsgen.lalr1.CodeGenerator;
 
 import gamma.grammar.hyper.HyperGrammar : HyperGrammar;
 import gamma.output.FixWriter : includeFix;
-import gamma.output.ParserOutputOptions : ParserOutputOptions;
 import gamma.output.SourceWriter : indent;
 import gamma.parsgen.lalr1.OrderedLR1Tables : OrderedLR1Tables;
 import gamma.parsgen.lalr1.ParserGrammarBuilder : ParserGrammar;
@@ -13,45 +12,35 @@ import std.stdio : File;
 import std.string : outdent, stripLeft;
 
 public string[] generateCode(HyperGrammar hyperGrammar, OrderedLR1Tables parserTables,
-    ParserGrammar parserGrammar, const ParserOutputOptions options)
+    ParserGrammar parserGrammar, string outputDirectory, int hyperArityMask)
 in (hyperGrammar.grammar.isPlain)
 {
-    const writer = generateSyntaxTreeWriterModule(hyperGrammar, options);
+    const writerFileName = generateSyntaxTreeWriterModule(hyperGrammar, outputDirectory);
 
-    return generateLR1Modules(parserTables, parserGrammar, writer.moduleName, options)
-        ~ writer.fileName;
+    return generateLR1Modules(parserTables, parserGrammar, outputDirectory, hyperArityMask)
+        ~ writerFileName;
 }
 
 private string[] generateLR1Modules(OrderedLR1Tables parserTables, ParserGrammar parserGrammar,
-    string syntaxTreeWriterModuleName, const ParserOutputOptions options)
+    string outputDirectory, int hyperArityMask)
 {
     import gamma.parsgen.lalr1.LR1TablesWriter : createTables, writeModule;
 
-    const fileName = buildPath(options.directory, format!"%s.d"(options.compilerModuleName));
-    const tablesModuleName = format!"%sLRTables"(options.compilerModuleName);
-    const tablesFileName = buildPath(options.directory, format!"%s.d"(tablesModuleName));
+    const fileName = buildPath(outputDirectory, "Parser.d");
+    enum tablesModuleName = "LRTables";
+    const tablesFileName = buildPath(outputDirectory, "LRTables.d");
     const terminalTokenMap = format!"[%(%s, %)]"(parserGrammar.terminalToParserToken);
     const lexicalTokenMap = format!"[%(%s, %)]"(parserGrammar.lexicalNonterminalToParserToken);
-    enum fixName = "lr1gen.fix.d";
+    enum fixName = "lr1parser.fix.d";
     auto fix = Input(fixName, import(fixName));
     auto output = File(fileName, "w");
 
-    includeFix(fix, output, '$', fixName);
-    output.write(options.compilerModuleName);
-    includeFix(fix, output, '$', fixName);
-    output.write(options.lexerModuleName);
-    includeFix(fix, output, '$', fixName);
-    output.write(tablesModuleName);
-    includeFix(fix, output, '$', fixName);
-    output.write(options.evaluatorModuleName);
-    includeFix(fix, output, '$', fixName);
-    output.write(syntaxTreeWriterModuleName);
     includeFix(fix, output, '$', fixName);
     output.write(terminalTokenMap);
     includeFix(fix, output, '$', fixName);
     output.write(lexicalTokenMap);
     includeFix(fix, output, '$', fixName);
-    output.write(options.hyperArityMask);
+    output.write(hyperArityMask);
     includeFix(fix, output, '$', fixName);
     output.close;
 
@@ -62,19 +51,14 @@ private string[] generateLR1Modules(OrderedLR1Tables parserTables, ParserGrammar
     return [fileName, tablesFileName];
 }
 
-private auto generateSyntaxTreeWriterModule(HyperGrammar hyperGrammar, const ParserOutputOptions options)
+private string generateSyntaxTreeWriterModule(HyperGrammar hyperGrammar, string outputDirectory)
 {
-    import std.typecons : tuple;
-
-    const moduleName = format!"%sSyntaxTreeWriter"(options.compilerModuleName);
-    const fileName = buildPath(options.directory, format!"%s.d"(moduleName));
+    const fileName = buildPath(outputDirectory, "SyntaxTreeWriter.d");
     const startWriter = syntaxTreeWriterFunctionName(hyperGrammar.startSymbol.index);
     enum fixName = "syntaxtreewriter.fix.d";
     auto fix = Input(fixName, import(fixName));
     auto output = File(fileName, "w");
 
-    includeFix(fix, output, '$', fixName);
-    output.write(moduleName);
     includeFix(fix, output, '$', fixName);
     output.write(startWriter);
     includeFix(fix, output, '$', fixName);
@@ -82,7 +66,7 @@ private auto generateSyntaxTreeWriterModule(HyperGrammar hyperGrammar, const Par
     includeFix(fix, output, '$', fixName);
     output.close;
 
-    return tuple!("fileName", "moduleName")(fileName, moduleName);
+    return fileName;
 }
 
 private string syntaxTreeWriterFunctions(HyperGrammar hyperGrammar)

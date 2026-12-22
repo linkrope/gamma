@@ -1337,7 +1337,7 @@ private string GenerateMod(Flag!"parsePass" parsePass, Settings settings)
     }
 
     enum fixName = "ell1gen.fix.d";
-    const fileName = settings.path(eag.BaseName ~ ".d");
+    const fileName = settings.path("Parser.d");
 
     AllToks = BitArray();
     AllToks.length = nToks + 1;
@@ -1348,15 +1348,12 @@ private string GenerateMod(Flag!"parsePass" parsePass, Settings settings)
     else
         EvalGen.InitGen(output, EvalGen.onePass, settings);
     InclFix('$');
-    output.write(eag.BaseName);
+    output.write("Parser");
     InclFix('$');
-    name = eag.BaseName ~ "Lex";
-    output.write(name);
+    output.write("Lexer");
     if (parsePass)
     {
-        output.write(", Eval = ");
-        output.write(eag.BaseName);
-        output.write("Eval");
+        output.write(", Eval = Evaluator");
     }
     InclFix('$');
     output.write(nToks);
@@ -1433,7 +1430,7 @@ private string GenerateMod(Flag!"parsePass" parsePass, Settings settings)
     name = eag.BaseName ~ ".Tab";
     output.write(name);
     InclFix('$');
-    output.write(eag.BaseName);
+    output.write("Parser");
     InclFix('$');
     name = eag.BaseName ~ ".Tab";
     WriteTab(name);
