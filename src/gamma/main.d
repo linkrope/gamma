@@ -10,11 +10,14 @@ import epsilon.eag : epsilonEAG = eag;
 import epsilon.settings;
 import gamma.grammar.hyper.HyperGrammar : HyperGrammar;
 import gamma.input.epsilang.analyzer : Analyzer;
+import gamma.lexgen.CodeGenerator : generateLexer;
+import gamma.output.ParserOutputOptions : ParserOutputOptions;
 import io : Input, read;
 import log;
 import runtime;
 import std.format : format;
 import std.range;
+import std.typecons : No, Yes;
 
 mixin CLI!(config, Arguments).main!command;
 
@@ -135,7 +138,6 @@ void command(Arguments arguments)
     try
     {
         import std.stdio : stdin;
-        import std.typecons : No, Yes;
 
         const offset = arguments.offset ? Yes.offset : No.offset;
 
@@ -164,7 +166,6 @@ void compile(Input input, const Arguments arguments)
     import SOAGGen = epsilon.soag.soaggen;
     import Sweep = epsilon.sweep;
     import gamma.input.EAGBuilder : toEAG;
-    import gamma.lexgen.CodeGenerator : generateLexer;
     import std.exception : enforce;
 
     const settings = createSettings(arguments);
@@ -175,10 +176,6 @@ void compile(Input input, const Arguments arguments)
     Predicates.Check;
 
     string[] fileNames = null;
-
-    if (!arguments.lalr)
-        fileNames = [generateLexer(eag.plainHyperGrammar, settings.outputDirectory)];
-
     bool needsTree = false;
     bool success = false;
 
@@ -188,7 +185,10 @@ void compile(Input input, const Arguments arguments)
 
         if (isSLAG)
         {
-            fileNames = ELL1Gen.Generate(settings) ~ fileNames;
+            auto hyperGrammar = eag.plainHyperGrammar;
+            const lexer = generateLexer(hyperGrammar, hyperGrammar.startSymbol.toString, settings.outputDirectory);
+
+            fileNames = [ELL1Gen.Generate(settings)] ~ lexer.fileNames;
             success = true;
         }
     }
@@ -226,7 +226,8 @@ void compile(Input input, const Arguments arguments)
     }
     else if (needsTree)
     {
-        fileNames = generateELL1Parser(eag.plainHyperGrammar, settings) ~ fileNames;
+        fileNames = generateELL1Modules(eag.plainHyperGrammar, epsilonEAG.hyperArityMask, settings)
+            ~ fileNames;
     }
 
     settings.outputDirectory.generateRecipe(fileNames, arguments);
@@ -235,27 +236,30 @@ void compile(Input input, const Arguments arguments)
         settings.outputDirectory.build;
 }
 
-private string generateELL1Parser(HyperGrammar hyperGrammar, const Settings settings)
+private string[] generateELL1Modules(HyperGrammar hyperGrammar, int hyperArityMask,
+    const Settings settings)
 {
-    import gamma.parsgen.ell1.Analysis : Analysis;
-    import gamma.parsgen.ell1.CodeGenerator : generateParser;
-    import std.exception : enforce;
-    import std.typecons : No, Yes;
+    import gamma.parsgen.ell1.Analysis : generateParser;
+    import gamma.parsgen.ell1.CodeGenerator : generateCode;
 
-    auto analysis = new Analysis(hyperGrammar.grammar,
-        settings.p ? Yes.ignoreRegularMarks : No.ignoreRegularMarks);
-    enforce(analysis.valid);
-    return generateParser(hyperGrammar.grammar, analysis, settings.outputDirectory, epsilonEAG.hyperArityMask);
+    const parsesLexicalNonterminals = settings.p
+        ? Yes.parsesLexicalNonterminals : No.parsesLexicalNonterminals;
+    const compilerName = hyperGrammar.startSymbol.toString;
+    const lexer = generateLexer(hyperGrammar, compilerName, settings.outputDirectory);
+    const options = ParserOutputOptions(settings.outputDirectory, compilerName, format!"%sEval"(compilerName),
+        lexer.moduleName, hyperArityMask);
+    auto parser = generateParser(hyperGrammar.loweredGrammar, parsesLexicalNonterminals);
+
+    return generateCode(hyperGrammar.loweredGrammar, parser, options) ~ lexer.fileNames;
 }
 
 private string[] generateLALRModules(HyperGrammar hyperGrammar, int hyperArityMask,
     const Settings settings)
 {
     import gamma.lexgen.lalr1.CodeGenerator : generateLexer;
-    import gamma.parsgen.lalr1.CodeGenerator : generateCode, ParserOutputOptions;
+    import gamma.parsgen.lalr1.CodeGenerator : generateCode;
     import gamma.parsgen.lalr1.ParserGrammarBuilder : toParserGrammar;
     import gamma.parsgen.lalr1.PennelloDeRemer : generateParser;
-    import std.typecons : No, Yes;
 
     const parsesLexicalNonterminals = settings.p
         ? Yes.parsesLexicalNonterminals : No.parsesLexicalNonterminals;
