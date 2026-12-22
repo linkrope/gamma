@@ -1,4 +1,4 @@
-# Retain EBNF metadata in the plain grammar
+# Retain EBNF metadata alongside the plain grammar
 
 Compute FIRST and FOLLOW sets over the plain grammar to simplify analysis.
 Preserve the historical ELL(1) conflict handling for EBNF expressions:
@@ -15,7 +15,8 @@ Reordering the group to `( | 'a' )` completely shadows the second alternative
 At lexical token ends, options and repetitions greedily prefer entry over exit,
 in general without any conflict diagnostics.
 
-Retain the operator kind on lowered rules. Record whether the operator is
-embedded in an alternative (anonymous nonterminal) or forms an entire named rule.
+Retain the operator kind alongside the lowered grammar in `gamma.grammar.hyper.LoweredGrammar`,
+keyed by the effective left-hand-side nonterminal. Embedded operators have anonymous
+nonterminals, while operators forming an entire named rule use that rule's nonterminal.
 Embedded operators inherit the enclosing alternative’s lookahead for redundancy warnings.
 This metadata also enables conditions for options and loops for repetitions in generated parsers.

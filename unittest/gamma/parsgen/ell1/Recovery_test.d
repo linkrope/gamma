@@ -1,20 +1,20 @@
 module gamma.parsgen.ell1.Recovery_test;
 
-import gamma.grammar.TestGrammarBuilder;
+import gamma.grammar.hyper.TestLoweredGrammarBuilder : TestLoweredGrammarBuilder;
 import gamma.parsgen.ell1.Analysis;
 import gamma.parsgen.ell1.Recovery;
 
 @("recovery defaults break recursive alternative dependencies")
 unittest
 {
-    TestGrammarBuilder builder;
+    TestLoweredGrammarBuilder builder;
 
     with (builder)
     {
         rule("S", "a S");
         rule("S", "b");
     }
-    auto grammar = builder.grammar;
+    auto grammar = builder.loweredGrammar;
     auto analysis = new Analysis(grammar);
     auto recovery = new Recovery(grammar, analysis);
     auto rule = grammar.ruleOf(grammar.startSymbol);
@@ -27,14 +27,14 @@ unittest
 @("recovery synchronization retains tokens beyond mandatory suffixes")
 unittest
 {
-    TestGrammarBuilder builder;
+    TestLoweredGrammarBuilder builder;
 
     with (builder)
     {
         rule("S", "A b c");
         rule("A", "a");
     }
-    auto grammar = builder.grammar;
+    auto grammar = builder.loweredGrammar;
     auto analysis = new Analysis(grammar);
     auto recovery = new Recovery(grammar, analysis);
     auto rule = grammar.ruleOf(grammar.startSymbol);
@@ -49,7 +49,7 @@ unittest
 {
     import std.range : empty, front;
 
-    TestGrammarBuilder builder;
+    TestLoweredGrammarBuilder builder;
 
     with (builder)
     {
@@ -64,7 +64,7 @@ unittest
         option("_2");
         group("_3");
     }
-    auto grammar = builder.grammar;
+    auto grammar = builder.loweredGrammar;
     auto analysis = new Analysis(grammar);
     auto recovery = new Recovery(grammar, analysis);
     auto repetition = grammar.rules[1];

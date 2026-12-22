@@ -1,8 +1,8 @@
 module gamma.parsgen.ell1.Analysis;
 
 import gamma.grammar.Alternative : Alternative;
-import gamma.grammar.Grammar : Grammar;
 import gamma.grammar.GrammarProperties : GrammarProperties;
+import gamma.grammar.hyper.LoweredGrammar : LoweredGrammar;
 import gamma.grammar.Node : Node;
 import gamma.grammar.Nonterminal : Nonterminal;
 import gamma.grammar.Rule : Rule;
@@ -19,10 +19,21 @@ import std.array : array;
 import std.range : empty;
 import std.typecons : Flag, No, Yes;
 
+/** Computes the predictive decisions required to generate an ELL(1) parser. */
+public Analysis generateParser(LoweredGrammar grammar, Flag!"parsesLexicalNonterminals" parsesLexicalNonterminals)
+{
+    import std.exception : enforce;
+
+    auto analysis = new Analysis(grammar, parsesLexicalNonterminals);
+
+    enforce(analysis.valid, "invalid ELL(1) grammar");
+    return analysis;
+}
+
 /** Predictive decisions for the plain grammar. */
 public final class Analysis
 {
-    private Grammar grammar;
+    private LoweredGrammar grammar;
     private GrammarProperties properties;
     private int[][Symbol] firstBySymbol;
     private int[][Nonterminal] followByNonterminal;
@@ -31,8 +42,9 @@ public final class Analysis
     private bool valid_ = true;
     private LexicalAnalysis lexical;
 
-    public this(Grammar grammar, Flag!"ignoreRegularMarks" ignoreRegularMarks = No.ignoreRegularMarks)
-    in (grammar !is null && grammar.isPlain)
+    public this(LoweredGrammar grammar,
+        Flag!"parsesLexicalNonterminals" parsesLexicalNonterminals = No.parsesLexicalNonterminals)
+    in (grammar.grammar !is null && grammar.isPlain)
     {
         this.grammar = grammar;
         this.properties = new GrammarProperties(this.grammar, this.grammar.starredNonterminals);
@@ -43,7 +55,8 @@ public final class Analysis
             this.firstBySymbol[nonterminal] = null;
             this.followByNonterminal[nonterminal] = null;
         }
-        this.lexical = new LexicalAnalysis(this.grammar, this.properties, &symbolOf, &isPredicate, ignoreRegularMarks);
+        this.lexical = new LexicalAnalysis(this.grammar, this.properties, &symbolOf, &isPredicate,
+            parsesLexicalNonterminals);
         this.valid_ = this.lexical.valid;
         computeFirst;
         computeFollow;
@@ -134,9 +147,9 @@ public final class Analysis
 
     public int[] exitDirector(const Nonterminal nonterminal) const
     {
-        auto rule = this.grammar.ruleOf(nonterminal);
+        auto alternative = this.grammar.exitAlternative(nonterminal);
 
-        return rule !is null && rule.hasExit ? director(rule.exitAlternative) : null;
+        return alternative !is null ? director(alternative) : null;
     }
 
     private bool nullable(Node[] nodes)
@@ -232,8 +245,12 @@ public final class Analysis
         Nonterminal[][Nonterminal] leftCorners = null;
 
         foreach (rule; this.grammar.rules)
-            foreach (alternative; rule.bodyAlternatives)
-                leftCorners[rule.lhs.nonterminal] ~= leftCornersOf(rule.bodyRhs(alternative));
+        {
+            auto body = this.grammar.body(rule);
+
+            foreach (alternative; body.alternatives)
+                leftCorners[rule.lhs.nonterminal] ~= leftCornersOf(body.rhs(alternative));
+        }
         foreach (rule; this.grammar.rules)
         {
             auto nonterminal = rule.lhs.nonterminal;
@@ -286,11 +303,12 @@ public final class Analysis
             if (isPredicate(nonterminal))
                 continue;
 
+            auto body = this.grammar.body(rule);
             int[] used = null;
 
-            foreach (alternative; rule.bodyAlternatives)
+            foreach (alternative; body.alternatives)
                 assignDirector(rule, alternative, used);
-            if (rule.hasExit)
+            if (body.hasExit)
                 assignOperatorExit(rule, used);
         }
     }
@@ -298,7 +316,8 @@ public final class Analysis
     private void assignOperatorExit(Rule rule, ref int[] used)
     {
         auto nonterminal = rule.lhs.nonterminal;
-        auto exitAlternative = rule.exitAlternative;
+        auto body = this.grammar.body(rule);
+        auto exitAlternative = body.exitAlternative;
         const lexicalTail = isLexicalTail(nonterminal) && !used.canFind(separatorToken);
         auto exit = assignTokens(follow(nonterminal), used, exitAlternative.position,
             lexicalTail ? Yes.suppressConflict : No.suppressConflict);
@@ -306,7 +325,7 @@ public final class Analysis
         // The operator's entry decision uses FIRST before selecting a body alternative.
         const entry = first(nonterminal);
 
-        foreach (alternative; rule.bodyAlternatives)
+        foreach (alternative; body.alternatives)
             this.directorByAlternative[alternative] = director(alternative)
                 .filter!(token => entry.canFind(token)).array;
         if (lexicalTail)
@@ -316,7 +335,7 @@ public final class Analysis
 
     private void assignDirector(Rule rule, Alternative alternative, ref int[] used)
     {
-        auto rhs = rule.bodyRhs(alternative);
+        auto rhs = this.grammar.body(rule).rhs(alternative);
         auto tokens = firstOf(rhs);
 
         if (nullable(rhs))

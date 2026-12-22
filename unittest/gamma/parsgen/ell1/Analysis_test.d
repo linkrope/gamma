@@ -1,7 +1,8 @@
 module gamma.parsgen.ell1.Analysis_test;
 
-import gamma.grammar.Grammar : Grammar;
-import gamma.grammar.TestGrammarBuilder;
+import gamma.grammar.hyper.LoweredGrammar : LoweredGrammar;
+import gamma.grammar.hyper.TestLoweredGrammarBuilder : TestLoweredGrammarBuilder;
+import gamma.grammar.TestGrammarBuilder : symbol;
 import gamma.parsgen.ell1.Analysis;
 import log : Level, logger;
 import std.algorithm : canFind, count;
@@ -10,7 +11,7 @@ import std.range : empty, front;
 @("nullable prefix and follow determine directors")
 unittest
 {
-    TestGrammarBuilder builder;
+    TestLoweredGrammarBuilder builder;
 
     with (builder)
     {
@@ -18,7 +19,7 @@ unittest
         rule("A", "a");
         rule("A");
     }
-    auto grammar = builder.grammar;
+    auto grammar = builder.loweredGrammar;
     auto analysis = new Analysis(grammar);
     auto rule = grammar.rules[1];
 
@@ -35,7 +36,7 @@ unittest
 @("earlier alternatives retain overlapping lookahead and warn once")
 unittest
 {
-    TestGrammarBuilder builder;
+    TestLoweredGrammarBuilder builder;
 
     with (builder)
     {
@@ -44,7 +45,7 @@ unittest
         rule("Choice", "a");
         rule("Choice", "b");
     }
-    auto grammar = builder.grammar;
+    auto grammar = builder.loweredGrammar;
 
     logger.clear;
 
@@ -61,14 +62,14 @@ unittest
 @("complete shadowing invalidates the grammar")
 unittest
 {
-    TestGrammarBuilder builder;
+    TestLoweredGrammarBuilder builder;
 
     with (builder)
     {
         rule("S", "a");
         rule("S", "a b");
     }
-    auto analysis = new Analysis(builder.grammar);
+    auto analysis = new Analysis(builder.loweredGrammar);
 
     assert(!analysis.valid);
 }
@@ -76,7 +77,10 @@ unittest
 @("left recursion through nullable prefix invalidates the grammar")
 unittest
 {
-    TestGrammarBuilder builder;
+    import std.exception : collectException;
+    import std.typecons : No;
+
+    TestLoweredGrammarBuilder builder;
 
     with (builder)
     {
@@ -84,7 +88,7 @@ unittest
         rule("S", "b");
         rule("P");
     }
-    auto grammar = builder.grammar;
+    auto grammar = builder.loweredGrammar;
 
     logger.clear;
 
@@ -94,12 +98,16 @@ unittest
     assert(!analysis.isPredicate(grammar.startSymbol));
     assert(!analysis.valid);
     assert(logger.entries.canFind!(entry => entry.message.canFind("left recursion")));
+
+    const error = collectException(generateParser(grammar, No.parsesLexicalNonterminals));
+
+    assert(error !is null && error.msg == "invalid ELL(1) grammar");
 }
 
 @("repetition body sees continuation and exit through nested option")
 unittest
 {
-    TestGrammarBuilder builder;
+    TestLoweredGrammarBuilder builder;
 
     with (builder)
     {
@@ -111,7 +119,7 @@ unittest
         repetition("_1");
         option("_2");
     }
-    auto grammar = builder.grammar;
+    auto grammar = builder.loweredGrammar;
     auto repetition = grammar.rules[1];
     auto body = repetition.alternatives.front;
     auto analysis = new Analysis(grammar);
@@ -130,7 +138,7 @@ unittest
 @("direct named option retains the implicit exit decision")
 unittest
 {
-    TestGrammarBuilder builder;
+    TestLoweredGrammarBuilder builder;
 
     with (builder)
     {
@@ -140,7 +148,7 @@ unittest
         rule("A");
         option("A");
     }
-    auto grammar = builder.grammar;
+    auto grammar = builder.loweredGrammar;
     auto rule = grammar.rules[1];
     auto analysis = new Analysis(grammar);
 
@@ -153,7 +161,7 @@ unittest
 @("lexical boundary propagates separator follow through subtokens")
 unittest
 {
-    TestGrammarBuilder builder;
+    TestLoweredGrammarBuilder builder;
 
     with (builder)
     {
@@ -162,7 +170,7 @@ unittest
         rule("Letter", "a");
         starred("Word");
     }
-    auto grammar = builder.grammar;
+    auto grammar = builder.loweredGrammar;
     auto analysis = new Analysis(grammar);
 
     assert(analysis.valid);
@@ -173,7 +181,7 @@ unittest
 @("lexical tail remains greedy when followed by a predicate")
 unittest
 {
-    TestGrammarBuilder builder;
+    TestLoweredGrammarBuilder builder;
 
     with (builder)
     {
@@ -186,7 +194,7 @@ unittest
         starred("Word");
         repetition("_1");
     }
-    auto grammar = builder.grammar;
+    auto grammar = builder.loweredGrammar;
     auto analysis = new Analysis(grammar);
     auto repetition = grammar.rules[2].lhs.nonterminal;
 
@@ -198,7 +206,7 @@ unittest
 @("lexical subtokens cannot be called by syntax")
 unittest
 {
-    TestGrammarBuilder builder;
+    TestLoweredGrammarBuilder builder;
 
     with (builder)
     {
@@ -209,14 +217,14 @@ unittest
     }
     logger.clear;
 
-    assert(!(new Analysis(builder.grammar)).valid);
+    assert(!(new Analysis(builder.loweredGrammar)).valid);
     assert(logger.entries.canFind!(entry => entry.message.canFind("calls sub-token")));
 }
 
 @("nullable starred token invalidates grammar")
 unittest
 {
-    TestGrammarBuilder builder;
+    TestLoweredGrammarBuilder builder;
 
     with (builder)
     {
@@ -225,26 +233,26 @@ unittest
         rule("Word");
         starred("Word");
     }
-    assert(!(new Analysis(builder.grammar)).valid);
+    assert(!(new Analysis(builder.loweredGrammar)).valid);
 }
 
 @("starred start symbol invalidates grammar")
 unittest
 {
-    TestGrammarBuilder builder;
+    TestLoweredGrammarBuilder builder;
 
     with (builder)
     {
         rule("S", "a");
         starred("S");
     }
-    assert(!(new Analysis(builder.grammar)).valid);
+    assert(!(new Analysis(builder.loweredGrammar)).valid);
 }
 
 @("an option in a non-tail lexical call has no conflict exemption")
 unittest
 {
-    TestGrammarBuilder builder;
+    TestLoweredGrammarBuilder builder;
 
     with (builder)
     {
@@ -255,7 +263,7 @@ unittest
         starred("Word");
         option("A");
     }
-    auto grammar = builder.grammar;
+    auto grammar = builder.loweredGrammar;
     auto analysis = new Analysis(grammar);
     auto nonterminal = grammar.rules[2].lhs.nonterminal;
 
@@ -269,7 +277,7 @@ unittest
 {
     import std.typecons : Yes;
 
-    TestGrammarBuilder builder;
+    TestLoweredGrammarBuilder builder;
 
     with (builder)
     {
@@ -281,7 +289,7 @@ unittest
         starred("Word");
         repetition("_1");
     }
-    auto grammar = builder.grammar;
+    auto grammar = builder.loweredGrammar;
 
     logger.clear;
 
@@ -300,13 +308,13 @@ unittest
     assert(source.canFind("S.Get = &S.Get2;"));
     assert(source.canFind("case 2: break iterations;"));
     assert(source.canFind("frames ~= RepetitionFrame(1, children, position);"));
-    assert(!(new Analysis(grammar, Yes.ignoreRegularMarks)).valid);
+    assert(!(new Analysis(grammar, Yes.parsesLexicalNonterminals)).valid);
 }
 
 @("lowered nullable repetition reports the ELL1 conflict without generated left recursion")
 unittest
 {
-    TestGrammarBuilder builder;
+    TestLoweredGrammarBuilder builder;
 
     with (builder)
     {
@@ -320,7 +328,7 @@ unittest
         repetition("_1");
         option("_2");
     }
-    auto grammar = builder.grammar;
+    auto grammar = builder.loweredGrammar;
 
     logger.clear;
 
@@ -337,7 +345,7 @@ unittest
 @("lowered repetition distinguishes explicit left recursion from generated continuation")
 unittest
 {
-    TestGrammarBuilder builder;
+    TestLoweredGrammarBuilder builder;
 
     with (builder)
     {
@@ -348,14 +356,14 @@ unittest
     }
     logger.clear;
 
-    assert(!(new Analysis(builder.grammar)).valid);
+    assert(!(new Analysis(builder.loweredGrammar)).valid);
     assert(logger.entries.canFind!(entry => entry.message.canFind("left recursion")));
 }
 
 @("priority and redundant operators produce distinct generated decisions")
 unittest
 {
-    TestGrammarBuilder builder;
+    TestLoweredGrammarBuilder builder;
 
     with (builder)
     {
@@ -379,7 +387,7 @@ unittest
         repetition("_2");
         option("_3");
     }
-    auto grammar = builder.grammar;
+    auto grammar = builder.loweredGrammar;
 
     logger.clear;
 
@@ -416,7 +424,7 @@ unittest
 {
     import std.typecons : Yes;
 
-    TestGrammarBuilder builder;
+    TestLoweredGrammarBuilder builder;
 
     with (builder)
     {
@@ -428,8 +436,8 @@ unittest
         starred("Word");
         repetition("_1");
     }
-    auto grammar = builder.grammar;
-    auto analysis = new Analysis(grammar, Yes.ignoreRegularMarks);
+    auto grammar = builder.loweredGrammar;
+    auto analysis = generateParser(grammar, Yes.parsesLexicalNonterminals);
     auto repetition = grammar.rules[2];
 
     assert(analysis.valid);
@@ -442,21 +450,25 @@ unittest
     assert(source.canFind("case 3: break iterations;"));
 }
 
-@("converting a lowered grammar preserves EBNF metadata")
+@("cached plain hyper grammar preserves EBNF metadata separately from its rules")
 unittest
 {
-    import gamma.grammar.hyper.EBNFConverter : convert;
     import gamma.grammar.hyper.GrammarDiff : diff;
+    import gamma.grammar.hyper.LoweredGrammar : OperatorKind;
     import gamma.input.epsilang.fixture : fixture;
 
     auto input = fixture;
 
     input.parse("S <+'ok': result>: A 'c'. A: { ['a'] ('b' | 'd') }. result = 'ok'.").pass;
 
-    auto plain = input.hyperGrammar.plainHyperGrammar.grammar;
-    auto converted = plain.convert;
+    auto plain = input.hyperGrammar.plainHyperGrammar;
+    auto converted = plain.loweredGrammar;
+
+    assert(plain.plainHyperGrammar is plain);
+    assert(input.hyperGrammar.plainHyperGrammar is plain);
+    assert(converted.grammar is plain.grammar);
     auto analysis = new Analysis(converted);
-    TestGrammarBuilder builder;
+    TestLoweredGrammarBuilder builder;
 
     with (builder)
     {
@@ -472,18 +484,23 @@ unittest
         option("_3");
         group("_4");
     }
-    auto expected = builder.grammar;
+    auto expected = builder.loweredGrammar;
     const difference = diff(converted, expected);
 
     assert(difference.empty, difference);
     assert(analysis.valid);
     foreach (ruleIndex, rule; converted.rules)
-        assert(rule.lowering == expected.rules[ruleIndex].lowering);
+        assert(converted.kindOf(rule.lhs.nonterminal) == expected.kindOf(expected.rules[ruleIndex].lhs.nonterminal));
 
     auto repetition = converted.rules[1];
 
-    assert(repetition.exitAlternative.rhs.empty);
-    assert(repetition.bodyRhs(repetition.alternatives.front).length == 2);
+    auto body = converted.body(repetition);
+
+    assert(body.exitAlternative.rhs.empty);
+    assert(body.rhs(repetition.alternatives.front).length == 2);
+    assert(!converted.isInlineOperator(repetition.lhs.nonterminal));
+    assert(converted.isInlineOperator(converted.rules[2].lhs.nonterminal));
+    assert(LoweredGrammar(converted.grammar).kindOf(repetition.lhs.nonterminal) == OperatorKind.none);
     assert(analysis.director(converted.rules[1].alternatives.front).length == 3);
 }
 
@@ -493,7 +510,7 @@ unittest
     import gamma.grammar.Alternative : Alternative;
     import gamma.grammar.Node : Node;
 
-    TestGrammarBuilder builder;
+    TestLoweredGrammarBuilder builder;
 
     with (builder)
     {
@@ -501,13 +518,14 @@ unittest
         rule("S");
         repetition("S");
     }
-    auto grammar = builder.grammar;
+    auto grammar = builder.loweredGrammar;
     auto rule = grammar.ruleOf(grammar.startSymbol);
-    const readOnlyRule = rule;
-    auto readOnlyAlternatives = readOnlyRule.bodyAlternatives;
-    auto readOnlyOccurrences = readOnlyRule.bodyRhs(readOnlyAlternatives.front);
-    auto alternatives = rule.bodyAlternatives;
-    auto occurrences = rule.bodyRhs(alternatives.front);
+    auto body = grammar.body(rule);
+    const readOnlyBody = body;
+    auto readOnlyAlternatives = readOnlyBody.alternatives;
+    auto readOnlyOccurrences = readOnlyBody.rhs(readOnlyAlternatives.front);
+    auto alternatives = body.alternatives;
+    auto occurrences = body.rhs(alternatives.front);
 
     static assert(is(typeof(readOnlyAlternatives) == const(Alternative)[]));
     static assert(is(typeof(readOnlyOccurrences) == const(Node)[]));
@@ -519,14 +537,14 @@ unittest
     alternatives.front = null;
     occurrences.front = null;
 
-    assert(rule.bodyAlternatives.front is readOnlyAlternatives.front);
-    assert(rule.bodyRhs(rule.bodyAlternatives.front).front is readOnlyOccurrences.front);
+    assert(body.alternatives.front is readOnlyAlternatives.front);
+    assert(body.rhs(body.alternatives.front).front is readOnlyOccurrences.front);
 }
 
 @("calls to nonproductive nonterminals generate a runtime error")
 unittest
 {
-    TestGrammarBuilder builder;
+    TestLoweredGrammarBuilder builder;
 
     with (builder)
     {
@@ -535,7 +553,7 @@ unittest
         rule("Dead", "b Dead");
         rule("Dead", "c Dead");
     }
-    auto grammar = builder.grammar;
+    auto grammar = builder.loweredGrammar;
     auto analysis = new Analysis(grammar);
 
     assert(analysis.valid);
@@ -554,7 +572,7 @@ unittest
 {
     import std.string : indexOf;
 
-    TestGrammarBuilder builder;
+    TestLoweredGrammarBuilder builder;
 
     with (builder)
     {
@@ -562,7 +580,7 @@ unittest
         rule("Value", "a");
         rule("Value", "b");
     }
-    auto grammar = builder.grammar;
+    auto grammar = builder.loweredGrammar;
     auto analysis = new Analysis(grammar);
     const source = generatedParser(grammar, analysis);
     const firstCall = source.indexOf("children ~= parse1();");
@@ -583,10 +601,12 @@ unittest
 }
 
 /** Returns generated parser source without compiling or running the compiler. */
-private string generatedParser(Grammar grammar, Analysis analysis)
+private string generatedParser(LoweredGrammar grammar, Analysis analysis)
 {
-    import gamma.parsgen.ell1.CodeGenerator : generateParser;
+    import gamma.output.ParserOutputOptions : ParserOutputOptions;
+    import gamma.parsgen.ell1.CodeGenerator : generateCode;
     import std.file : mkdir, readText, rmdirRecurse, tempDir;
+    import std.format : format;
     import std.path : buildPath;
     import std.uuid : randomUUID;
 
@@ -596,5 +616,8 @@ private string generatedParser(Grammar grammar, Analysis analysis)
     scope (exit)
         rmdirRecurse(directory);
 
-    return readText(generateParser(grammar, analysis, directory, 0));
+    const name = grammar.startSymbol.toString;
+    const options = ParserOutputOptions(directory, name, format!"%sEval"(name), format!"%sLex"(name), 0);
+
+    return readText(generateCode(grammar, analysis, options).front);
 }

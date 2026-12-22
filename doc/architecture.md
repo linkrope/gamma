@@ -11,7 +11,7 @@ while legacy Epsilon modules still generate and evaluate most compiled compilers
   │    └─ hyper grammar: recognizes input and threads affixes
   │
   ├─ Gamma object model + EBNF lowering
-  │    └─ traditional lexer generation from the plain hyper grammar
+  │    └─ simple lexer generation from the plain hyper grammar
   │
   ├─ EAGBuilder compatibility bridge
   │
@@ -112,7 +112,10 @@ Groups, options, and repetitions remain explicit AST nodes while parsing so para
 - Direct forms such as `S: ( ... ).` avoid a redundant wrapper helper.
 
 The lowered grammar is cached by `plainHyperGrammar`.
-Lowered rules retain EBNF metadata for predictive parsing.
+`LoweredGrammar` in `grammar.hyper` retains the EBNF operator kind in a mapping
+keyed by the effective left-hand-side nonterminal. Anonymous operator nonterminals
+identify embedded expressions. The generic grammar and its rules contain the
+context-free productions used by all parser generators.
 See [EBNFConverter.d](../src/gamma/grammar/hyper/EBNFConverter.d#L22) and
 [ADR 0002](adr/0002-retain-ebnf-metadata-in-the-plain-grammar.md).
 

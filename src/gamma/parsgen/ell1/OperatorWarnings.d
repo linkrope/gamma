@@ -1,6 +1,6 @@
 module gamma.parsgen.ell1.OperatorWarnings;
 
-import gamma.grammar.Grammar : Grammar;
+import gamma.grammar.hyper.LoweredGrammar : LoweredGrammar, RuleBody;
 import gamma.grammar.Node : Node;
 import gamma.grammar.Nonterminal : Nonterminal;
 import gamma.grammar.Rule : Rule;
@@ -9,22 +9,23 @@ import std.algorithm : all, any, canFind;
 import std.range : empty;
 
 /** Warns when preceding decisions make an option or repetition redundant. */
-package void warnOperators(Grammar grammar, Analysis analysis)
+package void warnOperators(LoweredGrammar grammar, Analysis analysis)
 {
     foreach (rule; grammar.rules)
-        if (analysis.isGenerated(rule.lhs.nonterminal) && !rule.lowering.inlineOperator)
+        if (analysis.isGenerated(rule.lhs.nonterminal) && !grammar.isInlineOperator(rule.lhs.nonterminal))
             warnOperatorsIn(grammar, analysis, rule, null);
 }
 
-private void warnOperatorsIn(Grammar grammar, Analysis analysis, Rule rule, const int[] possible)
+private void warnOperatorsIn(LoweredGrammar grammar, Analysis analysis, Rule rule, const int[] possible)
 {
     auto nonterminal = rule.lhs.nonterminal;
+    auto body = grammar.body(rule);
     const entry = analysis.first(nonterminal);
-    const conditional = rule.hasExit;
-    auto alternatives = rule.bodyAlternatives;
+    const conditional = body.hasExit;
+    auto alternatives = body.alternatives;
 
     if (conditional && !possible.empty)
-        warnDecision(rule, possible, entry, analysis.follow(nonterminal));
+        warnDecision(rule, body, possible, entry, analysis.follow(nonterminal));
 
     const singleAlternativeLookahead = conditional ? entry : possible;
 
@@ -32,22 +33,22 @@ private void warnOperatorsIn(Grammar grammar, Analysis analysis, Rule rule, cons
     {
         const lookahead = alternatives.length > 1 ? analysis.director(alternative) : singleAlternativeLookahead;
 
-        warnOperatorsIn(grammar, analysis, rule.bodyRhs(alternative), lookahead);
+        warnOperatorsIn(grammar, analysis, body.rhs(alternative), lookahead);
     }
 }
 
-private void warnDecision(Rule rule, const int[] possible, const int[] entry, const int[] exit)
+private void warnDecision(Rule rule, RuleBody body, const int[] possible, const int[] entry, const int[] exit)
 {
     import log : warn;
 
     if (possible.all!(token => exit.canFind(token)) && !possible.any!(token => entry.canFind(token)))
-        warn!"dead %s in %s\n%s"(rule.repeats ? "braces" : "brackets", rule.lhs.nonterminal,
-            rule.exitAlternative.position);
-    else if (!rule.repeats && possible.all!(token => entry.canFind(token)))
-        warn!"useless brackets in %s\n%s"(rule.lhs.nonterminal, rule.exitAlternative.position);
+        warn!"dead %s in %s\n%s"(body.repeats ? "braces" : "brackets", rule.lhs.nonterminal,
+            body.exitAlternative.position);
+    else if (!body.repeats && possible.all!(token => entry.canFind(token)))
+        warn!"useless brackets in %s\n%s"(rule.lhs.nonterminal, body.exitAlternative.position);
 }
 
-private void warnOperatorsIn(Grammar grammar, Analysis analysis, Node[] nodes, const(int)[] possible)
+private void warnOperatorsIn(LoweredGrammar grammar, Analysis analysis, Node[] nodes, const(int)[] possible)
 {
     foreach (node; nodes)
     {
@@ -59,7 +60,7 @@ private void warnOperatorsIn(Grammar grammar, Analysis analysis, Node[] nodes, c
         {
             auto rule = grammar.ruleOf(nonterminal);
 
-            if (rule !is null && rule.lowering.inlineOperator)
+            if (rule !is null && grammar.isInlineOperator(nonterminal))
                 warnOperatorsIn(grammar, analysis, rule, possible);
         }
         possible = null;

@@ -10,6 +10,7 @@ import gamma.grammar.Grammar;
 import gamma.grammar.hyper.AnonymousNonterminal;
 import gamma.grammar.hyper.HyperLhsNode;
 import gamma.grammar.hyper.HyperSymbolNode;
+import gamma.grammar.hyper.LoweredGrammar : LoweredGrammar;
 import gamma.grammar.hyper.Operator;
 import gamma.grammar.hyper.Option;
 import gamma.grammar.hyper.Params;
@@ -59,6 +60,8 @@ class HyperGrammar
 
     private HyperGrammar plainHyperGrammar_;
 
+    private LoweredGrammar loweredGrammar_;
+
     private Signature[Nonterminal] signatures;
 
     private this(Grammar grammar, Term[][] terms, Signature[Nonterminal] signatures)
@@ -66,11 +69,29 @@ class HyperGrammar
         this.grammar_ = grammar;
         this.terms_ = terms;
         this.signatures = signatures;
+        if (grammar.isPlain)
+        {
+            this.loweredGrammar_ = LoweredGrammar(grammar);
+            this.plainHyperGrammar_ = this;
+        }
+    }
+
+    private this(LoweredGrammar loweredGrammar, Term[][] terms, Signature[Nonterminal] signatures)
+    {
+        this(loweredGrammar.grammar, terms, signatures);
+        this.loweredGrammar_ = loweredGrammar;
     }
 
     public Grammar grammar()
     {
         return this.grammar_;
+    }
+
+    /** Returns the plain grammar together with its EBNF lowering information. */
+    public LoweredGrammar loweredGrammar()
+    in (this.grammar_.isPlain)
+    {
+        return this.loweredGrammar_;
     }
 
     /**
@@ -80,8 +101,6 @@ class HyperGrammar
     {
         import gamma.grammar.hyper.EBNFConverter : convert;
 
-        if (this.grammar_.isPlain)
-            return this;
         if (this.plainHyperGrammar_ is null)
             this.plainHyperGrammar_ = new HyperGrammar(this.grammar_.convert, this.terms_, this.signatures);
 

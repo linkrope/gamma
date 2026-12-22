@@ -1,7 +1,7 @@
 module gamma.parsgen.ell1.LexicalAnalysis;
 
-import gamma.grammar.Grammar : Grammar;
 import gamma.grammar.GrammarProperties : GrammarProperties;
+import gamma.grammar.hyper.LoweredGrammar : LoweredGrammar;
 import gamma.grammar.Node : Node;
 import gamma.grammar.Nonterminal : Nonterminal;
 import gamma.grammar.Rule : Rule;
@@ -17,14 +17,15 @@ package final class LexicalAnalysis
     private bool valid_ = true;
     private bool[Nonterminal] lexicalNonterminals;
     private bool[Nonterminal] lexicalTailNonterminals;
-    private Grammar grammar;
+    private LoweredGrammar grammar;
     private Symbol delegate(Node) symbolOf;
     private bool delegate(Symbol) isPredicate;
 
-    this(Grammar grammar, GrammarProperties properties,
-        Symbol delegate(Node) symbolOf, bool delegate(Symbol) isPredicate, Flag!"ignoreRegularMarks" ignoreRegularMarks)
+    this(LoweredGrammar grammar, GrammarProperties properties,
+        Symbol delegate(Node) symbolOf, bool delegate(Symbol) isPredicate,
+        Flag!"parsesLexicalNonterminals" parsesLexicalNonterminals)
     {
-        if (ignoreRegularMarks)
+        if (parsesLexicalNonterminals)
             return;
         this.grammar = grammar;
         this.symbolOf = symbolOf;
@@ -77,8 +78,10 @@ package final class LexicalAnalysis
                     ? "start symbol must not be a token" : "start symbol must not be a sub-token");
         if (nonterminal in starred && properties.isNullable(nonterminal))
             lexicalError(rule.lhs.position, format!"marked token %s is nullable"(nonterminal));
-        foreach (alternative; rule.bodyAlternatives)
-            pruneNonTailCalls(rule.bodyRhs(alternative));
+        auto body = this.grammar.body(rule);
+
+        foreach (alternative; body.alternatives)
+            pruneNonTailCalls(body.rhs(alternative));
     }
 
     private void pruneNonTailCalls(Node[] nodes)
@@ -129,7 +132,10 @@ package final class LexicalAnalysis
         import std.algorithm : filter, joiner, map;
         import std.typecons : tuple;
 
-        return rule.bodyAlternatives.map!(alternative => rule.bodyRhs(alternative)).joiner
+        auto body = this.grammar.body(rule);
+
+        return
+        body.alternatives.map!(alternative => body.rhs(alternative)).joiner
             .map!(node => tuple(cast(Nonterminal) this.symbolOf(node), node))
             .filter!(call => call[0]!is null && !this.isPredicate(call[0]));
     }

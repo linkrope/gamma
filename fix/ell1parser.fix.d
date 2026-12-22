@@ -1,7 +1,7 @@
 module $;
 
-import S = $Lex;
-import Eval = $Eval;
+import S = $;
+import Eval = $;
 import gamma.runtime.SyntaxTree : SyntaxTreeNode, reset, root, positions, tree, ruleNode, setRoot;
 import io : Input, Position, read;
 import std.algorithm : canFind;

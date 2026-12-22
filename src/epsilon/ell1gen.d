@@ -11,6 +11,7 @@ import log;
 import runtime;
 import std.bitmanip : BitArray;
 import std.conv : to;
+import std.exception : enforce;
 import std.format;
 import std.typecons;
 
@@ -94,17 +95,18 @@ public bool Test(Settings settings)
 
 public string Generate(Settings settings)
 {
-    import std.exception : enforce;
-
     info!"ELL(1) testing %s"(eag.BaseName);
 
     Init(settings);
     scope (exit)
         Finit;
 
-    enforce(GrammarOk);
+    enforce(GrammarOk, "invalid grammar for ELL(1) generation");
+
     ComputeDir;
-    enforce(!Error);
+
+    enforce(!Error, "ELL(1) director set computation failed");
+
     if (!Warning)
         info!"%s grammar is ELL(1)"(eag.BaseName);
     info!"ELL(1) writing %s"(eag.BaseName);
@@ -124,12 +126,13 @@ public string GenerateParser(Settings settings)
     scope (exit)
         Finit;
 
-    if (!GrammarOk)
-        assert(0, "TODO: error handling for parser generator");
+    enforce(GrammarOk, "invalid grammar for ELL(1) generation");
+
     Shift.Shift;
     ComputeDir;
-    if (Error)
-        assert(0, "TODO: error handling for parser generator");
+
+    enforce(!Error, "ELL(1) director set computation failed");
+
     ComputeDefaultAlts;
     ComputeSets;
     return GenerateMod(Yes.parsePass, settings);
@@ -1319,8 +1322,6 @@ private string GenerateMod(Flag!"parsePass" parsePass, Settings settings)
 
     void InclFix(char Term)
     {
-        import std.exception : enforce;
-
         char c = Fix.front.to!char;
 
         while (c != Term)

@@ -2,6 +2,7 @@ module gamma.parsgen.lalr1.CodeGenerator;
 
 import gamma.grammar.hyper.HyperGrammar : HyperGrammar;
 import gamma.output.FixWriter : includeFix;
+import gamma.output.ParserOutputOptions : ParserOutputOptions;
 import gamma.output.SourceWriter : indent;
 import gamma.parsgen.lalr1.OrderedLR1Tables : OrderedLR1Tables;
 import gamma.parsgen.lalr1.ParserGrammarBuilder : ParserGrammar;
@@ -82,19 +83,6 @@ private auto generateSyntaxTreeWriterModule(HyperGrammar hyperGrammar, const Par
     output.close;
 
     return tuple!("fileName", "moduleName")(fileName, moduleName);
-}
-
-public struct ParserOutputOptions
-{
-    string directory;
-
-    string compilerModuleName;
-
-    string evaluatorModuleName;
-
-    string lexerModuleName;
-
-    int hyperArityMask;
 }
 
 private string syntaxTreeWriterFunctions(HyperGrammar hyperGrammar)

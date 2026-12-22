@@ -11,9 +11,7 @@
  * Both take exact symbol names.
  * Nonterminals may have no rules.
  * Duplicate alternatives are retained, and whitespace is allowed between tokens.
- * Declare lowered EBNF rules with group, option or repetition. Options and
- * repetitions end with the generated empty alternative; each repetition body
- * ends with the generated self-reference. Anonymous names denote inline operators.
+ * Use TestLoweredGrammarBuilder for lowered EBNF rules.
  *
  * Use TestHyperGrammarBuilder for affixes.
  * Declare each parameterized nonterminal once with signature, using + for output and - for input domains.
@@ -46,7 +44,6 @@ module gamma.grammar.TestGrammarBuilder;
 import gamma.grammar.Grammar;
 import gamma.grammar.GrammarBuilder;
 import gamma.grammar.Nonterminal;
-import gamma.grammar.Rule : Rule;
 import io : Input, Position;
 import std.algorithm : canFind;
 import std.exception : enforce;
@@ -58,60 +55,35 @@ struct TestGrammarBuilder
 {
     mixin TestGrammarVocabulary;
 
-    private Rule.OperatorKind[string] operatorKindByName;
-
-    public void group(string name)
-    {
-        this.operatorKindByName[name] = Rule.OperatorKind.group;
-    }
-
-    public void option(string name)
-    {
-        this.operatorKindByName[name] = Rule.OperatorKind.option;
-    }
-
-    public void repetition(string name)
-    {
-        this.operatorKindByName[name] = Rule.OperatorKind.repetition;
-    }
-
     public Grammar grammar()
-    in (!this.rules.empty, "no rules were supplied")
     {
-        import std.range : front;
-
-        GrammarBuilder builder;
-        auto start = builder.addRule(this.rules.front);
-
-        foreach (text; this.rules[1 .. $])
-            builder.addRule(text);
-        foreach (name; this.nonterminalNames)
-            builder.buildNonterminal(name);
-        foreach (name; this.starredNonterminalNames)
-        {
-            auto nonterminal = builder.nonterminalMap.get(name, null);
-
-            assert(nonterminal !is null, format!"undefined starred nonterminal '%s'"(name));
-
-            builder.star(nonterminal);
-        }
-
-        import std.algorithm : startsWith;
-        import std.typecons : No, Yes;
-
-        Rule.Lowering[Nonterminal] loweringByNonterminal = null;
-
-        foreach (name, kind; this.operatorKindByName)
-        {
-            auto nonterminal = builder.nonterminalMap.get(name, null);
-
-            assert(nonterminal !is null && !builder.alternativesMap[nonterminal.index].empty,
-                format!"undefined lowered operator '%s'"(name));
-            loweringByNonterminal[nonterminal] = Rule.Lowering(kind,
-                name.startsWith("_") ? Yes.inlineOperator : No.inlineOperator);
-        }
-        return builder.buildGrammar(start, loweringByNonterminal);
+        return buildTestGrammar(this.rules, this.nonterminalNames, this.starredNonterminalNames,
+            (ref GrammarBuilder builder, string name) => builder.buildNonterminal(name));
     }
+}
+
+package(gamma.grammar) Grammar buildTestGrammar(RuleText[] rules, string[] nonterminalNames,
+    string[] starredNonterminalNames, Nonterminal function(ref GrammarBuilder, string) buildNonterminal)
+in (!rules.empty, "no rules were supplied")
+{
+    import std.range : front;
+
+    GrammarBuilder builder;
+    auto start = builder.addRule(rules.front, buildNonterminal);
+
+    foreach (text; rules[1 .. $])
+        builder.addRule(text, buildNonterminal);
+    foreach (name; nonterminalNames)
+        buildNonterminal(builder, name);
+    foreach (name; starredNonterminalNames)
+    {
+        auto nonterminal = builder.nonterminalMap.get(name, null);
+
+        assert(nonterminal !is null, format!"undefined starred nonterminal '%s'"(name));
+        builder.star(nonterminal);
+    }
+
+    return builder.buildGrammar(start);
 }
 
 alias RuleText = Tuple!(string, "lhs", string, "rhs");
@@ -155,7 +127,8 @@ public auto symbol(Grammar grammar, string name)
     assert(0, format!"unknown grammar symbol '%s'"(name));
 }
 
-private Nonterminal addRule(ref GrammarBuilder builder, RuleText ruleText)
+private Nonterminal addRule(ref GrammarBuilder builder, RuleText ruleText,
+    Nonterminal function(ref GrammarBuilder, string) buildNonterminal)
 {
     import gamma.grammar.Alternative : Alternative;
     import gamma.grammar.LhsNode : LhsNode;
@@ -163,7 +136,7 @@ private Nonterminal addRule(ref GrammarBuilder builder, RuleText ruleText)
     import gamma.grammar.SymbolNode : SymbolNode;
 
     const rule = ruleText.parse;
-    auto lhs = builder.buildNonterminal(rule.lhs.text);
+    auto lhs = buildNonterminal(builder, rule.lhs.text);
     Node[] rhs = null;
 
     foreach (symbol; rule.rhs)
@@ -171,7 +144,7 @@ private Nonterminal addRule(ref GrammarBuilder builder, RuleText ruleText)
         if (symbol.isTerminal)
             rhs ~= new SymbolNode(builder.buildTerminal(symbol.text.quote), symbol.position);
         else
-            rhs ~= new SymbolNode(builder.buildNonterminal(symbol.text), symbol.position);
+            rhs ~= new SymbolNode(buildNonterminal(builder, symbol.text), symbol.position);
     }
     builder.add(new Alternative(new LhsNode(lhs, rule.lhs.position), rhs, rule.lhs.position));
     return lhs;

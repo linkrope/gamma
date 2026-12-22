@@ -8,8 +8,8 @@ import std.utf : byCodeUnit;
 /**
  * Writes the simple lexer used by the LL parser.
  */
-public string generateLexer(HyperGrammar grammar, string outputDirectory)
-in (grammar.grammar.isPlain)
+public auto generateLexer(HyperGrammar hyperGrammar, string compilerName, string outputDirectory)
+in (hyperGrammar.grammar.isPlain)
 {
     import gamma.lexgen.Token : firstUserToken;
     import gamma.output.FixWriter : includeFix;
@@ -19,11 +19,11 @@ in (grammar.grammar.isPlain)
     import std.exception : enforce;
     import std.path : buildPath;
     import std.stdio : File;
+    import std.typecons : tuple;
 
     enum predefinedTokenWidth = 8;
     enum fixName = "lexgen.fix.d";
-    const compilerName = grammar.startSymbol.toString;
-    const terminals = grammar.terminals;
+    const terminals = hyperGrammar.terminals;
     const moduleName = format!"%sLex"(compilerName);
     const fileName = buildPath(outputDirectory, format!"%s.d"(moduleName));
     size_t maxTokenWidth = predefinedTokenWidth;
@@ -57,7 +57,7 @@ in (grammar.grammar.isPlain)
     includeFix(fix, output, '$', fixName);
     output.close;
 
-    return fileName;
+    return tuple!("moduleName", "fileNames")(moduleName, [fileName]);
 }
 
 private size_t terminalWidth(string spelling)
