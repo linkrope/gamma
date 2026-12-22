@@ -642,13 +642,13 @@ unittest
     assert(secondCase > firstAlternative && secondAlternative > secondCase);
 }
 
-/** Returns generated parser source without compiling or running the compiler. */
+/**
+ * Returns generated parser source without compiling or running the compiler.
+ */
 private string generatedParser(LoweredGrammar grammar, Analysis analysis)
 {
-    import gamma.output.ParserOutputOptions : ParserOutputOptions;
     import gamma.parsgen.ell1.CodeGenerator : generateCode;
     import std.file : mkdir, readText, rmdirRecurse, tempDir;
-    import std.format : format;
     import std.path : buildPath;
     import std.uuid : randomUUID;
 
@@ -658,8 +658,5 @@ private string generatedParser(LoweredGrammar grammar, Analysis analysis)
     scope (exit)
         rmdirRecurse(directory);
 
-    const name = grammar.startSymbol.toString;
-    const options = ParserOutputOptions(directory, name, format!"%sEval"(name), format!"%sLex"(name), 0);
-
-    return readText(generateCode(grammar, analysis, options).front);
+    return readText(generateCode(grammar, analysis, directory, 0).front);
 }

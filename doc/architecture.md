@@ -103,7 +103,8 @@ It checks that each variable is defined according to parameter direction and tha
 
 ## EBNF support
 
-Groups, options, and repetitions remain explicit AST nodes while parsing so parameter and position information survives.
+Groups, options, and repetitions remain explicit AST nodes while parsing
+so parameter and position information survives.
 `EBNFConverter` then lowers them to a plain grammar:
 
 - Group → generated helper rule.
@@ -112,12 +113,12 @@ Groups, options, and repetitions remain explicit AST nodes while parsing so para
 - Direct forms such as `S: ( ... ).` avoid a redundant wrapper helper.
 
 The lowered grammar is cached by `plainHyperGrammar`.
-`LoweredGrammar` in `grammar.hyper` retains the EBNF operator kind in a mapping
-keyed by the effective left-hand-side nonterminal. Anonymous operator nonterminals
-identify embedded expressions. The generic grammar and its rules contain the
-context-free productions used by all parser generators.
-See [EBNFConverter.d](../src/gamma/grammar/hyper/EBNFConverter.d#L22) and
-[ADR 0002](adr/0002-retain-ebnf-metadata-in-the-plain-grammar.md).
+`LoweredGrammar` in `grammar.hyper` retains the EBNF operator kind
+in a mapping keyed by the effective left-hand-side nonterminal.
+Anonymous operator nonterminals identify embedded expressions.
+The generic grammar and its rules contain the context-free productions used by all parser generators.
+See [EBNFConverter.d](../src/gamma/grammar/hyper/EBNFConverter.d#L22)
+and [ADR 0002](adr/0002-retain-ebnf-metadata-in-the-plain-grammar.md).
 
 ## The key migration seam
 
@@ -151,7 +152,7 @@ creates recovery defaults, and emits parser procedures.
 [ell1gen.d](../src/epsilon/ell1gen.d#L349)
 
 [Gamma’s simple lexer generator](../src/gamma/lexgen/CodeGenerator.d)
-emits `<Start>Lex` directly from the plain hyper grammar.
+emits `Lexer` directly from the plain hyper grammar.
 EBNF lowering preserves terminal indices.
 EAGBuilder uses those indices for its hyper-terminal table and terminal factors
 while retaining its own compact nonterminal mapping and EBNF rule construction.
@@ -191,7 +192,7 @@ The `-p` option disables this treatment of starred nonterminals.
 
 The parser constructs a compact syntax tree containing rule applications for both syntax and lexical nonterminals.
 It passes the tree and syntax-error count to the evaluator.
-See [ell1parser.fix.d](../fix/ell1parser.fix.d) and [lexgen.fix.d](../fix/lexgen.fix.d).
+See [ell1parser.fix.d](../fix/ell1parser.fix.d) and [lexer.fix.d](../fix/lexer.fix.d).
 
 ## LR(1) parsing
 
@@ -206,14 +207,16 @@ lexical nonterminals ──> character grammar ──> LALR tables ─┤
                                                                 └─ direct syntax tree ──> Epsilon evaluator
 ```
 
-The generated `<Start>Lexer` module owns the syntax-terminal trie
+The generated `Lexer` module owns the syntax-terminal trie
 and runs it beside the character-LR recognizer for lexical nonterminals.
 `LR1Lexer` chooses the longer candidate and prefers the terminal on an equal-length tie.
 Tokens carry Gamma symbol indices and, for lexical nonterminals, addresses of compact syntax-tree fragments.
 The lexer and syntax parser share LALR table construction and serialization.
 
-`gamma.main` passes the lexer module name, evaluator module name, compiler name,
-output directory, and evaluator arity mask to the parser emitter.
+`gamma.main` passes the output directory and evaluator arity mask to the parser emitter.
+Generated modules use fixed names (`Parser`, `Evaluator`, `Lexer`, `LRTables`,
+`LexerTables`, `SyntaxTreeWriter`). The executable takes the start symbol name.
+Generating another grammar in the same output directory overwrites shared source files.
 The generated parser translates Gamma symbol indices to its own token IDs.
 Both emitters use the plain Gamma hyper grammar.
 

@@ -1355,7 +1355,7 @@ private string GenerateModule(Settings settings)
     }
 
     enum fixName = "soag.fix.d";
-    const name = eag.BaseName ~ "Eval";
+    const name = "Evaluator";
     const fileName = settings.path(name ~ ".d");
 
     Fix = Input(fixName, import(fixName));
@@ -1408,8 +1408,7 @@ private string GenerateModule(Settings settings)
     else
         output.write(0);
     InclFix('$');
-    output.write(eag.BaseName);
-    output.write("Eval");
+    output.write(name);
     InclFix('$');
     output.flush;
     SLAGGen.FinitGen;

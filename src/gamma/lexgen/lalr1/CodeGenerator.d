@@ -8,26 +8,23 @@ import std.typecons : Flag;
 /**
  * Writes a lexer that exposes Gamma tokens and their compact syntax-tree fragments.
  */
-public auto generateLexer(HyperGrammar hyperGrammar, string compilerName, string outputDirectory,
+public string[] generateLexer(HyperGrammar hyperGrammar, string outputDirectory,
     Flag!"parsesLexicalNonterminals" parsesLexicalNonterminals)
 in (hyperGrammar.grammar.isPlain)
 {
     import gamma.lexgen.lalr1.LexerGrammarBuilder : toLexerGrammar;
     import gamma.parsgen.lalr1.LR1TablesWriter : writeModule;
-    import std.format : format;
     import std.path : buildPath;
-    import std.typecons : tuple;
 
-    const moduleName = format!"%sLexer"(compilerName);
-    const tablesModuleName = format!"%sTables"(moduleName);
-    const fileName = buildPath(outputDirectory, format!"%s.d"(moduleName));
-    const tablesFileName = buildPath(outputDirectory, format!"%s.d"(tablesModuleName));
+    enum tablesModuleName = "LexerTables";
+    const fileName = buildPath(outputDirectory, "Lexer.d");
+    const tablesFileName = buildPath(outputDirectory, "LexerTables.d");
     auto lexerGrammar = hyperGrammar.toLexerGrammar(parsesLexicalNonterminals);
 
     tablesFileName.writeModule(tablesModuleName, createLexerTables(lexerGrammar));
-    writeLexerModule(fileName, moduleName, tablesModuleName, lexerGrammar.terminalNames);
+    writeLexerModule(fileName, lexerGrammar.terminalNames);
 
-    return tuple!("moduleName", "fileNames")(moduleName, [fileName, tablesFileName]);
+    return [fileName, tablesFileName];
 }
 
 private LR1Tables createLexerTables(LexerGrammar lexerGrammar)
@@ -71,8 +68,7 @@ private LR1Tables createLexerTables(LexerGrammar lexerGrammar)
     return tables;
 }
 
-private void writeLexerModule(string fileName, string moduleName, string tablesModuleName,
-    const string[] terminalNames)
+private void writeLexerModule(string fileName, const string[] terminalNames)
 {
     import gamma.lexgen.lalr1.TerminalRecognizerWriter : writeTerminalRecognizer;
     import gamma.output.FixWriter : includeFix;
@@ -83,10 +79,6 @@ private void writeLexerModule(string fileName, string moduleName, string tablesM
     auto fix = Input(fixName, import(fixName));
     auto output = File(fileName, "w");
 
-    includeFix(fix, output, '$', fixName);
-    output.write(moduleName);
-    includeFix(fix, output, '$', fixName);
-    output.write(tablesModuleName);
     includeFix(fix, output, '$', fixName);
     output.writeTerminalRecognizer(terminalNames);
     includeFix(fix, output, '$', fixName);
