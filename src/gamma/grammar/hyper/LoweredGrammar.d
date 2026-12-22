@@ -7,32 +7,35 @@ import gamma.grammar.Node : Node;
 import gamma.grammar.Nonterminal : Nonterminal;
 import gamma.grammar.Rule : Rule;
 import std.range : back, empty;
+import std.typecons : Nullable;
 
-public enum OperatorKind
+public enum Operator
 {
-    none,
     group,
     option,
     repetition,
 }
 
-/** Bundles a plain grammar with the operators from which its rules were lowered. */
+/**
+ * Bundles a plain grammar with the operators from which its rules were lowered.
+ */
 public struct LoweredGrammar
 {
     alias grammar this;
 
     private Grammar grammar_;
-    private OperatorKind[Nonterminal] operatorByNonterminal;
 
-    public this(Grammar grammar, OperatorKind[Nonterminal] operatorByNonterminal = null)
+    private Operator[const(Nonterminal)] operatorByNonterminal;
+
+    public this(Grammar grammar, Operator[const(Nonterminal)] operatorByNonterminal = null)
     in (grammar !is null && grammar.isPlain)
     {
-        foreach (nonterminal, kind; operatorByNonterminal)
+        foreach (nonterminal, operator; operatorByNonterminal)
         {
             auto rule = grammar.ruleOf(nonterminal);
 
             assert(rule !is null && rule.lhs.nonterminal is nonterminal);
-            assert(kind != OperatorKind.none && validLowering(rule, kind));
+            assert(validLowering(rule, operator));
         }
         this.grammar_ = grammar;
         this.operatorByNonterminal = operatorByNonterminal.dup;
@@ -43,44 +46,49 @@ public struct LoweredGrammar
         return this.grammar_;
     }
 
-    public OperatorKind kindOf(const Nonterminal nonterminal) const
+    public Nullable!Operator operatorOf(const Nonterminal nonterminal) const
     {
-        return this.operatorByNonterminal.get(nonterminal, OperatorKind.none);
+        if (const operator = nonterminal in this.operatorByNonterminal)
+            return Nullable!Operator(*operator);
+        return Nullable!Operator();
     }
 
     public bool isInlineOperator(const Nonterminal nonterminal) const
     {
-        return kindOf(nonterminal) != OperatorKind.none && cast(const AnonymousNonterminal) nonterminal !is null;
+        return nonterminal in this.operatorByNonterminal && cast(const AnonymousNonterminal) nonterminal !is null;
     }
 
     public RuleBody body(Rule rule) const
     in (rule !is null && this.grammar_.ruleOf(rule.lhs.nonterminal) is rule)
     {
-        return RuleBody(rule, kindOf(rule.lhs.nonterminal));
+        return RuleBody(rule, operatorOf(rule.lhs.nonterminal));
     }
 
     public const(Alternative) exitAlternative(const Nonterminal nonterminal) const
     {
         auto rule = this.grammar_.ruleOf(nonterminal);
 
-        return rule !is null && hasExit(kindOf(nonterminal)) ? rule.alternatives.back : null;
+        return rule !is null && hasExit(operatorOf(nonterminal)) ? rule.alternatives.back : null;
     }
 }
 
-/** Provides the original body of a rule before EBNF lowering. */
+/**
+ * Provides the original body of a rule before EBNF lowering.
+ */
 public struct RuleBody
 {
     private Rule rule;
-    private OperatorKind kind;
+
+    private Nullable!Operator operator;
 
     public bool hasExit() const
     {
-        return .hasExit(this.kind);
+        return .hasExit(this.operator);
     }
 
     public bool repeats() const
     {
-        return this.kind == OperatorKind.repetition;
+        return this.operator == Operator.repetition;
     }
 
     public inout(Alternative)[] alternatives() inout
@@ -113,23 +121,23 @@ public struct RuleBody
     }
 }
 
-private bool hasExit(OperatorKind kind)
+private bool hasExit(Nullable!Operator operator)
 {
-    return kind == OperatorKind.option || kind == OperatorKind.repetition;
+    return operator == Operator.option || operator == Operator.repetition;
 }
 
-private bool validLowering(Rule rule, OperatorKind kind)
+private bool validLowering(Rule rule, Operator operator)
 {
     import gamma.grammar.SymbolNode : SymbolNode;
 
-    if (kind != OperatorKind.option && kind != OperatorKind.repetition)
+    if (operator != Operator.option && operator != Operator.repetition)
         return true;
 
     auto alternatives = rule.alternatives;
 
     if (alternatives.length < 2 || !alternatives.back.rhs.empty)
         return false;
-    if (kind == OperatorKind.repetition)
+    if (operator == Operator.repetition)
     {
         auto nonterminal = rule.lhs.nonterminal;
 

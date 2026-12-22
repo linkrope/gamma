@@ -2,46 +2,48 @@ module gamma.grammar.hyper.TestLoweredGrammarBuilder;
 
 import gamma.grammar.GrammarBuilder : GrammarBuilder;
 import gamma.grammar.hyper.AnonymousNonterminal : AnonymousNonterminal;
-import gamma.grammar.hyper.LoweredGrammar : LoweredGrammar, OperatorKind;
+import gamma.grammar.hyper.LoweredGrammar : LoweredGrammar, Operator;
 import gamma.grammar.Nonterminal : Nonterminal;
 import gamma.grammar.TestGrammarBuilder : buildTestGrammar, RuleText, symbol, TestGrammarVocabulary;
 import std.format : format;
 
-/** Declares lowered EBNF rules with their generated exits and recursive suffixes. */
+/**
+ * Declares lowered EBNF rules with their generated exits and recursive suffixes.
+ */
 struct TestLoweredGrammarBuilder
 {
     mixin TestGrammarVocabulary;
 
-    private OperatorKind[string] operatorKindByName;
+    private Operator[string] operatorByName;
 
     public void group(string name)
     {
-        this.operatorKindByName[name] = OperatorKind.group;
+        this.operatorByName[name] = Operator.group;
     }
 
     public void option(string name)
     {
-        this.operatorKindByName[name] = OperatorKind.option;
+        this.operatorByName[name] = Operator.option;
     }
 
     public void repetition(string name)
     {
-        this.operatorKindByName[name] = OperatorKind.repetition;
+        this.operatorByName[name] = Operator.repetition;
     }
 
     public LoweredGrammar loweredGrammar()
     {
         auto grammar = buildTestGrammar(this.rules, this.nonterminalNames, this.starredNonterminalNames,
             &buildTestNonterminal);
-        OperatorKind[Nonterminal] operatorByNonterminal = null;
+        Operator[const(Nonterminal)] operatorByNonterminal = null;
 
-        foreach (name, kind; this.operatorKindByName)
+        foreach (name, operator; this.operatorByName)
         {
             auto nonterminal = cast(Nonterminal) grammar.symbol(name);
 
             assert(nonterminal !is null && grammar.ruleOf(nonterminal) !is null,
                 format!"undefined lowered operator '%s'"(name));
-            operatorByNonterminal[nonterminal] = kind;
+            operatorByNonterminal[nonterminal] = operator;
         }
         return LoweredGrammar(grammar, operatorByNonterminal);
     }

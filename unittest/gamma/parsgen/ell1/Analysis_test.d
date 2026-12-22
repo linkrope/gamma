@@ -496,7 +496,7 @@ unittest
 unittest
 {
     import gamma.grammar.hyper.GrammarDiff : diff;
-    import gamma.grammar.hyper.LoweredGrammar : OperatorKind;
+    import gamma.grammar.hyper.LoweredGrammar : Operator;
     import gamma.input.epsilang.fixture : fixture;
 
     auto input = fixture;
@@ -532,7 +532,12 @@ unittest
     assert(difference.empty, difference);
     assert(analysis.valid);
     foreach (ruleIndex, rule; converted.rules)
-        assert(converted.kindOf(rule.lhs.nonterminal) == expected.kindOf(expected.rules[ruleIndex].lhs.nonterminal));
+        assert(converted.operatorOf(rule.lhs.nonterminal)
+                == expected.operatorOf(expected.rules[ruleIndex].lhs.nonterminal));
+    assert(converted.operatorOf(converted.startSymbol).isNull);
+    assert(converted.operatorOf(converted.rules[1].lhs.nonterminal) == Operator.repetition);
+    assert(converted.operatorOf(converted.rules[2].lhs.nonterminal) == Operator.option);
+    assert(converted.operatorOf(converted.rules[3].lhs.nonterminal) == Operator.group);
 
     auto repetition = converted.rules[1];
 
@@ -542,7 +547,7 @@ unittest
     assert(body.rhs(repetition.alternatives.front).length == 2);
     assert(!converted.isInlineOperator(repetition.lhs.nonterminal));
     assert(converted.isInlineOperator(converted.rules[2].lhs.nonterminal));
-    assert(LoweredGrammar(converted.grammar).kindOf(repetition.lhs.nonterminal) == OperatorKind.none);
+    assert(LoweredGrammar(converted.grammar).operatorOf(repetition.lhs.nonterminal).isNull);
     assert(analysis.director(converted.rules[1].alternatives.front).count == 3);
 }
 
