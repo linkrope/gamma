@@ -2,11 +2,10 @@ module gamma.grammar.hyper.LoweredGrammar;
 
 import gamma.grammar.Alternative : Alternative;
 import gamma.grammar.Grammar : Grammar;
-import gamma.grammar.hyper.AnonymousNonterminal : AnonymousNonterminal;
 import gamma.grammar.Node : Node;
 import gamma.grammar.Nonterminal : Nonterminal;
 import gamma.grammar.Rule : Rule;
-import std.range : back, empty;
+import std.range : back, dropBackOne, empty;
 import std.typecons : Nullable;
 
 public enum Operator
@@ -29,14 +28,8 @@ public struct LoweredGrammar
 
     public this(Grammar grammar, Operator[const(Nonterminal)] operatorByNonterminal = null)
     in (grammar !is null && grammar.isPlain)
+    in (validLowering(grammar, operatorByNonterminal))
     {
-        foreach (nonterminal, operator; operatorByNonterminal)
-        {
-            auto rule = grammar.ruleOf(nonterminal);
-
-            assert(rule !is null && rule.lhs.nonterminal is nonterminal);
-            assert(validLowering(rule, operator));
-        }
         this.grammar_ = grammar;
         this.operatorByNonterminal = operatorByNonterminal.dup;
     }
@@ -50,68 +43,56 @@ public struct LoweredGrammar
     {
         if (const operator = nonterminal in this.operatorByNonterminal)
             return Nullable!Operator(*operator);
+
         return Nullable!Operator();
     }
 
-    public bool isInlineOperator(const Nonterminal nonterminal) const
+    public bool isAnonymousOperator(const Nonterminal nonterminal) const
     {
-        return nonterminal in this.operatorByNonterminal && cast(const AnonymousNonterminal) nonterminal !is null;
+        import gamma.grammar.hyper.AnonymousNonterminal : AnonymousNonterminal;
+
+        return nonterminal in this.operatorByNonterminal
+            && cast(const AnonymousNonterminal) nonterminal !is null;
     }
 
-    public RuleBody body(Rule rule) const
-    in (rule !is null && this.grammar_.ruleOf(rule.lhs.nonterminal) is rule)
+    public RestoredRule restoredRule(Rule rule) const
+    in (rule !is null)
     {
-        return RuleBody(rule, operatorOf(rule.lhs.nonterminal));
+        return RestoredRule(rule, operatorOf(rule.lhs.nonterminal));
     }
 
-    public const(Alternative) exitAlternative(const Nonterminal nonterminal) const
+    public inout(RestoredRule) restoredRule(const Nonterminal nonterminal) inout
+    in (this.grammar_.ruleOf(nonterminal) !is null)
     {
-        auto rule = this.grammar_.ruleOf(nonterminal);
-
-        return rule !is null && hasExit(operatorOf(nonterminal)) ? rule.alternatives.back : null;
+        return inout(RestoredRule)(this.grammar_.ruleOf(nonterminal), operatorOf(nonterminal));
     }
 }
 
 /**
- * Provides the original body of a rule before EBNF lowering.
+ * A rule with accessors for processing its alternatives and body nodes, taking into account
+ * the EBNF operator from which it may have been lowered.
  */
-public struct RuleBody
+public struct RestoredRule
 {
     private Rule rule;
 
     private Nullable!Operator operator;
 
-    public bool hasExit() const
-    {
-        return .hasExit(this.operator);
-    }
-
-    public bool repeats() const
-    {
-        return this.operator == Operator.repetition;
-    }
-
-    public inout(Alternative)[] alternatives() inout
+    public inout(Alternative)[] entryAlternatives() inout
     {
         auto alternatives = this.rule.alternatives;
 
-        return hasExit ? alternatives[0 .. $ - 1] : alternatives;
+        return hasExit ? alternatives.dropBackOne : alternatives;
     }
 
-    public inout(Node)[] rhs(inout(Alternative) alternative) inout
-    in
+    public inout(Node)[] bodyNodes(inout(Alternative) alternative) inout
+    in (alternative !is null)
+    in (!repeats || !alternative.rhs.empty)
     {
-        import std.algorithm : canFind;
+        inout(Node)[] nodes = null;
 
-        assert(this.rule.alternatives.canFind!(candidate => candidate is alternative));
-        assert(!hasExit || alternative !is exitAlternative);
-    }
-    do
-    {
-        inout(Node)[] occurrences = null;
-
-        occurrences ~= repeats ? alternative.rhs[0 .. $ - 1] : alternative.rhs;
-        return occurrences;
+        nodes ~= repeats ? alternative.rhs.dropBackOne : alternative.rhs;
+        return nodes;
     }
 
     public inout(Alternative) exitAlternative() inout
@@ -119,14 +100,32 @@ public struct RuleBody
     {
         return this.rule.alternatives.back;
     }
+
+    public bool hasExit() const
+    {
+        return this.operator == Operator.option || this.operator == Operator.repetition;
+    }
+
+    public bool repeats() const
+    {
+        return this.operator == Operator.repetition;
+    }
 }
 
-private bool hasExit(Nullable!Operator operator)
+private bool validLowering(Grammar grammar, const Operator[const(Nonterminal)] operatorByNonterminal)
 {
-    return operator == Operator.option || operator == Operator.repetition;
+    foreach (nonterminal, operator; operatorByNonterminal)
+    {
+        auto rule = grammar.ruleOf(nonterminal);
+
+        if (rule !is null && !validLowering(rule, operator))
+            return false;
+    }
+    return true;
 }
 
 private bool validLowering(Rule rule, Operator operator)
+in (rule !is null)
 {
     import gamma.grammar.SymbolNode : SymbolNode;
 
@@ -135,13 +134,14 @@ private bool validLowering(Rule rule, Operator operator)
 
     auto alternatives = rule.alternatives;
 
-    if (alternatives.length < 2 || !alternatives.back.rhs.empty)
+    if (alternatives.length <= 1 || !alternatives.back.rhs.empty)
         return false;
+
     if (operator == Operator.repetition)
     {
-        auto nonterminal = rule.lhs.nonterminal;
+        const nonterminal = rule.lhs.nonterminal;
 
-        foreach (alternative; alternatives[0 .. $ - 1])
+        foreach (alternative; alternatives.dropBackOne)
         {
             if (alternative.rhs.empty)
                 return false;
@@ -152,5 +152,6 @@ private bool validLowering(Rule rule, Operator operator)
                 return false;
         }
     }
+
     return true;
 }

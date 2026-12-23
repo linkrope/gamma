@@ -1,6 +1,6 @@
 module gamma.parsgen.ell1.OperatorWarnings;
 
-import gamma.grammar.hyper.LoweredGrammar : LoweredGrammar, RuleBody;
+import gamma.grammar.hyper.LoweredGrammar : LoweredGrammar, RestoredRule;
 import gamma.grammar.Node : Node;
 import gamma.grammar.Nonterminal : Nonterminal;
 import gamma.grammar.Rule : Rule;
@@ -12,20 +12,20 @@ import std.range : empty;
 package void warnOperators(LoweredGrammar grammar, Analysis analysis)
 {
     foreach (rule; grammar.rules)
-        if (analysis.isGenerated(rule.lhs.nonterminal) && !grammar.isInlineOperator(rule.lhs.nonterminal))
+        if (analysis.isGenerated(rule.lhs.nonterminal) && !grammar.isAnonymousOperator(rule.lhs.nonterminal))
             warnOperatorsIn(grammar, analysis, rule, analysis.emptyTokenSet);
 }
 
 private void warnOperatorsIn(LoweredGrammar grammar, Analysis analysis, Rule rule, const BitArray possible)
 {
     auto nonterminal = rule.lhs.nonterminal;
-    auto body = grammar.body(rule);
+    auto restoredRule = grammar.restoredRule(rule);
     const entry = analysis.first(nonterminal);
-    const conditional = body.hasExit;
-    auto alternatives = body.alternatives;
+    const conditional = restoredRule.hasExit;
+    auto alternatives = restoredRule.entryAlternatives;
 
     if (conditional && !possible.bitsSet.empty)
-        warnDecision(rule, body, possible, entry, analysis.follow(nonterminal));
+        warnDecision(rule, restoredRule, possible, entry, analysis.follow(nonterminal));
 
     const singleAlternativeLookahead = conditional ? entry : possible;
 
@@ -33,19 +33,20 @@ private void warnOperatorsIn(LoweredGrammar grammar, Analysis analysis, Rule rul
     {
         const lookahead = alternatives.length > 1 ? analysis.director(alternative) : singleAlternativeLookahead;
 
-        warnOperatorsIn(grammar, analysis, body.rhs(alternative), lookahead);
+        warnOperatorsIn(grammar, analysis, restoredRule.bodyNodes(alternative), lookahead);
     }
 }
 
-private void warnDecision(Rule rule, RuleBody body, const BitArray possible, const BitArray entry, const BitArray exit)
+private void warnDecision(Rule rule, RestoredRule restoredRule, const BitArray possible, const BitArray entry,
+    const BitArray exit)
 {
     import log : warn;
 
     if ((possible - exit).bitsSet.empty && (possible & entry).bitsSet.empty)
-        warn!"dead %s in %s\n%s"(body.repeats ? "braces" : "brackets", rule.lhs.nonterminal,
-            body.exitAlternative.position);
-    else if (!body.repeats && (possible - entry).bitsSet.empty)
-        warn!"useless brackets in %s\n%s"(rule.lhs.nonterminal, body.exitAlternative.position);
+        warn!"dead %s in %s\n%s"(restoredRule.repeats ? "braces" : "brackets", rule.lhs.nonterminal,
+            restoredRule.exitAlternative.position);
+    else if (!restoredRule.repeats && (possible - entry).bitsSet.empty)
+        warn!"useless brackets in %s\n%s"(rule.lhs.nonterminal, restoredRule.exitAlternative.position);
 }
 
 private void warnOperatorsIn(LoweredGrammar grammar, Analysis analysis, Node[] nodes, const BitArray possible)
@@ -62,7 +63,7 @@ private void warnOperatorsIn(LoweredGrammar grammar, Analysis analysis, Node[] n
         {
             auto rule = grammar.ruleOf(nonterminal);
 
-            if (rule !is null && grammar.isInlineOperator(nonterminal))
+            if (rule !is null && grammar.isAnonymousOperator(nonterminal))
                 warnOperatorsIn(grammar, analysis, rule, lookahead);
         }
         lookahead[] = false;

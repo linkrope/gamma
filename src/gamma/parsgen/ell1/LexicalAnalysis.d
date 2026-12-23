@@ -78,10 +78,10 @@ package final class LexicalAnalysis
                     ? "start symbol must not be a token" : "start symbol must not be a sub-token");
         if (nonterminal in starred && properties.isNullable(nonterminal))
             lexicalError(rule.lhs.position, format!"marked token %s is nullable"(nonterminal));
-        auto body = this.grammar.body(rule);
+        auto restoredRule = this.grammar.restoredRule(rule);
 
-        foreach (alternative; body.alternatives)
-            pruneNonTailCalls(body.rhs(alternative));
+        foreach (alternative; restoredRule.entryAlternatives)
+            pruneNonTailCalls(restoredRule.bodyNodes(alternative));
     }
 
     private void pruneNonTailCalls(Node[] nodes)
@@ -132,10 +132,9 @@ package final class LexicalAnalysis
         import std.algorithm : filter, joiner, map;
         import std.typecons : tuple;
 
-        auto body = this.grammar.body(rule);
+        auto restoredRule = this.grammar.restoredRule(rule);
 
-        return
-        body.alternatives.map!(alternative => body.rhs(alternative)).joiner
+        return restoredRule.entryAlternatives.map!(alternative => restoredRule.bodyNodes(alternative)).joiner
             .map!(node => tuple(cast(Nonterminal) this.symbolOf(node), node))
             .filter!(call => call[0]!is null && !this.isPredicate(call[0]));
     }
