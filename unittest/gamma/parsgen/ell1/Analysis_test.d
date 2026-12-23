@@ -541,17 +541,17 @@ unittest
 
     auto repetition = converted.rules[1];
 
-    auto body = converted.body(repetition);
+    auto restoredRule = converted.restoredRule(repetition);
 
-    assert(body.exitAlternative.rhs.empty);
-    assert(body.rhs(repetition.alternatives.front).length == 2);
-    assert(!converted.isInlineOperator(repetition.lhs.nonterminal));
-    assert(converted.isInlineOperator(converted.rules[2].lhs.nonterminal));
+    assert(restoredRule.exitAlternative.rhs.empty);
+    assert(restoredRule.bodyNodes(repetition.alternatives.front).length == 2);
+    assert(!converted.isAnonymousOperator(repetition.lhs.nonterminal));
+    assert(converted.isAnonymousOperator(converted.rules[2].lhs.nonterminal));
     assert(LoweredGrammar(converted.grammar).operatorOf(repetition.lhs.nonterminal).isNull);
     assert(analysis.director(converted.rules[1].alternatives.front).count == 3);
 }
 
-@("lowered rule body queries preserve qualifiers and copy their arrays")
+@("restored rule queries preserve qualifiers and copy their arrays")
 unittest
 {
     import gamma.grammar.Alternative : Alternative;
@@ -567,12 +567,12 @@ unittest
     }
     auto grammar = builder.loweredGrammar;
     auto rule = grammar.ruleOf(grammar.startSymbol);
-    auto body = grammar.body(rule);
-    const readOnlyBody = body;
-    auto readOnlyAlternatives = readOnlyBody.alternatives;
-    auto readOnlyOccurrences = readOnlyBody.rhs(readOnlyAlternatives.front);
-    auto alternatives = body.alternatives;
-    auto occurrences = body.rhs(alternatives.front);
+    auto restoredRule = grammar.restoredRule(rule);
+    const readOnlyRule = restoredRule;
+    auto readOnlyAlternatives = readOnlyRule.entryAlternatives;
+    auto readOnlyOccurrences = readOnlyRule.bodyNodes(readOnlyAlternatives.front);
+    auto alternatives = restoredRule.entryAlternatives;
+    auto occurrences = restoredRule.bodyNodes(alternatives.front);
 
     static assert(is(typeof(readOnlyAlternatives) == const(Alternative)[]));
     static assert(is(typeof(readOnlyOccurrences) == const(Node)[]));
@@ -584,8 +584,32 @@ unittest
     alternatives.front = null;
     occurrences.front = null;
 
-    assert(body.alternatives.front is readOnlyAlternatives.front);
-    assert(body.rhs(body.alternatives.front).front is readOnlyOccurrences.front);
+    assert(restoredRule.entryAlternatives.front is readOnlyAlternatives.front);
+    assert(restoredRule.bodyNodes(restoredRule.entryAlternatives.front).front is readOnlyOccurrences.front);
+}
+
+@("operator metadata for an abandoned nonterminal is harmless")
+unittest
+{
+    import gamma.grammar.hyper.LoweredGrammar : Operator;
+    import gamma.grammar.Nonterminal : Nonterminal;
+
+    TestLoweredGrammarBuilder builder;
+
+    with (builder)
+    {
+        rule("S", "a");
+        nonterminal("_1");
+    }
+    auto grammar = builder.loweredGrammar.grammar;
+    auto abandoned = grammar.nonterminals[1];
+    Operator[const(Nonterminal)] operatorByNonterminal = [abandoned: Operator.repetition];
+    auto analysis = new Analysis(LoweredGrammar(grammar, operatorByNonterminal));
+
+    assert(grammar.ruleOf(abandoned) is null);
+    assert(analysis.valid);
+    assert(!analysis.isGenerated(abandoned));
+    assert(analysis.exitDirector(abandoned).bitsSet.empty);
 }
 
 @("calls to nonproductive nonterminals generate a runtime error")

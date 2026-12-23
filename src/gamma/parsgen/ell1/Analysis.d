@@ -161,9 +161,12 @@ public final class Analysis
 
     public BitArray exitDirector(const Nonterminal nonterminal) const
     {
-        auto alternative = this.grammar.exitAlternative(nonterminal);
+        if (this.grammar.ruleOf(nonterminal) is null)
+            return emptyTokenSet;
 
-        return alternative !is null ? director(alternative) : emptyTokenSet;
+        const restoredRule = this.grammar.restoredRule(nonterminal);
+
+        return restoredRule.hasExit ? director(restoredRule.exitAlternative) : emptyTokenSet;
     }
 
     private bool nullable(Node[] nodes)
@@ -272,10 +275,10 @@ public final class Analysis
 
         foreach (rule; this.grammar.rules)
         {
-            auto body = this.grammar.body(rule);
+            auto restoredRule = this.grammar.restoredRule(rule);
 
-            foreach (alternative; body.alternatives)
-                leftCorners[rule.lhs.nonterminal] ~= leftCornersOf(body.rhs(alternative));
+            foreach (alternative; restoredRule.entryAlternatives)
+                leftCorners[rule.lhs.nonterminal] ~= leftCornersOf(restoredRule.bodyNodes(alternative));
         }
         foreach (rule; this.grammar.rules)
         {
@@ -329,12 +332,12 @@ public final class Analysis
             if (isPredicate(nonterminal))
                 continue;
 
-            auto body = this.grammar.body(rule);
+            auto restoredRule = this.grammar.restoredRule(rule);
             auto used = emptyTokenSet;
 
-            foreach (alternative; body.alternatives)
+            foreach (alternative; restoredRule.entryAlternatives)
                 assignDirector(rule, alternative, used);
-            if (body.hasExit)
+            if (restoredRule.hasExit)
                 assignOperatorExit(rule, used);
         }
     }
@@ -342,8 +345,8 @@ public final class Analysis
     private void assignOperatorExit(Rule rule, ref BitArray used)
     {
         auto nonterminal = rule.lhs.nonterminal;
-        auto body = this.grammar.body(rule);
-        auto exitAlternative = body.exitAlternative;
+        auto restoredRule = this.grammar.restoredRule(rule);
+        auto exitAlternative = restoredRule.exitAlternative;
         const lexicalTail = isLexicalTail(nonterminal) && !used[separatorToken];
         auto exit = assignTokens(follow(nonterminal), used, exitAlternative.position,
             lexicalTail ? Yes.suppressConflict : No.suppressConflict);
@@ -351,7 +354,7 @@ public final class Analysis
         // The operator's entry decision uses FIRST before selecting a body alternative.
         const entry = first(nonterminal);
 
-        foreach (alternative; body.alternatives)
+        foreach (alternative; restoredRule.entryAlternatives)
             this.directorByAlternative[alternative] &= entry;
         if (lexicalTail)
             exit = follow(nonterminal) - entry;
@@ -360,7 +363,7 @@ public final class Analysis
 
     private void assignDirector(Rule rule, Alternative alternative, ref BitArray used)
     {
-        auto rhs = this.grammar.body(rule).rhs(alternative);
+        auto rhs = this.grammar.restoredRule(rule).bodyNodes(alternative);
         auto tokens = firstOf(rhs);
 
         if (nullable(rhs))

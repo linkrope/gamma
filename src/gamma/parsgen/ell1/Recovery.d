@@ -38,7 +38,7 @@ public final class Recovery
 
     public bool isAnonymous(Nonterminal nonterminal) const
     {
-        return this.grammar.isInlineOperator(nonterminal);
+        return this.grammar.isAnonymousOperator(nonterminal);
     }
 
     public BitArray synchronization(Node occurrence) const
@@ -63,22 +63,22 @@ public final class Recovery
 
     private bool canExit(Nonterminal nonterminal)
     {
-        return this.grammar.body(this.grammar.ruleOf(nonterminal)).hasExit;
+        return this.grammar.restoredRule(this.grammar.ruleOf(nonterminal)).hasExit;
     }
 
     private BitArray computeSets(Nonterminal nonterminal, const BitArray local, const BitArray initialFollow)
     {
         const first = this.analysis.first(nonterminal);
-        auto body = this.grammar.body(this.grammar.ruleOf(nonterminal));
-        const continuation = body.repeats ? first : this.analysis.emptyTokenSet;
+        auto restoredRule = this.grammar.restoredRule(this.grammar.ruleOf(nonterminal));
+        const continuation = restoredRule.repeats ? first : this.analysis.emptyTokenSet;
 
-        foreach (alternative; body.alternatives)
-            computeAlternativeSets(nonterminal, body.rhs(alternative), local, continuation);
+        foreach (alternative; restoredRule.entryAlternatives)
+            computeAlternativeSets(nonterminal, restoredRule.bodyNodes(alternative), local, continuation);
 
         auto synchronization = local | first;
 
         this.recoveryByNonterminal[nonterminal] = synchronization.dup;
-        this.expectedByNonterminal[nonterminal] = body.hasExit && isAnonymous(nonterminal)
+        this.expectedByNonterminal[nonterminal] = restoredRule.hasExit && isAnonymous(nonterminal)
             ? first | initialFollow : first.dup;
         return synchronization;
     }
@@ -161,7 +161,7 @@ public final class Recovery
 
     private void registerCandidates(Nonterminal nonterminal, ref DefaultCandidates work)
     {
-        foreach (priority, alternative; this.grammar.body(this.grammar.ruleOf(nonterminal)).alternatives)
+        foreach (priority, alternative; this.grammar.restoredRule(this.grammar.ruleOf(nonterminal)).entryAlternatives)
         {
             auto dependencies = dependenciesOf(alternative);
             const candidateIndex = work.candidates.length;
