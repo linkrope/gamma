@@ -113,12 +113,9 @@ so parameter and position information survives.
 - Direct forms such as `S: ( ... ).` avoid a redundant wrapper helper.
 
 The lowered grammar is cached by `plainHyperGrammar`.
-`LoweredGrammar` in `grammar.hyper` retains the EBNF operator kind
-in a mapping keyed by the effective left-hand-side nonterminal.
-Anonymous operator nonterminals identify embedded expressions.
-The generic grammar and its rules contain the context-free productions used by all parser generators.
-See [EBNFConverter.d](../src/gamma/grammar/hyper/EBNFConverter.d#L22)
-and [ADR 0002](adr/0002-retain-ebnf-metadata-in-the-plain-grammar.md).
+It supplies context-free productions for grammar properties, affix validation,
+and LALR generation. The ELL(1) generator uses the original EBNF grammar.
+See [EBNFConverter.d](../src/gamma/grammar/hyper/EBNFConverter.d#L22).
 
 ## The key migration seam
 
@@ -175,12 +172,16 @@ creates visit sequences, and optionally performs storage/liveness optimization.
 Gamma generates recursive-descent parsers for Single-Sweep and SOAG, unless `--lalr` is requested.
 SLAG uses the Epsilon parser with affix evaluation during parsing.
 [Analysis](../src/gamma/parsgen/ell1/Analysis.d)
-computes FIRST, FOLLOW and director sets over the plain hyper grammar.
+computes FIRST, FOLLOW and director sets over the original hyper EBNF grammar.
+It uses the plain grammar for nullability, productivity, reachability and predicates.
+Embedded operators have anonymous nonterminals, and direct named operators use the named nonterminal.
+FOLLOW propagation includes the repetition's FIRST set in its body continuation.
+Options and repetitions have a separate exit director set.
 These and the recovery synchronization sets are represented by fixed-size `BitArray`s
 indexed by token number. The emitter enumerates set bits in token-number order.
 [CodeGenerator](../src/gamma/parsgen/ell1/CodeGenerator.d)
-emits procedures with conditional options and iterative repetitions using the EBNF metadata
-described in [ADR 0002](adr/0002-retain-ebnf-metadata-in-the-plain-grammar.md).
+emits procedures with conditional options and iterative repetitions from the original EBNF nodes,
+preserving the evaluator's numbered alternatives and recursive tree records.
 [Recovery](../src/gamma/parsgen/ell1/Recovery.d) supplies default alternatives and synchronization sets.
 
 The simple lexer provides terminal lookahead, including keywords, symbols and individual characters.
@@ -218,7 +219,7 @@ Generated modules use fixed names (`Parser`, `Evaluator`, `Lexer`, `LRTables`,
 `LexerTables`, `SyntaxTreeWriter`). The executable takes the start symbol name.
 Generating another grammar in the same output directory overwrites shared source files.
 The generated parser translates Gamma symbol indices to its own token IDs.
-Both emitters use the plain Gamma hyper grammar.
+Both LR(1) emitters use the plain Gamma hyper grammar.
 
 The parser projection makes lexical hyper nonterminals terminals and removes predicate nodes from syntactic RHSs.
 [ParserGrammarBuilder.d](../src/gamma/parsgen/lalr1/ParserGrammarBuilder.d#L31)

@@ -231,7 +231,7 @@ void compile(Input input, const Arguments arguments)
     }
     else if (needsTree)
     {
-        fileNames = generateELL1Modules(hyperGrammar, outputDirectory, epsilonEAG.hyperArityMask,
+        fileNames = generateELL1Modules(eag.hyperEBNFGrammar, outputDirectory, epsilonEAG.hyperArityMask,
             parsesLexicalNonterminals)
             ~ fileNames;
     }
@@ -248,10 +248,11 @@ private string[] generateELL1Modules(HyperGrammar hyperGrammar, string outputDir
     import gamma.parsgen.ell1.Analysis : generateParser;
     import gamma.parsgen.ell1.CodeGenerator : generateCode;
 
-    const lexerFiles = generateLexer(hyperGrammar, outputDirectory);
-    auto parser = generateParser(hyperGrammar.loweredGrammar, parsesLexicalNonterminals);
+    const lexerFiles = generateLexer(hyperGrammar.plainHyperGrammar, outputDirectory);
+    auto parser = generateParser(hyperGrammar.grammar, parsesLexicalNonterminals,
+        hyperGrammar.plainHyperGrammar.grammar);
 
-    return generateCode(hyperGrammar.loweredGrammar, parser, outputDirectory, hyperArityMask) ~ lexerFiles;
+    return generateCode(hyperGrammar.grammar, parser, outputDirectory, hyperArityMask) ~ lexerFiles;
 }
 
 private string[] generateLALRModules(HyperGrammar hyperGrammar, string outputDirectory,

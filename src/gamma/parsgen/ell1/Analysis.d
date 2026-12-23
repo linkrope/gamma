@@ -1,8 +1,11 @@
 module gamma.parsgen.ell1.Analysis;
 
 import gamma.grammar.Alternative : Alternative;
+import gamma.grammar.Grammar : Grammar;
 import gamma.grammar.GrammarProperties : GrammarProperties;
-import gamma.grammar.hyper.LoweredGrammar : LoweredGrammar;
+import gamma.grammar.hyper.Operator : directNamedOperator, Operator;
+import gamma.grammar.hyper.Option : Option;
+import gamma.grammar.hyper.Repetition : Repetition;
 import gamma.grammar.Node : Node;
 import gamma.grammar.Nonterminal : Nonterminal;
 import gamma.grammar.Rule : Rule;
@@ -19,21 +22,24 @@ import std.range : empty;
 import std.typecons : Flag, No, Yes;
 
 /** Computes the predictive decisions required to generate an ELL(1) parser. */
-public Analysis generateParser(LoweredGrammar grammar, Flag!"parsesLexicalNonterminals" parsesLexicalNonterminals)
+public Analysis generateParser(Grammar grammar, Flag!"parsesLexicalNonterminals" parsesLexicalNonterminals,
+    Grammar plainGrammar = null)
 {
     import std.exception : enforce;
 
-    auto analysis = new Analysis(grammar, parsesLexicalNonterminals);
+    auto analysis = new Analysis(grammar, parsesLexicalNonterminals, plainGrammar);
 
     enforce(analysis.valid, "invalid ELL(1) grammar");
     return analysis;
 }
 
-/** Predictive decisions for the plain grammar. */
+/** Predictive decisions for the EBNF grammar. */
 public final class Analysis
 {
-    private LoweredGrammar grammar;
+    private Grammar grammar;
     private GrammarProperties properties;
+    private Operator[const(Nonterminal)] operatorByNonterminal;
+    private BitArray[const(Nonterminal)] exitByNonterminal;
     private size_t tokenCount;
     private BitArray[Symbol] firstBySymbol;
     private BitArray[Nonterminal] followByNonterminal;
@@ -42,12 +48,19 @@ public final class Analysis
     private bool valid_ = true;
     private LexicalAnalysis lexical;
 
-    public this(LoweredGrammar grammar,
-        Flag!"parsesLexicalNonterminals" parsesLexicalNonterminals = No.parsesLexicalNonterminals)
-    in (grammar.grammar !is null && grammar.isPlain)
+    public this(Grammar grammar,
+        Flag!"parsesLexicalNonterminals" parsesLexicalNonterminals = No.parsesLexicalNonterminals,
+        Grammar plainGrammar = null)
+    in (grammar !is null)
     {
+        import gamma.grammar.hyper.EBNFConverter : convert;
+
         this.grammar = grammar;
-        this.properties = new GrammarProperties(this.grammar, this.grammar.starredNonterminals);
+        this.properties = new GrammarProperties(plainGrammar is null
+                ? (grammar.isPlain ? grammar
+                    : grammar.convert) : plainGrammar, grammar.starredNonterminals);
+        foreach (rule; grammar.rules)
+            collectRule(rule.lhs.nonterminal, rule, rule.directNamedOperator);
         this.tokenCount = grammar.terminals.length + firstUserToken;
         foreach (terminal; this.grammar.terminals)
         {
@@ -61,16 +74,63 @@ public final class Analysis
             this.firstBySymbol[nonterminal] = emptyTokenSet;
             this.followByNonterminal[nonterminal] = emptyTokenSet;
         }
-        this.lexical = new LexicalAnalysis(this.grammar, this.properties, &symbolOf, &isPredicate,
+        this.lexical = new LexicalAnalysis(this.grammar, this,
             parsesLexicalNonterminals);
         this.valid_ = this.lexical.valid;
         computeFirst;
         computeFollow;
-        computeOccurrenceFollow;
         checkLeftRecursion;
         computeDirectors;
         if (this.valid_)
             warnOperators(this.grammar, this);
+    }
+
+    /** Returns the original body rule associated with a parser procedure. */
+    public inout(Rule) ruleOf(const Nonterminal nonterminal) inout
+    {
+        if (auto operator = operatorOf(nonterminal))
+            return operator.rule;
+        return this.grammar.ruleOf(nonterminal);
+    }
+
+    /** Returns the original operator, if the procedure implements one. */
+    public inout(Operator) operatorOf(const Nonterminal nonterminal) inout
+    {
+        if (auto operator = nonterminal in this.operatorByNonterminal)
+            return *operator;
+        return null;
+    }
+
+    public bool hasExit(const Nonterminal nonterminal) const
+    {
+        auto operator = operatorOf(nonterminal);
+
+        return cast(const Option) operator !is null || cast(Repetition) operator !is null;
+    }
+
+    public bool repeats(const Nonterminal nonterminal) const
+    {
+        return cast(const Repetition) operatorOf(nonterminal) !is null;
+    }
+
+    public bool isAnonymous(const Nonterminal nonterminal) const
+    {
+        import gamma.grammar.hyper.AnonymousNonterminal : AnonymousNonterminal;
+
+        return operatorOf(nonterminal) !is null && cast(const AnonymousNonterminal) nonterminal !is null;
+    }
+
+    private void collectRule(Nonterminal nonterminal, Rule rule, Operator operator)
+    {
+        if (operator !is null)
+        {
+            this.operatorByNonterminal[nonterminal] = operator;
+            rule = operator.rule;
+        }
+        foreach (alternative; rule.alternatives)
+            foreach (node; alternative.rhs)
+                if (auto child = cast(Operator) node)
+                    collectRule(child.rule.lhs.nonterminal, child.rule, child);
     }
 
     public bool valid() const
@@ -91,7 +151,7 @@ public final class Analysis
     /** Returns whether a nonterminal requires a generated parser procedure. */
     public bool isGenerated(Nonterminal nonterminal)
     {
-        return this.grammar.ruleOf(nonterminal) !is null && !isPredicate(nonterminal)
+        return ruleOf(nonterminal) !is null && !isPredicate(nonterminal)
             && this.properties.isProductive(nonterminal) && this.properties.isReachable(nonterminal);
     }
 
@@ -150,9 +210,12 @@ public final class Analysis
         return this.directorByAlternative.get(alternative, emptyTokenSet).dup;
     }
 
-    /** Returns the symbol of a plain grammar occurrence. */
+    /** Returns the symbol represented by a grammar occurrence. */
     public Symbol symbolOf(Node node)
     {
+        if (auto operator = cast(Operator) node)
+            return operator.rule.lhs.nonterminal;
+
         auto occurrence = cast(SymbolNode) node;
 
         assert(occurrence !is null);
@@ -161,12 +224,7 @@ public final class Analysis
 
     public BitArray exitDirector(const Nonterminal nonterminal) const
     {
-        if (this.grammar.ruleOf(nonterminal) is null)
-            return emptyTokenSet;
-
-        const restoredRule = this.grammar.restoredRule(nonterminal);
-
-        return restoredRule.hasExit ? director(restoredRule.exitAlternative) : emptyTokenSet;
+        return this.exitByNonterminal.get(nonterminal, emptyTokenSet).dup;
     }
 
     private bool nullable(Node[] nodes)
@@ -196,15 +254,18 @@ public final class Analysis
 
     private void computeFirst()
     {
-        auto rules = this.grammar.rules;
+        auto nonterminals = this.grammar.nonterminals;
         bool changed = true;
 
         while (changed)
         {
             changed = false;
-            foreach (rule; rules)
+            foreach (nonterminal; nonterminals)
             {
-                auto nonterminal = rule.lhs.nonterminal;
+                auto rule = ruleOf(nonterminal);
+
+                if (rule is null)
+                    continue;
                 const oldCount = this.firstBySymbol[nonterminal].count;
 
                 foreach (alternative; rule.alternatives)
@@ -217,7 +278,7 @@ public final class Analysis
     private void computeFollow()
     {
         auto startFollow = emptyTokenSet;
-        auto rules = this.grammar.rules;
+        auto nonterminals = this.grammar.nonterminals;
         bool changed = true;
 
         startFollow[endToken] = true;
@@ -225,84 +286,77 @@ public final class Analysis
         while (changed)
         {
             changed = false;
-            foreach (rule; rules)
-                foreach (alternative; rule.alternatives)
-                    changed |= propagateFollow(rule.lhs.nonterminal, alternative);
+            foreach (nonterminal; nonterminals)
+                if (auto rule = ruleOf(nonterminal))
+                    foreach (alternative; rule.alternatives)
+                        changed |= propagateFollow(nonterminal, alternative);
         }
-    }
-
-    private void computeOccurrenceFollow()
-    {
-        foreach (rule; this.grammar.rules)
-            foreach (alternative; rule.alternatives)
-                foreach (nodeIndex, occurrence; alternative.rhs)
-                    this.followByOccurrence[occurrence] = followAfter(rule.lhs.nonterminal, alternative, nodeIndex);
     }
 
     private bool propagateFollow(Nonterminal lhs, Alternative alternative)
     {
+        auto following = follow(lhs);
         bool changed = false;
 
-        foreach (nodeIndex, node; alternative.rhs)
+        if (repeats(lhs))
+            following |= this.firstBySymbol[lhs];
+        foreach_reverse (occurrence; alternative.rhs)
         {
-            auto nonterminal = cast(Nonterminal) symbolOf(node);
+            auto symbol = symbolOf(occurrence);
+            auto tokens = following.dup;
+            auto nonterminal = cast(Nonterminal) symbol;
 
-            if (nonterminal is null || isPredicate(nonterminal))
-                continue;
-            const oldCount = this.followByNonterminal[nonterminal].count;
+            if (crossesLexicalBoundary(lhs, symbol))
+                tokens[separatorToken] = true;
+            this.followByOccurrence[occurrence] = tokens;
+            if (nonterminal !is null && !isPredicate(nonterminal))
+            {
+                const oldCount = this.followByNonterminal[nonterminal].count;
 
-            this.followByNonterminal[nonterminal] |= followAfter(lhs, alternative, nodeIndex);
-            changed |= this.followByNonterminal[nonterminal].count != oldCount;
+                this.followByNonterminal[nonterminal] |= tokens;
+                changed |= this.followByNonterminal[nonterminal].count != oldCount;
+            }
+            if (!isNullable(symbol))
+                following[] = false;
+            following |= this.firstBySymbol[symbol];
         }
         return changed;
-    }
-
-    private BitArray followAfter(Nonterminal lhs, Alternative alternative, size_t nodeIndex)
-    {
-        auto suffix = alternative.rhs[nodeIndex + 1 .. $];
-        auto tokens = firstOf(suffix);
-
-        if (crossesLexicalBoundary(lhs, symbolOf(alternative.rhs[nodeIndex])))
-            tokens[separatorToken] = true;
-        if (nullable(suffix))
-            tokens |= this.followByNonterminal[lhs];
-        return tokens;
     }
 
     private void checkLeftRecursion()
     {
         Nonterminal[][Nonterminal] leftCorners = null;
 
-        foreach (rule; this.grammar.rules)
-        {
-            auto restoredRule = this.grammar.restoredRule(rule);
-
-            foreach (alternative; restoredRule.entryAlternatives)
-                leftCorners[rule.lhs.nonterminal] ~= leftCornersOf(restoredRule.bodyNodes(alternative));
-        }
-        foreach (rule; this.grammar.rules)
-        {
-            auto nonterminal = rule.lhs.nonterminal;
-            Nonterminal[] pending = leftCorners.get(nonterminal, null).dup;
-            Nonterminal[] visited = null;
-
-            for (size_t pendingIndex = 0; pendingIndex < pending.length; ++pendingIndex)
+        foreach (nonterminal; this.grammar.nonterminals)
+            if (auto rule = ruleOf(nonterminal))
+                foreach (alternative; rule.alternatives)
+                    leftCorners[nonterminal] ~= leftCornersOf(alternative.rhs);
+        foreach (nonterminal; this.grammar.nonterminals)
+            if (isLeftRecursive(nonterminal, leftCorners))
             {
-                auto candidate = pending[pendingIndex];
+                ruleOf(nonterminal).lhs.position.markError("left recursion");
+                this.valid_ = false;
+            }
+    }
 
-                if (candidate == nonterminal)
-                {
-                    rule.lhs.position.markError("left recursion");
-                    this.valid_ = false;
-                    break;
-                }
-                if (!visited.canFind(candidate))
-                {
-                    visited ~= candidate;
-                    pending ~= leftCorners.get(candidate, null);
-                }
+    private bool isLeftRecursive(Nonterminal nonterminal, Nonterminal[][Nonterminal] leftCorners)
+    {
+        Nonterminal[] pending = leftCorners.get(nonterminal, null).dup;
+        Nonterminal[] visited = null;
+
+        for (size_t pendingIndex = 0; pendingIndex < pending.length; ++pendingIndex)
+        {
+            auto candidate = pending[pendingIndex];
+
+            if (candidate == nonterminal)
+                return true;
+            if (!visited.canFind(candidate))
+            {
+                visited ~= candidate;
+                pending ~= leftCorners.get(candidate, null);
             }
         }
+        return false;
     }
 
     private Nonterminal[] leftCornersOf(Node[] nodes)
@@ -325,49 +379,45 @@ public final class Analysis
      * fewer lookaheads warns; an entirely shadowed alternative is an error. */
     private void computeDirectors()
     {
-        foreach (rule; this.grammar.rules)
+        foreach (nonterminal; this.grammar.nonterminals)
         {
-            auto nonterminal = rule.lhs.nonterminal;
+            auto rule = ruleOf(nonterminal);
 
-            if (isPredicate(nonterminal))
+            if (rule is null || isPredicate(nonterminal))
                 continue;
 
-            auto restoredRule = this.grammar.restoredRule(rule);
             auto used = emptyTokenSet;
 
-            foreach (alternative; restoredRule.entryAlternatives)
-                assignDirector(rule, alternative, used);
-            if (restoredRule.hasExit)
-                assignOperatorExit(rule, used);
+            foreach (alternative; rule.alternatives)
+                assignDirector(nonterminal, alternative, used);
+            if (hasExit(nonterminal))
+                assignOperatorExit(nonterminal, used);
         }
     }
 
-    private void assignOperatorExit(Rule rule, ref BitArray used)
+    private void assignOperatorExit(Nonterminal nonterminal, ref BitArray used)
     {
-        auto nonterminal = rule.lhs.nonterminal;
-        auto restoredRule = this.grammar.restoredRule(rule);
-        auto exitAlternative = restoredRule.exitAlternative;
         const lexicalTail = isLexicalTail(nonterminal) && !used[separatorToken];
-        auto exit = assignTokens(follow(nonterminal), used, exitAlternative.position,
+        auto exit = assignTokens(follow(nonterminal), used, operatorOf(nonterminal).position,
             lexicalTail ? Yes.suppressConflict : No.suppressConflict);
 
         // The operator's entry decision uses FIRST before selecting a body alternative.
         const entry = first(nonterminal);
 
-        foreach (alternative; restoredRule.entryAlternatives)
+        foreach (alternative; ruleOf(nonterminal).alternatives)
             this.directorByAlternative[alternative] &= entry;
         if (lexicalTail)
             exit = follow(nonterminal) - entry;
-        this.directorByAlternative[exitAlternative] = exit;
+        this.exitByNonterminal[nonterminal] = exit;
     }
 
-    private void assignDirector(Rule rule, Alternative alternative, ref BitArray used)
+    private void assignDirector(Nonterminal nonterminal, Alternative alternative, ref BitArray used)
     {
-        auto rhs = this.grammar.restoredRule(rule).bodyNodes(alternative);
+        auto rhs = alternative.rhs;
         auto tokens = firstOf(rhs);
 
         if (nullable(rhs))
-            tokens |= this.followByNonterminal[rule.lhs.nonterminal];
+            tokens |= this.followByNonterminal[nonterminal];
         this.directorByAlternative[alternative] = assignTokens(tokens, used, alternative.position);
     }
 

@@ -11,7 +11,7 @@
  * Both take exact symbol names.
  * Nonterminals may have no rules.
  * Duplicate alternatives are retained, and whitespace is allowed between tokens.
- * Use TestLoweredGrammarBuilder for lowered EBNF rules.
+ * Use TestEBNFGrammarBuilder for EBNF rules.
  *
  * Use TestHyperGrammarBuilder for affixes.
  * Declare each parameterized nonterminal once with signature, using + for output and - for input domains.

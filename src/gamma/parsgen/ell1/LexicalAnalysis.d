@@ -1,11 +1,10 @@
 module gamma.parsgen.ell1.LexicalAnalysis;
 
-import gamma.grammar.GrammarProperties : GrammarProperties;
-import gamma.grammar.hyper.LoweredGrammar : LoweredGrammar;
+import gamma.grammar.Grammar : Grammar;
 import gamma.grammar.Node : Node;
 import gamma.grammar.Nonterminal : Nonterminal;
-import gamma.grammar.Rule : Rule;
 import gamma.grammar.Symbol : Symbol;
+import gamma.parsgen.ell1.Analysis : Analysis;
 import gamma.util.Position : markError, Position;
 import set : Set;
 import std.format : format;
@@ -17,36 +16,29 @@ package final class LexicalAnalysis
     private bool valid_ = true;
     private bool[Nonterminal] lexicalNonterminals;
     private bool[Nonterminal] lexicalTailNonterminals;
-    private LoweredGrammar grammar;
-    private Symbol delegate(Node) symbolOf;
-    private bool delegate(Symbol) isPredicate;
+    private Analysis analysis;
 
-    this(LoweredGrammar grammar, GrammarProperties properties,
-        Symbol delegate(Node) symbolOf, bool delegate(Symbol) isPredicate,
+    this(Grammar grammar, Analysis analysis,
         Flag!"parsesLexicalNonterminals" parsesLexicalNonterminals)
     {
         if (parsesLexicalNonterminals)
             return;
-        this.grammar = grammar;
-        this.symbolOf = symbolOf;
-        this.isPredicate = isPredicate;
+        this.analysis = analysis;
 
         auto starred = grammar.starredNonterminals;
 
         foreach (nonterminal; starred.byKey)
-            if (!isPredicate(nonterminal))
+            if (!analysis.isPredicate(nonterminal))
                 collectLexical(nonterminal);
         this.lexicalTailNonterminals = this.lexicalNonterminals.dup;
-        foreach (rule; grammar.rules)
+        foreach (nonterminal; grammar.nonterminals)
         {
-            auto nonterminal = rule.lhs.nonterminal;
-
-            if (isPredicate(nonterminal))
+            if (analysis.ruleOf(nonterminal) is null || analysis.isPredicate(nonterminal))
                 continue;
             if (isLexical(nonterminal))
-                checkLexicalRule(grammar.startSymbol, properties, starred, nonterminal, rule);
+                checkLexicalRule(grammar.startSymbol, starred, nonterminal);
             else
-                checkSyntaxRule(starred, rule);
+                checkSyntaxRule(starred, nonterminal);
         }
     }
 
@@ -70,18 +62,17 @@ package final class LexicalAnalysis
         return !isLexical(lhs) && isLexical(cast(Nonterminal) rhs);
     }
 
-    private void checkLexicalRule(Nonterminal start, GrammarProperties properties, Set!Nonterminal starred,
-        Nonterminal nonterminal, Rule rule)
+    private void checkLexicalRule(Nonterminal start, Set!Nonterminal starred, Nonterminal nonterminal)
     {
+        auto rule = this.analysis.ruleOf(nonterminal);
+
         if (nonterminal == start)
             lexicalError(rule.lhs.position, nonterminal in starred
                     ? "start symbol must not be a token" : "start symbol must not be a sub-token");
-        if (nonterminal in starred && properties.isNullable(nonterminal))
+        if (nonterminal in starred && this.analysis.isNullable(nonterminal))
             lexicalError(rule.lhs.position, format!"marked token %s is nullable"(nonterminal));
-        auto restoredRule = this.grammar.restoredRule(rule);
-
-        foreach (alternative; restoredRule.entryAlternatives)
-            pruneNonTailCalls(restoredRule.bodyNodes(alternative));
+        foreach (alternative; rule.alternatives)
+            pruneNonTailCalls(alternative.rhs);
     }
 
     private void pruneNonTailCalls(Node[] nodes)
@@ -90,9 +81,9 @@ package final class LexicalAnalysis
 
         foreach_reverse (node; nodes)
         {
-            auto child = cast(Nonterminal) this.symbolOf(node);
+            auto child = cast(Nonterminal) this.analysis.symbolOf(node);
 
-            if (child !is null && this.isPredicate(child))
+            if (child !is null && this.analysis.isPredicate(child))
                 continue;
             if (!atTail && child !is null)
                 removeLexicalTail(child);
@@ -100,12 +91,12 @@ package final class LexicalAnalysis
         }
     }
 
-    private void checkSyntaxRule(Set!Nonterminal starred, Rule rule)
+    private void checkSyntaxRule(Set!Nonterminal starred, Nonterminal nonterminal)
     {
-        foreach (child, occurrence; calls(rule))
+        foreach (child, occurrence; calls(nonterminal))
             if (isLexical(child) && !(child in starred))
                 lexicalError(occurrence.position, format!"nonterminal %s calls sub-token %s"(
-                        rule.lhs.nonterminal, child));
+                        nonterminal, child));
     }
 
     private void collectLexical(Nonterminal nonterminal)
@@ -113,8 +104,8 @@ package final class LexicalAnalysis
         if (isLexical(nonterminal))
             return;
         this.lexicalNonterminals[nonterminal] = true;
-        if (auto rule = this.grammar.ruleOf(nonterminal))
-            foreach (child, occurrence; calls(rule))
+        if (this.analysis.ruleOf(nonterminal) !is null)
+            foreach (child, occurrence; calls(nonterminal))
                 collectLexical(child);
     }
 
@@ -122,21 +113,19 @@ package final class LexicalAnalysis
     {
         if (!this.lexicalTailNonterminals.remove(nonterminal))
             return;
-        if (auto rule = this.grammar.ruleOf(nonterminal))
-            foreach (child, occurrence; calls(rule))
+        if (this.analysis.ruleOf(nonterminal) !is null)
+            foreach (child, occurrence; calls(nonterminal))
                 removeLexicalTail(child);
     }
 
-    private auto calls(Rule rule)
+    private auto calls(Nonterminal nonterminal)
     {
         import std.algorithm : filter, joiner, map;
         import std.typecons : tuple;
 
-        auto restoredRule = this.grammar.restoredRule(rule);
-
-        return restoredRule.entryAlternatives.map!(alternative => restoredRule.bodyNodes(alternative)).joiner
-            .map!(node => tuple(cast(Nonterminal) this.symbolOf(node), node))
-            .filter!(call => call[0]!is null && !this.isPredicate(call[0]));
+        return this.analysis.ruleOf(nonterminal).alternatives.map!(alternative => alternative.rhs).joiner
+            .map!(node => tuple(cast(Nonterminal) this.analysis.symbolOf(node), node))
+            .filter!(call => call[0]!is null && !this.analysis.isPredicate(call[0]));
     }
 
     private void lexicalError(Position position, string message)

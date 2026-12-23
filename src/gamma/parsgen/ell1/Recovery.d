@@ -2,7 +2,6 @@ module gamma.parsgen.ell1.Recovery;
 
 import gamma.grammar.Alternative : Alternative;
 import gamma.grammar.Grammar : Grammar;
-import gamma.grammar.hyper.LoweredGrammar : LoweredGrammar;
 import gamma.grammar.Node : Node;
 import gamma.grammar.Nonterminal : Nonterminal;
 import gamma.grammar.Terminal : Terminal;
@@ -14,16 +13,14 @@ import std.range : empty;
 /** Computes synchronization sets and terminating default alternatives. */
 public final class Recovery
 {
-    private LoweredGrammar grammar;
     private Analysis analysis;
     private BitArray[Node] recoveryByOccurrence;
     private BitArray[Nonterminal] recoveryByNonterminal;
     private BitArray[Nonterminal] expectedByNonterminal;
     private Alternative[Nonterminal] defaultByNonterminal;
 
-    public this(LoweredGrammar grammar, Analysis analysis)
+    public this(Grammar grammar, Analysis analysis)
     {
-        this.grammar = grammar;
         this.analysis = analysis;
         foreach (nonterminal; grammar.nonterminals)
             if (!isAnonymous(nonterminal) && analysis.isGenerated(nonterminal))
@@ -38,7 +35,7 @@ public final class Recovery
 
     public bool isAnonymous(Nonterminal nonterminal) const
     {
-        return this.grammar.isAnonymousOperator(nonterminal);
+        return this.analysis.isAnonymous(nonterminal);
     }
 
     public BitArray synchronization(Node occurrence) const
@@ -61,24 +58,18 @@ public final class Recovery
         return this.defaultByNonterminal.get(nonterminal, null);
     }
 
-    private bool canExit(Nonterminal nonterminal)
-    {
-        return this.grammar.restoredRule(this.grammar.ruleOf(nonterminal)).hasExit;
-    }
-
     private BitArray computeSets(Nonterminal nonterminal, const BitArray local, const BitArray initialFollow)
     {
         const first = this.analysis.first(nonterminal);
-        auto restoredRule = this.grammar.restoredRule(this.grammar.ruleOf(nonterminal));
-        const continuation = restoredRule.repeats ? first : this.analysis.emptyTokenSet;
+        const continuation = this.analysis.repeats(nonterminal) ? first : this.analysis.emptyTokenSet;
 
-        foreach (alternative; restoredRule.entryAlternatives)
-            computeAlternativeSets(nonterminal, restoredRule.bodyNodes(alternative), local, continuation);
+        foreach (alternative; this.analysis.ruleOf(nonterminal).alternatives)
+            computeAlternativeSets(nonterminal, alternative.rhs, local, continuation);
 
         auto synchronization = local | first;
 
         this.recoveryByNonterminal[nonterminal] = synchronization.dup;
-        this.expectedByNonterminal[nonterminal] = restoredRule.hasExit && isAnonymous(nonterminal)
+        this.expectedByNonterminal[nonterminal] = this.analysis.hasExit(nonterminal) && isAnonymous(nonterminal)
             ? first | initialFollow : first.dup;
         return synchronization;
     }
@@ -161,7 +152,7 @@ public final class Recovery
 
     private void registerCandidates(Nonterminal nonterminal, ref DefaultCandidates work)
     {
-        foreach (priority, alternative; this.grammar.restoredRule(this.grammar.ruleOf(nonterminal)).entryAlternatives)
+        foreach (priority, alternative; this.analysis.ruleOf(nonterminal).alternatives)
         {
             auto dependencies = dependenciesOf(alternative);
             const candidateIndex = work.candidates.length;
@@ -220,7 +211,7 @@ public final class Recovery
     private bool requiresDefault(Nonterminal nonterminal)
     {
         return this.analysis.isGenerated(nonterminal)
-            && !canExit(nonterminal);
+            && !this.analysis.hasExit(nonterminal);
     }
 
 }

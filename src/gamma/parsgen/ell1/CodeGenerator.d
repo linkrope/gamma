@@ -1,6 +1,6 @@
 module gamma.parsgen.ell1.CodeGenerator;
 
-import gamma.grammar.hyper.LoweredGrammar : LoweredGrammar;
+import gamma.grammar.Grammar : Grammar;
 import gamma.grammar.Node : Node;
 import gamma.grammar.Nonterminal : Nonterminal;
 import gamma.grammar.Terminal : Terminal;
@@ -14,7 +14,7 @@ import std.stdio : File;
 /**
  * Emits recursive-descent procedures that construct evaluator-compatible rule records.
  */
-public string[] generateCode(LoweredGrammar grammar, Analysis analysis, string outputDirectory,
+public string[] generateCode(Grammar grammar, Analysis analysis, string outputDirectory,
     int hyperArityMask)
 in (analysis.valid)
 {
@@ -35,7 +35,7 @@ in (analysis.valid)
     output.write(hyperArityMask);
     includeFix(fix, output, '$', fixName);
 
-    auto emitter = Emitter(output, grammar, analysis, new Recovery(grammar, analysis));
+    auto emitter = Emitter(output, analysis, new Recovery(grammar, analysis));
 
     foreach (nonterminal; grammar.nonterminals)
         if (analysis.isGenerated(nonterminal))
@@ -47,28 +47,26 @@ in (analysis.valid)
 private struct Emitter
 {
     File output;
-    LoweredGrammar grammar;
     Analysis analysis;
     Recovery recovery;
 
     void writeRule(Nonterminal nonterminal)
     {
-        auto rule = grammar.ruleOf(nonterminal);
-        auto restoredRule = grammar.restoredRule(rule);
+        auto rule = analysis.ruleOf(nonterminal);
 
         output.writefln!"SyntaxTreeNode parse%s() {"(nonterminal.index);
-        if (restoredRule.repeats)
+        if (analysis.repeats(nonterminal))
             output.writeln("    RepetitionFrame[] frames;");
-        if (!restoredRule.hasExit && rule.alternatives.length == 1)
+        if (!analysis.hasExit(nonterminal) && rule.alternatives.length == 1)
         {
             writeAlternative(nonterminal, 0);
             output.writeln("}");
             return;
         }
         writeDecisions(nonterminal);
-        if (restoredRule.repeats)
+        if (analysis.repeats(nonterminal))
         {
-            output.writefln!"    auto result = ruleNode(%s, null, S.Pos);"(rule.alternatives.length);
+            output.writefln!"    auto result = ruleNode(%s, null, S.Pos);"(rule.alternatives.length + 1);
             output.writeln("    foreach_reverse (frame; frames) {");
             output.writeln("        result = ruleNode(frame.alternative, frame.children ~ result, frame.position);");
             output.writeln("    }\n    return result;");
@@ -80,16 +78,15 @@ private struct Emitter
 
     void writeDecisions(Nonterminal nonterminal)
     {
-        auto rule = grammar.ruleOf(nonterminal);
-        auto restoredRule = grammar.restoredRule(rule);
+        auto rule = analysis.ruleOf(nonterminal);
         const exit = analysis.exitDirector(nonterminal);
 
         output.writeln("    iterations: while (true) {");
-        if (restoredRule.hasExit && !restoredRule.repeats && !exit.bitsSet.empty)
+        if (analysis.hasExit(nonterminal) && !analysis.repeats(nonterminal) && !exit.bitsSet.empty)
             output.writefln!"    if ([%(%s, %)].canFind(token)) return ruleNode(%s, null, S.Pos);"(exit.bitsSet,
-                rule.alternatives.length);
+                rule.alternatives.length + 1);
         output.writeln("    switch (token) {");
-        foreach (alternativeIndex, alternative; restoredRule.entryAlternatives)
+        foreach (alternativeIndex, alternative; rule.alternatives)
         {
             const director = analysis.director(alternative);
 
@@ -99,7 +96,7 @@ private struct Emitter
             writeAlternative(nonterminal, alternativeIndex);
             output.writeln("    }");
         }
-        if (restoredRule.repeats && !exit.bitsSet.empty)
+        if (analysis.repeats(nonterminal) && !exit.bitsSet.empty)
             output.writefln!"    case %(%s, %): break iterations;"(exit.bitsSet);
         writeRecovery(nonterminal);
         output.writeln("    }\n    }");
@@ -107,15 +104,14 @@ private struct Emitter
 
     void writeRecovery(Nonterminal nonterminal)
     {
-        auto rule = grammar.ruleOf(nonterminal);
-        auto restoredRule = grammar.restoredRule(rule);
+        auto rule = analysis.ruleOf(nonterminal);
 
         output.writeln("    default: {\n        if (repairMode) {");
-        if (restoredRule.repeats)
+        if (analysis.repeats(nonterminal))
             output.writeln("            break iterations;");
-        else if (restoredRule.hasExit)
+        else if (analysis.hasExit(nonterminal))
             output.writefln!"            return ruleNode(%s, null, S.Pos);"(
-                rule.alternatives.length);
+                rule.alternatives.length + 1);
         else
         {
             auto alternative = recovery.defaultAlternative(nonterminal);
@@ -134,13 +130,12 @@ private struct Emitter
 
     void writeAlternative(Nonterminal nonterminal, size_t alternativeIndex)
     {
-        auto rule = grammar.ruleOf(nonterminal);
-        auto restoredRule = grammar.restoredRule(rule);
+        auto rule = analysis.ruleOf(nonterminal);
 
         output.writeln("        const position = S.Pos;\n        SyntaxTreeNode[] children;");
-        foreach (node; restoredRule.bodyNodes(rule.alternatives[alternativeIndex]))
+        foreach (node; rule.alternatives[alternativeIndex].rhs)
             writeOccurrence(nonterminal, node);
-        if (restoredRule.repeats)
+        if (analysis.repeats(nonterminal))
         {
             output.writeln("        if (S.Pos == position) break iterations;");
             output.writefln!"        frames ~= RepetitionFrame(%s, children, position);"(alternativeIndex + 1);
