@@ -1,4 +1,4 @@
-module gamma.parsgen.ell1.Analysis;
+module gamma.parsgen.ell1.ParserModel;
 
 import gamma.grammar.Alternative : Alternative;
 import gamma.grammar.Grammar : Grammar;
@@ -21,31 +21,47 @@ import std.bitmanip : BitArray;
 import std.range : empty;
 import std.typecons : Flag, No, Yes;
 
-/** Computes the predictive decisions required to generate an ELL(1) parser. */
-public Analysis generateParser(Grammar grammar, Flag!"parsesLexicalNonterminals" parsesLexicalNonterminals,
+/**
+ * Computes the predictive decisions required to generate an ELL(1) parser.
+ */
+public ParserModel generateParser(Grammar grammar,
+    Flag!"parsesLexicalNonterminals" parsesLexicalNonterminals,
     Grammar plainGrammar = null)
 {
     import std.exception : enforce;
 
-    auto analysis = new Analysis(grammar, parsesLexicalNonterminals, plainGrammar);
+    auto parserModel = new ParserModel(grammar, parsesLexicalNonterminals, plainGrammar);
 
-    enforce(analysis.valid, "invalid ELL(1) grammar");
-    return analysis;
+    enforce(parserModel.valid, "invalid ELL(1) grammar");
+
+    return parserModel;
 }
 
-/** Predictive decisions for the EBNF grammar. */
-public final class Analysis
+/**
+ * Gives the ELL(1) code generator access to grammar rules and predictive decisions.
+ */
+public final class ParserModel
 {
     private Grammar grammar;
+
     private GrammarProperties properties;
-    private Operator[const(Nonterminal)] operatorByNonterminal;
-    private BitArray[const(Nonterminal)] exitByNonterminal;
+
+    private Operator[const(Nonterminal)] operatorByNonterminal = null;
+
+    private BitArray[const(Nonterminal)] exitByNonterminal = null;
+
     private size_t tokenCount;
-    private BitArray[Symbol] firstBySymbol;
-    private BitArray[Nonterminal] followByNonterminal;
-    private BitArray[Alternative] directorByAlternative;
-    private BitArray[Node] followByOccurrence;
+
+    private BitArray[Symbol] firstBySymbol = null;
+
+    private BitArray[Nonterminal] followByNonterminal = null;
+
+    private BitArray[Alternative] directorByAlternative = null;
+
+    private BitArray[Node] followByOccurrence = null;
+
     private bool valid_ = true;
+
     private LexicalAnalysis lexical;
 
     public this(Grammar grammar,
@@ -58,7 +74,8 @@ public final class Analysis
         this.grammar = grammar;
         this.properties = new GrammarProperties(plainGrammar is null
                 ? (grammar.isPlain ? grammar
-                    : grammar.convert) : plainGrammar, grammar.starredNonterminals);
+                    : grammar.convert) : plainGrammar,
+            grammar.starredNonterminals);
         foreach (rule; grammar.rules)
             collectRule(rule.lhs.nonterminal, rule, rule.directNamedOperator);
         this.tokenCount = grammar.terminals.length + firstUserToken;

@@ -5,7 +5,7 @@ import gamma.grammar.Node : Node;
 import gamma.grammar.Nonterminal : Nonterminal;
 import gamma.grammar.Terminal : Terminal;
 import gamma.lexgen.Token : firstUserToken;
-import gamma.parsgen.ell1.Analysis : Analysis;
+import gamma.parsgen.ell1.ParserModel : ParserModel;
 import gamma.parsgen.ell1.Recovery : Recovery;
 import std.bitmanip : BitArray;
 import std.range : empty, front;
@@ -14,9 +14,9 @@ import std.stdio : File;
 /**
  * Emits recursive-descent procedures that construct evaluator-compatible rule records.
  */
-public string[] generateCode(Grammar grammar, Analysis analysis, string outputDirectory,
+public string[] generateCode(Grammar grammar, ParserModel parserModel, string outputDirectory,
     int hyperArityMask)
-in (analysis.valid)
+in (parserModel.valid)
 {
     import gamma.output.FixWriter : includeFix;
     import io : Input;
@@ -35,10 +35,10 @@ in (analysis.valid)
     output.write(hyperArityMask);
     includeFix(fix, output, '$', fixName);
 
-    auto emitter = Emitter(output, analysis, new Recovery(grammar, analysis));
+    auto emitter = Emitter(output, parserModel, new Recovery(grammar, parserModel));
 
     foreach (nonterminal; grammar.nonterminals)
-        if (analysis.isGenerated(nonterminal))
+        if (parserModel.isGenerated(nonterminal))
             emitter.writeRule(nonterminal);
     includeFix(fix, output, '$', fixName);
     return [fileName];
@@ -47,24 +47,24 @@ in (analysis.valid)
 private struct Emitter
 {
     File output;
-    Analysis analysis;
+    ParserModel parserModel;
     Recovery recovery;
 
     void writeRule(Nonterminal nonterminal)
     {
-        auto rule = analysis.ruleOf(nonterminal);
+        auto rule = parserModel.ruleOf(nonterminal);
 
         output.writefln!"SyntaxTreeNode parse%s() {"(nonterminal.index);
-        if (analysis.repeats(nonterminal))
+        if (parserModel.repeats(nonterminal))
             output.writeln("    RepetitionFrame[] frames;");
-        if (!analysis.hasExit(nonterminal) && rule.alternatives.length == 1)
+        if (!parserModel.hasExit(nonterminal) && rule.alternatives.length == 1)
         {
             writeAlternative(nonterminal, 0);
             output.writeln("}");
             return;
         }
         writeDecisions(nonterminal);
-        if (analysis.repeats(nonterminal))
+        if (parserModel.repeats(nonterminal))
         {
             output.writefln!"    auto result = ruleNode(%s, null, S.Pos);"(rule.alternatives.length + 1);
             output.writeln("    foreach_reverse (frame; frames) {");
@@ -78,17 +78,17 @@ private struct Emitter
 
     void writeDecisions(Nonterminal nonterminal)
     {
-        auto rule = analysis.ruleOf(nonterminal);
-        const exit = analysis.exitDirector(nonterminal);
+        auto rule = parserModel.ruleOf(nonterminal);
+        const exit = parserModel.exitDirector(nonterminal);
 
         output.writeln("    iterations: while (true) {");
-        if (analysis.hasExit(nonterminal) && !analysis.repeats(nonterminal) && !exit.bitsSet.empty)
+        if (parserModel.hasExit(nonterminal) && !parserModel.repeats(nonterminal) && !exit.bitsSet.empty)
             output.writefln!"    if ([%(%s, %)].canFind(token)) return ruleNode(%s, null, S.Pos);"(exit.bitsSet,
                 rule.alternatives.length + 1);
         output.writeln("    switch (token) {");
         foreach (alternativeIndex, alternative; rule.alternatives)
         {
-            const director = analysis.director(alternative);
+            const director = parserModel.director(alternative);
 
             if (director.bitsSet.empty)
                 continue;
@@ -96,7 +96,7 @@ private struct Emitter
             writeAlternative(nonterminal, alternativeIndex);
             output.writeln("    }");
         }
-        if (analysis.repeats(nonterminal) && !exit.bitsSet.empty)
+        if (parserModel.repeats(nonterminal) && !exit.bitsSet.empty)
             output.writefln!"    case %(%s, %): break iterations;"(exit.bitsSet);
         writeRecovery(nonterminal);
         output.writeln("    }\n    }");
@@ -104,18 +104,18 @@ private struct Emitter
 
     void writeRecovery(Nonterminal nonterminal)
     {
-        auto rule = analysis.ruleOf(nonterminal);
+        auto rule = parserModel.ruleOf(nonterminal);
 
         output.writeln("    default: {\n        if (repairMode) {");
-        if (analysis.repeats(nonterminal))
+        if (parserModel.repeats(nonterminal))
             output.writeln("            break iterations;");
-        else if (analysis.hasExit(nonterminal))
+        else if (parserModel.hasExit(nonterminal))
             output.writefln!"            return ruleNode(%s, null, S.Pos);"(
                 rule.alternatives.length + 1);
         else
         {
             auto alternative = recovery.defaultAlternative(nonterminal);
-            const director = analysis.director(alternative);
+            const director = parserModel.director(alternative);
 
             if (!director.bitsSet.empty)
                 output.writefln!"            goto case %s;"(director.bitsSet.front);
@@ -130,12 +130,12 @@ private struct Emitter
 
     void writeAlternative(Nonterminal nonterminal, size_t alternativeIndex)
     {
-        auto rule = analysis.ruleOf(nonterminal);
+        auto rule = parserModel.ruleOf(nonterminal);
 
         output.writeln("        const position = S.Pos;\n        SyntaxTreeNode[] children;");
         foreach (node; rule.alternatives[alternativeIndex].rhs)
             writeOccurrence(nonterminal, node);
-        if (analysis.repeats(nonterminal))
+        if (parserModel.repeats(nonterminal))
         {
             output.writeln("        if (S.Pos == position) break iterations;");
             output.writefln!"        frames ~= RepetitionFrame(%s, children, position);"(alternativeIndex + 1);
@@ -147,18 +147,18 @@ private struct Emitter
 
     void writeOccurrence(Nonterminal lhs, Node node)
     {
-        auto symbol = analysis.symbolOf(node);
+        auto symbol = parserModel.symbolOf(node);
         const synchronization = recovery.synchronization(node);
 
         if (auto terminal = cast(Terminal) symbol)
             output.writefln!"        consume(%s, [%(%s, %)]);"(terminal.index + firstUserToken,
                 synchronization.bitsSet);
-        else if (!analysis.isPredicate(symbol))
+        else if (!parserModel.isPredicate(symbol))
         {
             auto nonterminal = cast(Nonterminal) symbol;
 
             assert(nonterminal !is null);
-            if (analysis.isGenerated(nonterminal))
+            if (parserModel.isGenerated(nonterminal))
                 writeCall(lhs, nonterminal, synchronization);
             else
             {
@@ -172,7 +172,7 @@ private struct Emitter
 
     void writeCall(Nonterminal lhs, Nonterminal nonterminal, const BitArray synchronization)
     {
-        const boundary = analysis.crossesLexicalBoundary(lhs, nonterminal);
+        const boundary = parserModel.crossesLexicalBoundary(lhs, nonterminal);
         const named = !recovery.isAnonymous(nonterminal);
 
         if (named)

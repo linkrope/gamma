@@ -6,51 +6,51 @@ import gamma.grammar.Node : Node;
 import gamma.grammar.Nonterminal : Nonterminal;
 import gamma.grammar.Terminal : Terminal;
 import gamma.lexgen.Token : endToken, separatorToken;
-import gamma.parsgen.ell1.Analysis : Analysis;
+import gamma.parsgen.ell1.ParserModel : ParserModel;
 import std.bitmanip : BitArray;
 import std.range : empty;
 
 /** Computes synchronization sets and terminating default alternatives. */
 public final class Recovery
 {
-    private Analysis analysis;
+    private ParserModel parserModel;
     private BitArray[Node] recoveryByOccurrence;
     private BitArray[Nonterminal] recoveryByNonterminal;
     private BitArray[Nonterminal] expectedByNonterminal;
     private Alternative[Nonterminal] defaultByNonterminal;
 
-    public this(Grammar grammar, Analysis analysis)
+    public this(Grammar grammar, ParserModel parserModel)
     {
-        this.analysis = analysis;
+        this.parserModel = parserModel;
         foreach (nonterminal; grammar.nonterminals)
-            if (!isAnonymous(nonterminal) && analysis.isGenerated(nonterminal))
+            if (!isAnonymous(nonterminal) && parserModel.isGenerated(nonterminal))
             {
-                auto local = analysis.emptyTokenSet;
+                auto local = parserModel.emptyTokenSet;
 
                 local[endToken] = nonterminal == grammar.startSymbol;
-                computeSets(nonterminal, local, analysis.emptyTokenSet);
+                computeSets(nonterminal, local, parserModel.emptyTokenSet);
             }
         computeDefaults(grammar);
     }
 
     public bool isAnonymous(Nonterminal nonterminal) const
     {
-        return this.analysis.isAnonymous(nonterminal);
+        return this.parserModel.isAnonymous(nonterminal);
     }
 
     public BitArray synchronization(Node occurrence) const
     {
-        return this.recoveryByOccurrence.get(occurrence, this.analysis.emptyTokenSet).dup;
+        return this.recoveryByOccurrence.get(occurrence, this.parserModel.emptyTokenSet).dup;
     }
 
     public BitArray synchronization(Nonterminal nonterminal) const
     {
-        return this.recoveryByNonterminal.get(nonterminal, this.analysis.emptyTokenSet).dup;
+        return this.recoveryByNonterminal.get(nonterminal, this.parserModel.emptyTokenSet).dup;
     }
 
     public BitArray expected(Nonterminal nonterminal) const
     {
-        return this.expectedByNonterminal.get(nonterminal, this.analysis.emptyTokenSet).dup;
+        return this.expectedByNonterminal.get(nonterminal, this.parserModel.emptyTokenSet).dup;
     }
 
     public const(Alternative) defaultAlternative(Nonterminal nonterminal) const
@@ -60,16 +60,16 @@ public final class Recovery
 
     private BitArray computeSets(Nonterminal nonterminal, const BitArray local, const BitArray initialFollow)
     {
-        const first = this.analysis.first(nonterminal);
-        const continuation = this.analysis.repeats(nonterminal) ? first : this.analysis.emptyTokenSet;
+        const first = this.parserModel.first(nonterminal);
+        const continuation = this.parserModel.repeats(nonterminal) ? first : this.parserModel.emptyTokenSet;
 
-        foreach (alternative; this.analysis.ruleOf(nonterminal).alternatives)
+        foreach (alternative; this.parserModel.ruleOf(nonterminal).alternatives)
             computeAlternativeSets(nonterminal, alternative.rhs, local, continuation);
 
         auto synchronization = local | first;
 
         this.recoveryByNonterminal[nonterminal] = synchronization.dup;
-        this.expectedByNonterminal[nonterminal] = this.analysis.hasExit(nonterminal) && isAnonymous(nonterminal)
+        this.expectedByNonterminal[nonterminal] = this.parserModel.hasExit(nonterminal) && isAnonymous(nonterminal)
             ? first | initialFollow : first.dup;
         return synchronization;
     }
@@ -82,13 +82,13 @@ public final class Recovery
 
         foreach_reverse (occurrence; occurrences)
         {
-            auto symbol = this.analysis.symbolOf(occurrence);
+            auto symbol = this.parserModel.symbolOf(occurrence);
             auto child = cast(Nonterminal) symbol;
 
-            if (this.analysis.isPredicate(symbol))
+            if (this.parserModel.isPredicate(symbol))
                 continue;
 
-            const first = this.analysis.first(symbol);
+            const first = this.parserModel.first(symbol);
 
             if (cast(Terminal) symbol)
                 tokens |= first;
@@ -96,15 +96,15 @@ public final class Recovery
             {
                 auto childFollow = following.dup;
 
-                if (this.analysis.crossesLexicalBoundary(nonterminal, symbol))
+                if (this.parserModel.crossesLexicalBoundary(nonterminal, symbol))
                     childFollow[separatorToken] = true;
                 tokens = computeSets(child, tokens, childFollow);
             }
-            else if (this.analysis.crossesLexicalBoundary(nonterminal, symbol))
+            else if (this.parserModel.crossesLexicalBoundary(nonterminal, symbol))
                 tokens[separatorToken] = true;
             this.recoveryByOccurrence[occurrence] = tokens.dup;
             tokens |= first;
-            if (!this.analysis.isNullable(symbol))
+            if (!this.parserModel.isNullable(symbol))
                 following[] = false;
             following |= first;
         }
@@ -152,7 +152,7 @@ public final class Recovery
 
     private void registerCandidates(Nonterminal nonterminal, ref DefaultCandidates work)
     {
-        foreach (priority, alternative; this.analysis.ruleOf(nonterminal).alternatives)
+        foreach (priority, alternative; this.parserModel.ruleOf(nonterminal).alternatives)
         {
             auto dependencies = dependenciesOf(alternative);
             const candidateIndex = work.candidates.length;
@@ -202,7 +202,7 @@ public final class Recovery
         Nonterminal[] dependencies = null;
 
         foreach (occurrence; alternative.rhs)
-            if (auto nonterminal = cast(Nonterminal) this.analysis.symbolOf(occurrence))
+            if (auto nonterminal = cast(Nonterminal) this.parserModel.symbolOf(occurrence))
                 if (requiresDefault(nonterminal))
                     dependencies ~= nonterminal;
         return dependencies;
@@ -210,8 +210,8 @@ public final class Recovery
 
     private bool requiresDefault(Nonterminal nonterminal)
     {
-        return this.analysis.isGenerated(nonterminal)
-            && !this.analysis.hasExit(nonterminal);
+        return this.parserModel.isGenerated(nonterminal)
+            && !this.parserModel.hasExit(nonterminal);
     }
 
 }
