@@ -1,7 +1,7 @@
 module gamma.parsgen.ell1.Analysis_test;
 
 import gamma.grammar.Grammar : Grammar;
-import gamma.grammar.hyper.TestEBNFGrammarBuilder : TestEBNFGrammarBuilder;
+import gamma.grammar.hyper.TestHyperGrammarBuilder : TestHyperGrammarBuilder;
 import gamma.grammar.TestGrammarBuilder : symbol;
 import gamma.parsgen.ell1.Analysis;
 import log : Level, logger;
@@ -11,7 +11,7 @@ import std.range : empty, front;
 @("nullable prefix and follow determine directors")
 unittest
 {
-    TestEBNFGrammarBuilder builder;
+    TestHyperGrammarBuilder builder;
 
     with (builder)
     {
@@ -36,7 +36,7 @@ unittest
 @("earlier alternatives retain overlapping lookahead and warn once")
 unittest
 {
-    TestEBNFGrammarBuilder builder;
+    TestHyperGrammarBuilder builder;
 
     with (builder)
     {
@@ -67,7 +67,7 @@ unittest
     import std.format : format;
 
     enum choiceCount = size_t.sizeof * 8 + 3;
-    TestEBNFGrammarBuilder builder;
+    TestHyperGrammarBuilder builder;
 
     with (builder)
     {
@@ -104,7 +104,7 @@ unittest
 @("complete shadowing invalidates the grammar")
 unittest
 {
-    TestEBNFGrammarBuilder builder;
+    TestHyperGrammarBuilder builder;
 
     with (builder)
     {
@@ -122,7 +122,7 @@ unittest
     import std.exception : collectException;
     import std.typecons : No;
 
-    TestEBNFGrammarBuilder builder;
+    TestHyperGrammarBuilder builder;
 
     with (builder)
     {
@@ -149,7 +149,7 @@ unittest
 @("repetition body sees continuation and exit through nested option")
 unittest
 {
-    TestEBNFGrammarBuilder builder;
+    TestHyperGrammarBuilder builder;
 
     with (builder)
     {
@@ -178,7 +178,7 @@ unittest
 @("direct named option retains the implicit exit decision")
 unittest
 {
-    TestEBNFGrammarBuilder builder;
+    TestHyperGrammarBuilder builder;
 
     with (builder)
     {
@@ -200,7 +200,7 @@ unittest
 @("lexical boundary propagates separator follow through subtokens")
 unittest
 {
-    TestEBNFGrammarBuilder builder;
+    TestHyperGrammarBuilder builder;
 
     with (builder)
     {
@@ -220,7 +220,7 @@ unittest
 @("lexical tail remains greedy when followed by a predicate")
 unittest
 {
-    TestEBNFGrammarBuilder builder;
+    TestHyperGrammarBuilder builder;
 
     with (builder)
     {
@@ -244,7 +244,7 @@ unittest
 @("lexical subtokens cannot be called by syntax")
 unittest
 {
-    TestEBNFGrammarBuilder builder;
+    TestHyperGrammarBuilder builder;
 
     with (builder)
     {
@@ -262,7 +262,7 @@ unittest
 @("nullable starred token invalidates grammar")
 unittest
 {
-    TestEBNFGrammarBuilder builder;
+    TestHyperGrammarBuilder builder;
 
     with (builder)
     {
@@ -277,7 +277,7 @@ unittest
 @("starred start symbol invalidates grammar")
 unittest
 {
-    TestEBNFGrammarBuilder builder;
+    TestHyperGrammarBuilder builder;
 
     with (builder)
     {
@@ -290,7 +290,7 @@ unittest
 @("an option in a non-tail lexical call has no conflict exemption")
 unittest
 {
-    TestEBNFGrammarBuilder builder;
+    TestHyperGrammarBuilder builder;
 
     with (builder)
     {
@@ -314,7 +314,7 @@ unittest
 {
     import std.typecons : Yes;
 
-    TestEBNFGrammarBuilder builder;
+    TestHyperGrammarBuilder builder;
 
     with (builder)
     {
@@ -349,7 +349,7 @@ unittest
 @("nullable repetition reports the ELL1 conflict without generated left recursion")
 unittest
 {
-    TestEBNFGrammarBuilder builder;
+    TestHyperGrammarBuilder builder;
 
     with (builder)
     {
@@ -378,7 +378,7 @@ unittest
 @("repetition detects explicit left recursion")
 unittest
 {
-    TestEBNFGrammarBuilder builder;
+    TestHyperGrammarBuilder builder;
 
     with (builder)
     {
@@ -395,7 +395,7 @@ unittest
 @("priority and redundant operators produce distinct generated decisions")
 unittest
 {
-    TestEBNFGrammarBuilder builder;
+    TestHyperGrammarBuilder builder;
 
     with (builder)
     {
@@ -453,7 +453,7 @@ unittest
 {
     import std.typecons : Yes;
 
-    TestEBNFGrammarBuilder builder;
+    TestHyperGrammarBuilder builder;
 
     with (builder)
     {
@@ -514,7 +514,7 @@ unittest
 @("abandoned nonterminal has no generated parser")
 unittest
 {
-    TestEBNFGrammarBuilder builder;
+    TestHyperGrammarBuilder builder;
 
     with (builder)
     {
@@ -534,7 +534,7 @@ unittest
 @("calls to nonproductive nonterminals generate a runtime error")
 unittest
 {
-    TestEBNFGrammarBuilder builder;
+    TestHyperGrammarBuilder builder;
 
     with (builder)
     {
@@ -562,7 +562,7 @@ unittest
 {
     import std.string : indexOf;
 
-    TestEBNFGrammarBuilder builder;
+    TestHyperGrammarBuilder builder;
 
     with (builder)
     {

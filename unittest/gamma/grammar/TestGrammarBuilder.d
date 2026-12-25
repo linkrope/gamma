@@ -5,15 +5,17 @@
  * Each rule takes a left side and an optional right side for one alternative.
  * Omit the right side for an empty alternative. The first rule supplies the start symbol.
  * In rule text, nonterminal names contain Unicode letters and start with an uppercase letter.
- * Anonymous nonterminals use _ followed by Unicode numeric characters.
+ * Nonterminals may also use _ followed by Unicode numeric characters.
  * Other names starting with a Unicode letter are terminals and are stored in single quotes.
  * Declare additional nonterminals with nonterminal and starred nonterminals with starred.
  * Both take exact symbol names.
  * Nonterminals may have no rules.
  * Duplicate alternatives are retained, and whitespace is allowed between tokens.
- * Use TestEBNFGrammarBuilder for EBNF rules.
  *
- * Use TestHyperGrammarBuilder for affixes.
+ * TestHyperGrammarBuilder supports EBNF operators and affixes.
+ * Declare a group, option, or repetition by the name of its body rule.
+ * An operator declared on an underscore-prefixed name is embedded at each reference.
+ * The grammar factory returns the original EBNF rules.
  * Declare each parameterized nonterminal once with signature, using + for output and - for input domains.
  * Omit brackets for zero parameters.
  * Variables are domain names with optional numeric suffixes and ! for inequality.
@@ -33,7 +35,7 @@
  * }
  * ---
  *
- * The hyper-grammar builder also provides hyperGrammar and metaGrammar factories.
+ * The hyperGrammar and metaGrammar factories validate affix flow.
  * Contracts and assertions report invalid construction.
  * For lowering comparisons, use GrammarDiff's diff
  * with the real lowered grammar and an independent expected fixture;
@@ -57,33 +59,36 @@ struct TestGrammarBuilder
 
     public Grammar grammar()
     {
-        return buildTestGrammar(this.rules, this.nonterminalNames, this.starredNonterminalNames,
-            (ref GrammarBuilder builder, string name) => builder.buildNonterminal(name));
+        return buildTestGrammar(this.rules, this.nonterminalNames, this.starredNonterminalNames);
     }
 }
 
-package(gamma.grammar) Grammar buildTestGrammar(RuleText[] rules, string[] nonterminalNames,
-    string[] starredNonterminalNames, Nonterminal function(ref GrammarBuilder, string) buildNonterminal)
+private Grammar buildTestGrammar(RuleText[] rules, string[] nonterminalNames, string[] starredNonterminalNames)
 in (!rules.empty, "no rules were supplied")
 {
     import std.range : front;
 
     GrammarBuilder builder;
-    auto start = builder.addRule(rules.front, buildNonterminal);
+    auto start = builder.addRule(rules.front);
 
     foreach (text; rules[1 .. $])
-        builder.addRule(text, buildNonterminal);
+        builder.addRule(text);
     foreach (name; nonterminalNames)
-        buildNonterminal(builder, name);
-    foreach (name; starredNonterminalNames)
+        builder.buildNonterminal(name);
+    builder.starNonterminals(starredNonterminalNames);
+
+    return builder.buildGrammar(start);
+}
+
+package(gamma.grammar) void starNonterminals(ref GrammarBuilder builder, string[] names)
+{
+    foreach (name; names)
     {
         auto nonterminal = builder.nonterminalMap.get(name, null);
 
         assert(nonterminal !is null, format!"undefined starred nonterminal '%s'"(name));
         builder.star(nonterminal);
     }
-
-    return builder.buildGrammar(start);
 }
 
 alias RuleText = Tuple!(string, "lhs", string, "rhs");
@@ -127,8 +132,7 @@ public auto symbol(Grammar grammar, string name)
     assert(0, format!"unknown grammar symbol '%s'"(name));
 }
 
-private Nonterminal addRule(ref GrammarBuilder builder, RuleText ruleText,
-    Nonterminal function(ref GrammarBuilder, string) buildNonterminal)
+private Nonterminal addRule(ref GrammarBuilder builder, RuleText ruleText)
 {
     import gamma.grammar.Alternative : Alternative;
     import gamma.grammar.LhsNode : LhsNode;
@@ -136,7 +140,7 @@ private Nonterminal addRule(ref GrammarBuilder builder, RuleText ruleText,
     import gamma.grammar.SymbolNode : SymbolNode;
 
     const rule = ruleText.parse;
-    auto lhs = buildNonterminal(builder, rule.lhs.text);
+    auto lhs = builder.buildNonterminal(rule.lhs.text);
     Node[] rhs = null;
 
     foreach (symbol; rule.rhs)
@@ -144,7 +148,7 @@ private Nonterminal addRule(ref GrammarBuilder builder, RuleText ruleText,
         if (symbol.isTerminal)
             rhs ~= new SymbolNode(builder.buildTerminal(symbol.text.quote), symbol.position);
         else
-            rhs ~= new SymbolNode(buildNonterminal(builder, symbol.text), symbol.position);
+            rhs ~= new SymbolNode(builder.buildNonterminal(symbol.text), symbol.position);
     }
     builder.add(new Alternative(new LhsNode(lhs, rule.lhs.position), rhs, rule.lhs.position));
     return lhs;

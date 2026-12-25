@@ -225,14 +225,14 @@ void compile(Input input, const Arguments arguments)
 
     if (arguments.lalr)
     {
-        fileNames = generateLALRModules(hyperGrammar, outputDirectory, epsilonEAG.hyperArityMask,
-            parsesLexicalNonterminals)
+        fileNames = generateLALRModules(hyperGrammar, outputDirectory,
+            epsilonEAG.hyperArityMask, parsesLexicalNonterminals)
             ~ fileNames;
     }
     else if (needsTree)
     {
-        fileNames = generateELL1Modules(eag.hyperEBNFGrammar, outputDirectory, epsilonEAG.hyperArityMask,
-            parsesLexicalNonterminals)
+        fileNames = generateELL1Modules(eag.hyperEBNFGrammar, outputDirectory,
+            epsilonEAG.hyperArityMask, parsesLexicalNonterminals)
             ~ fileNames;
     }
 
@@ -302,7 +302,8 @@ string createTempDirectory()
     return tempDirectory;
 }
 
-void generateRecipe(const string outputDirectory, string name, const string[] fileNames, const Arguments arguments)
+void generateRecipe(const string outputDirectory, string name,
+    const string[] fileNames, const Arguments arguments)
 {
     import std.algorithm : map;
     import std.file : write;

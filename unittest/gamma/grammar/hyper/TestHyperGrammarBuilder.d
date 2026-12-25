@@ -8,13 +8,16 @@ import gamma.grammar.affixes.Variable;
 import gamma.grammar.Alternative;
 import gamma.grammar.Grammar;
 import gamma.grammar.GrammarBuilder;
-import gamma.grammar.hyper.HyperGrammar : buildHyperGrammar, HyperGrammar;
+import gamma.grammar.hyper.AnonymousNonterminal;
+import gamma.grammar.hyper.HyperGrammar : HyperGrammar;
 import gamma.grammar.hyper.HyperLhsNode;
 import gamma.grammar.hyper.HyperSymbolNode;
+import gamma.grammar.hyper.Operator;
 import gamma.grammar.hyper.Params;
 import gamma.grammar.LhsNode;
 import gamma.grammar.Node;
 import gamma.grammar.Nonterminal;
+import gamma.grammar.Rule;
 import gamma.grammar.SymbolNode;
 import gamma.grammar.TestGrammarBuilder;
 import gamma.util.Position;
@@ -30,27 +33,73 @@ struct TestHyperGrammarBuilder
 
     private string[string] signatureTextByName = null;
 
+    private OperatorKind[string] operatorKindByName = null;
+
+    void group(string name)
+    {
+        this.operatorKindByName[name] = OperatorKind.group;
+    }
+
+    void option(string name)
+    {
+        this.operatorKindByName[name] = OperatorKind.option;
+    }
+
+    void repetition(string name)
+    {
+        this.operatorKindByName[name] = OperatorKind.repetition;
+    }
+
     void signature(string name, string signatureText)
     in (name !in this.signatureTextByName, format!"repeated signature for %s"(name))
     {
         this.signatureTextByName[name] = signatureText;
     }
 
+    Grammar grammar()
+    {
+        auto builder = new HyperGrammarBuilder(this.operatorKindByName);
+
+        return buildGrammar(builder);
+    }
+
     HyperGrammar hyperGrammar()
     {
-        return build.hyperGrammar;
+        auto builder = new HyperGrammarBuilder(this.operatorKindByName);
+
+        return buildHyperGrammar(builder);
     }
 
     Grammar metaGrammar()
     {
-        return build.metaGrammar;
+        auto builder = new HyperGrammarBuilder(this.operatorKindByName);
+
+        buildHyperGrammar(builder);
+        return builder.metaGrammarBuilder.buildGrammar(startSymbol: null);
     }
 
-    private auto build()
+    private HyperGrammar buildHyperGrammar(HyperGrammarBuilder builder)
     {
-        return (new HyperGrammarBuilder)
-            .build(this.rules, this.starredNonterminalNames, this.signatureTextByName, this.nonterminalNames);
+        import gamma.grammar.hyper.HyperGrammar : buildHyperGrammar;
+
+        auto grammar = buildGrammar(builder);
+        auto hyperGrammar = buildHyperGrammar(grammar, builder.terms);
+
+        assert(hyperGrammar !is null, "invalid hyper grammar or affix flow");
+        return hyperGrammar;
     }
+
+    private Grammar buildGrammar(HyperGrammarBuilder builder)
+    {
+        return builder.build(this.rules, this.starredNonterminalNames, this.signatureTextByName, this.nonterminalNames);
+    }
+}
+
+private enum OperatorKind
+{
+    group,
+    option,
+    repetition,
 }
 
 private alias InferredMetaAlternative = Tuple!(Nonterminal[], "childDomains", Alternative, "alternative");
@@ -67,12 +116,17 @@ private class HyperGrammarBuilder
 
     Term[][] terms = null;
 
-    auto build(RuleText[] input,
+    private OperatorKind[string] operatorKindByName;
+
+    this(OperatorKind[string] operatorKindByName)
+    {
+        this.operatorKindByName = operatorKindByName;
+    }
+
+    Grammar build(RuleText[] input,
         string[] starredNonterminalNames, string[string] signatureTextByName, string[] nonterminalNames)
     in (!input.empty, "no rules were supplied")
     {
-        import std.typecons : tuple;
-
         readSignatures(signatureTextByName);
 
         auto alternative = parseRule(input.front);
@@ -82,24 +136,114 @@ private class HyperGrammarBuilder
         foreach (text; input.drop(1))
             this.hyperGrammarBuilder.add(parseRule(text));
         foreach (name; nonterminalNames)
-            this.hyperGrammarBuilder.buildNonterminal(name);
-        foreach (name; starredNonterminalNames)
-        {
-            auto nonterminal = this.hyperGrammarBuilder.nonterminalMap.get(name, null);
-
-            assert(nonterminal !is null, format!"undefined starred nonterminal '%s'"(name));
-
-            this.hyperGrammarBuilder.star(nonterminal);
-        }
+            buildNonterminal(name);
+        this.hyperGrammarBuilder.starNonterminals(starredNonterminalNames);
 
         auto grammar = this.hyperGrammarBuilder.buildGrammar(start);
-        auto hyperGrammar = buildHyperGrammar(grammar, this.terms);
 
-        assert(hyperGrammar !is null, "invalid hyper grammar or affix flow");
+        if (this.operatorKindByName.empty)
+            return grammar;
+        return embedOperators(grammar);
+    }
 
-        auto metaGrammar = this.metaGrammarBuilder.buildGrammar(startSymbol: null);
+    private Nonterminal buildNonterminal(string name)
+    {
+        import std.algorithm : startsWith;
 
-        return tuple!("metaGrammar", "hyperGrammar")(metaGrammar, hyperGrammar);
+        if (!name.startsWith("_") || name !in this.operatorKindByName)
+            return this.hyperGrammarBuilder.buildNonterminal(name);
+        if (auto existing = name in this.hyperGrammarBuilder.nonterminalMap)
+            return *existing;
+
+        auto nonterminal = new TestAnonymousNonterminal(name, this.hyperGrammarBuilder.nonterminals.length);
+
+        this.hyperGrammarBuilder.nonterminalMap[name] = nonterminal;
+        this.hyperGrammarBuilder.nonterminals ~= nonterminal;
+        this.hyperGrammarBuilder.alternativesMap ~= null;
+        return nonterminal;
+    }
+
+    private Grammar embedOperators(Grammar bodies)
+    {
+        auto nonterminals = bodies.nonterminals.dup;
+        Rule[] rules = null;
+
+        foreach (body; bodies.rules)
+        {
+            auto nonterminal = body.lhs.nonterminal;
+
+            if (cast(TestAnonymousNonterminal) nonterminal)
+                continue;
+            if (nonterminal.toString in this.operatorKindByName)
+            {
+                auto operator = buildOperator(bodies, nonterminals, nonterminal, body.lhs.position);
+
+                rules ~= new Rule([new Alternative(body.lhs, [operator], body.lhs.position)]);
+            }
+            else
+                rules ~= embedOperators(bodies, nonterminals, body, nonterminal);
+        }
+        return new Grammar(nonterminals, bodies.terminals, rules, bodies.startSymbol, bodies.starredNonterminals);
+    }
+
+    private Rule embedOperators(Grammar bodies, ref Nonterminal[] nonterminals, Rule body, Nonterminal target)
+    {
+        Alternative[] alternatives = null;
+
+        foreach (alternative; body.alternatives)
+        {
+            Node[] rhs = null;
+
+            foreach (node; alternative.rhs)
+            {
+                auto occurrence = cast(SymbolNode) node;
+
+                assert(occurrence !is null);
+
+                auto child = cast(TestAnonymousNonterminal) occurrence.symbol;
+
+                rhs ~= child is null ? node : buildOperator(bodies, nonterminals, child, node.position);
+            }
+            auto lhs = alternative.lhs;
+
+            if (lhs.nonterminal !is target)
+                lhs = new HyperLhsNode(target, null, null, lhs.position);
+            alternatives ~= new Alternative(lhs, rhs, alternative.position);
+        }
+        return new Rule(alternatives);
+    }
+
+    private Operator buildOperator(Grammar bodies, ref Nonterminal[] nonterminals, Nonterminal nonterminal,
+        Position position)
+    {
+        import gamma.grammar.hyper.Group : Group;
+        import gamma.grammar.hyper.Option : Option;
+        import gamma.grammar.hyper.Repetition : Repetition;
+        import gamma.grammar.hyper.RepetitionAlternative : RepetitionAlternative;
+
+        auto target = nonterminal;
+
+        if (!cast(TestAnonymousNonterminal) nonterminal)
+        {
+            target = new AnonymousNonterminal(nonterminals.length);
+            nonterminals ~= target;
+        }
+        auto body = embedOperators(bodies, nonterminals, bodies.ruleOf(nonterminal), target);
+
+        final switch (this.operatorKindByName[nonterminal.toString])
+        {
+            case OperatorKind.group:
+                return new Group(null, body, position);
+            case OperatorKind.option:
+                return new Option(null, body, null, position);
+            case OperatorKind.repetition:
+                Alternative[] alternatives = null;
+
+                foreach (alternative; body.alternatives)
+                    alternatives ~= new RepetitionAlternative(alternative.lhs, alternative.rhs, null, alternative
+                            .position);
+                return new Repetition(null, new Rule(alternatives), null, position);
+        }
     }
 
     private void readSignatures(string[string] signatureTextByName)
@@ -184,7 +328,7 @@ private class HyperGrammarBuilder
 
         lexer.popFront;
 
-        auto nonterminal = this.hyperGrammarBuilder.buildNonterminal(token.text);
+        auto nonterminal = buildNonterminal(token.text);
         auto signature = this.signatureByName.get(token.text, null);
         auto params = parseParams(lexer, token, signature);
 
@@ -219,7 +363,7 @@ private class HyperGrammarBuilder
             }
             else
             {
-                auto nonterminal = this.hyperGrammarBuilder.buildNonterminal(token.text);
+                auto nonterminal = buildNonterminal(token.text);
 
                 rhs ~= new HyperSymbolNode(nonterminal, params, token.position);
             }
@@ -373,6 +517,25 @@ private class HyperGrammarBuilder
         this.metaGrammarBuilder.add(alternative);
         this.metaAlternativeByName[name] = InferredMetaAlternative(childDomains, alternative);
         return new Composite(alternative, children);
+    }
+}
+
+/**
+ * Preserves the fixture's anonymous name independently of declaration order.
+ */
+private class TestAnonymousNonterminal : AnonymousNonterminal
+{
+    private string name;
+
+    this(string name, size_t index)
+    {
+        super(index);
+        this.name = name;
+    }
+
+    override string toString() const @safe nothrow
+    {
+        return this.name;
     }
 }
 
