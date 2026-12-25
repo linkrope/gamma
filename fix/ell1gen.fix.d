@@ -245,7 +245,7 @@ void Compile(Input input, bool info_, bool verbose, bool write)
 {
     HeapType V1;
 
-    if (ParserTabIsLoaded && EvalInitSucceeds()$)
+    if (ParserTabIsLoaded && EvalInitSucceeds())
     {
         trace!"$ compiler: compiling...";
         ParserInit;

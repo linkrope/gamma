@@ -87,6 +87,7 @@ package(gamma.grammar) void starNonterminals(ref GrammarBuilder builder, string[
         auto nonterminal = builder.nonterminalMap.get(name, null);
 
         assert(nonterminal !is null, format!"undefined starred nonterminal '%s'"(name));
+
         builder.star(nonterminal);
     }
 }

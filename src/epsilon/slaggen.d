@@ -11,7 +11,6 @@ import std.bitmanip : BitArray;
 import std.stdio : File;
 import std.typecons;
 
-public const parsePass = 0;
 public const onePass = 1;
 public const sweepPass = 2;
 public int[] NodeIdent;
@@ -20,7 +19,6 @@ public int[] AffixPlace;
 public int[] AffixSpace;
 
 private File output;
-private bool SavePos;
 private bool UseConst;
 private bool UseRefCnt;
 private bool TraversePass;
@@ -334,33 +332,14 @@ private void Prepare(size_t N) nothrow
 
 public void InitGen(File MOut, int Treatment, Settings settings)
 {
-    void SetFlags(int Treatment)
-    {
-        switch (Treatment)
-        {
-            case parsePass:
-                SavePos = true;
-                UseConst = false;
-                UseRefCnt = false;
-                break;
-            case onePass:
-                break;
-            case sweepPass:
-                TraversePass = true;
-                break;
-            default:
-                assert(0);
-        }
-    }
+    assert(Treatment == onePass || Treatment == sweepPass);
 
     if (Generating)
         trace!"resetting SLAG";
     output = MOut;
-    SavePos = false;
-    TraversePass = false;
+    TraversePass = Treatment == sweepPass;
     UseConst = !settings.c;
     UseRefCnt = !settings.r;
-    SetFlags(Treatment);
     info!"%s %s"(UseRefCnt ? "+rc" : "-rc", UseConst ? "+ct" : "-ct");
     if (!Testing)
         PrepareInit;
@@ -738,35 +717,11 @@ public void GenDeclarations(Settings settings)
     InclFix('$');
     output.write(MaxMAlt);
     InclFix('$');
-    if (SavePos)
-        output.write("Eval.TreeType");
-    else
-        output.write("long");
-    InclFix('$');
-    if (SavePos)
-        output.write("Eval.TreeType[]");
-    else
-        output.write("HeapType[]");
-    InclFix('$');
-    if (SavePos)
-        InclFix('$');
-    else
-        SkipFix('$');
-    InclFix('$');
     output.write(eag.MaxMArity + 1);
     InclFix('$');
     output.write(RefConst);
     InclFix('$');
-    if (SavePos)
-    {
-        SkipFix('$');
-        InclFix('$');
-    }
-    else
-    {
-        InclFix('$');
-        SkipFix('$');
-    }
+    InclFix('$');
     if (UseRefCnt)
     {
         InclFix('$');
@@ -792,11 +747,6 @@ public void GenDeclarations(Settings settings)
     output.write(name);
     InclFix('$');
     output.write(TabTimeStamp);
-    InclFix('$');
-    if (SavePos)
-        InclFix('$');
-    else
-        SkipFix('$');
     InclFix('$');
     GenTabFile(name, TabTimeStamp);
 }
@@ -829,8 +779,6 @@ public void GenRepAlt(int Sym, EAG.Alt A)
     const Guard = !RepAppls[Sym];
 
     GenSynPred(Sym, A.Actual.Params);
-    if (SavePos)
-        output.writeln("PushPos;");
     P = A.Actual.Params;
     Dom = eag.HNont[Sym].Sig;
     while (eag.ParamBuf[P].Affixform != EAG.nil)
@@ -860,8 +808,6 @@ public void GenRepAlt(int Sym, EAG.Alt A)
         {
             const Tree = eag.ParamBuf[P].Affixform;
 
-            if (SavePos)
-                output.writeln("PopPos(", eag.MAlt[eag.NodeBuf[Tree]].Arity, ");");
             if (Tree > 0 && !(UseConst && AffixPlace[P] >= 0))
             {
                 if (Guard)
@@ -914,8 +860,6 @@ public void GenRepEnd(int Sym)
         {
             const Tree = eag.ParamBuf[P].Affixform;
 
-            if (SavePos)
-                output.writeln("PopPos(", eag.MAlt[eag.NodeBuf[Tree]].Arity, ");");
             if (Tree > 0 && !(UseConst && AffixPlace[P] >= 0))
             {
                 if (Guard)
@@ -1946,8 +1890,6 @@ public void GenSynPred(size_t Sym, int P)
         {
             const Tree = eag.ParamBuf[P].Affixform;
 
-            if (SavePos)
-                output.writeln("PopPos(", eag.MAlt[eag.NodeBuf[Tree]].Arity, ");");
             if (UseConst && AffixPlace[P] >= 0)
             {
                 GenVar(AffixName[P]);
@@ -2405,8 +2347,6 @@ public void GenAnalPred(size_t Sym, int P)
         }
         ++P;
     }
-    if (SavePos)
-        output.writeln("PushPos;");
 }
 
 private void GenHeap(int Var, int Offset) @safe
