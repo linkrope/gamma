@@ -16,7 +16,7 @@ unittest
         rule("S", "b");
     }
     auto grammar = builder.grammar;
-    auto parserModel = new ParserModel(grammar);
+    auto parserModel = new ParserModel(grammar, grammar);
     auto recovery = new Recovery(grammar, parserModel);
     auto rule = grammar.ruleOf(grammar.startSymbol);
 
@@ -36,7 +36,7 @@ unittest
         rule("A", "a");
     }
     auto grammar = builder.grammar;
-    auto parserModel = new ParserModel(grammar);
+    auto parserModel = new ParserModel(grammar, grammar);
     auto recovery = new Recovery(grammar, parserModel);
     auto rule = grammar.ruleOf(grammar.startSymbol);
 
@@ -48,6 +48,7 @@ unittest
 @("repetition recovery sees continuation and exit")
 unittest
 {
+    import gamma.grammar.hyper.EBNFConverter : convert;
     import std.range : front;
 
     TestHyperGrammarBuilder builder;
@@ -64,7 +65,7 @@ unittest
         group("_3");
     }
     auto grammar = builder.grammar;
-    auto parserModel = new ParserModel(grammar);
+    auto parserModel = new ParserModel(grammar, grammar.convert);
     auto recovery = new Recovery(grammar, parserModel);
     auto repetition = parserModel.ruleOf(grammar.nonterminals[1]);
     auto body = repetition.alternatives.front;
@@ -75,4 +76,30 @@ unittest
     assert(recovery.synchronization(body.rhs[3]).bitsSet.equal([0, 3, 4, 5, 6]));
     assert(recovery.expected(repetition.lhs.nonterminal).bitsSet.equal([3, 4, 6]));
     assert(recovery.expected(grammar.nonterminals[2]).bitsSet.equal([4, 6]));
+}
+
+@("anonymous option excludes inherited FOLLOW from expected tokens")
+unittest
+{
+    import gamma.grammar.hyper.EBNFConverter : convert;
+
+    TestHyperGrammarBuilder builder;
+
+    with (builder)
+    {
+        rule("S", "A x");
+        rule("A", "_1");
+        rule("_1", "a");
+        rule("A", "b");
+        option("_1");
+    }
+    auto grammar = builder.grammar;
+    auto parserModel = new ParserModel(grammar, grammar.convert);
+    auto recovery = new Recovery(grammar, parserModel);
+    auto anonymousOption = grammar.nonterminals[2];
+
+    assert(parserModel.valid);
+    assert(parserModel.isAnonymous(anonymousOption));
+    assert(parserModel.followSet(anonymousOption).bitsSet.equal([3]));
+    assert(recovery.expected(anonymousOption).bitsSet.equal([4]));
 }

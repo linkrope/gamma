@@ -249,8 +249,8 @@ private string[] generateELL1Modules(HyperGrammar hyperGrammar, string outputDir
     import gamma.parsgen.ell1.ParserModel : generateParser;
 
     const lexerFiles = generateLexer(hyperGrammar.plainHyperGrammar, outputDirectory);
-    auto parserModel = generateParser(hyperGrammar.grammar, parsesLexicalNonterminals,
-        hyperGrammar.plainHyperGrammar.grammar);
+    auto parserModel = generateParser(hyperGrammar.grammar, hyperGrammar.plainHyperGrammar.grammar,
+        parsesLexicalNonterminals);
 
     return generateCode(hyperGrammar.grammar, parserModel, outputDirectory, hyperArityMask) ~ lexerFiles;
 }

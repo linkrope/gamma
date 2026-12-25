@@ -17,32 +17,33 @@ package void warnOperators(Grammar grammar, ParserModel parserModel)
 
 private void warnOperatorsIn(ParserModel parserModel, Nonterminal nonterminal, const BitArray possible)
 {
-    const entry = parserModel.first(nonterminal);
+    const firstSet = parserModel.firstSet(nonterminal);
     const conditional = parserModel.hasExit(nonterminal);
     auto alternatives = parserModel.ruleOf(nonterminal).alternatives;
 
     if (conditional && !possible.bitsSet.empty)
-        warnDecision(parserModel, nonterminal, possible, entry, parserModel.follow(nonterminal));
+        warnDecision(parserModel, nonterminal, possible, firstSet, parserModel.followSet(nonterminal));
 
-    const singleAlternativeLookahead = conditional ? entry : possible;
+    const singleAlternativeLookahead = conditional ? firstSet : possible;
 
     foreach (alternative; alternatives)
     {
-        const lookahead = alternatives.length > 1 ? parserModel.director(alternative) : singleAlternativeLookahead;
+        const lookahead = alternatives.length > 1
+            ? parserModel.directorSet(alternative) : singleAlternativeLookahead;
 
         warnOperatorsIn(parserModel, alternative.rhs, lookahead);
     }
 }
 
 private void warnDecision(ParserModel parserModel, Nonterminal nonterminal, const BitArray possible,
-    const BitArray entry, const BitArray exit)
+    const BitArray firstSet, const BitArray followSet)
 {
     import log : warn;
 
-    if ((possible - exit).bitsSet.empty && (possible & entry).bitsSet.empty)
+    if ((possible - followSet).bitsSet.empty && (possible & firstSet).bitsSet.empty)
         warn!"dead %s in %s\n%s"(parserModel.repeats(nonterminal) ? "braces" : "brackets", nonterminal,
             parserModel.operatorOf(nonterminal).position);
-    else if (!parserModel.repeats(nonterminal) && (possible - entry).bitsSet.empty)
+    else if (!parserModel.repeats(nonterminal) && (possible - firstSet).bitsSet.empty)
         warn!"useless brackets in %s\n%s"(nonterminal, parserModel.operatorOf(nonterminal).position);
 }
 

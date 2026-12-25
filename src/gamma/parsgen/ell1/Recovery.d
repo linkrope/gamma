@@ -28,7 +28,7 @@ public final class Recovery
                 auto local = parserModel.emptyTokenSet;
 
                 local[endToken] = nonterminal == grammar.startSymbol;
-                computeSets(nonterminal, local, parserModel.emptyTokenSet);
+                computeSets(nonterminal, local);
             }
         computeDefaults(grammar);
     }
@@ -58,19 +58,19 @@ public final class Recovery
         return this.defaultByNonterminal.get(nonterminal, null);
     }
 
-    private BitArray computeSets(Nonterminal nonterminal, const BitArray local, const BitArray initialFollow)
+    private BitArray computeSets(Nonterminal nonterminal, const BitArray local)
     {
-        const first = this.parserModel.first(nonterminal);
-        const continuation = this.parserModel.repeats(nonterminal) ? first : this.parserModel.emptyTokenSet;
+        const firstSet = this.parserModel.firstSet(nonterminal);
+        const continuation = this.parserModel.repeats(nonterminal) ? firstSet : this.parserModel.emptyTokenSet;
 
         foreach (alternative; this.parserModel.ruleOf(nonterminal).alternatives)
             computeAlternativeSets(nonterminal, alternative.rhs, local, continuation);
 
-        auto synchronization = local | first;
+        auto synchronization = local | firstSet;
 
         this.recoveryByNonterminal[nonterminal] = synchronization.dup;
         this.expectedByNonterminal[nonterminal] = this.parserModel.hasExit(nonterminal) && isAnonymous(nonterminal)
-            ? first | initialFollow : first.dup;
+            ? firstSet | this.parserModel.initialFollowSet(nonterminal) : firstSet.dup;
         return synchronization;
     }
 
@@ -78,35 +78,25 @@ public final class Recovery
         const BitArray continuation)
     {
         auto tokens = local | continuation;
-        auto following = continuation.dup;
 
         foreach_reverse (occurrence; occurrences)
         {
             auto symbol = this.parserModel.symbolOf(occurrence);
             auto child = cast(Nonterminal) symbol;
 
-            if (this.parserModel.isPredicate(symbol))
+            if (child !is null && !this.parserModel.isGenerated(child))
                 continue;
 
-            const first = this.parserModel.first(symbol);
+            const firstSet = this.parserModel.firstSet(symbol);
 
             if (cast(Terminal) symbol)
-                tokens |= first;
+                tokens |= firstSet;
             else if (isAnonymous(child))
-            {
-                auto childFollow = following.dup;
-
-                if (this.parserModel.crossesLexicalBoundary(nonterminal, symbol))
-                    childFollow[separatorToken] = true;
-                tokens = computeSets(child, tokens, childFollow);
-            }
+                tokens = computeSets(child, tokens);
             else if (this.parserModel.crossesLexicalBoundary(nonterminal, symbol))
                 tokens[separatorToken] = true;
             this.recoveryByOccurrence[occurrence] = tokens.dup;
-            tokens |= first;
-            if (!this.parserModel.isNullable(symbol))
-                following[] = false;
-            following |= first;
+            tokens |= firstSet;
         }
     }
 
