@@ -1,6 +1,6 @@
 module gamma.parsgen.ell1.Recovery_test;
 
-import gamma.grammar.hyper.TestEBNFGrammarBuilder : TestEBNFGrammarBuilder;
+import gamma.grammar.hyper.TestHyperGrammarBuilder : TestHyperGrammarBuilder;
 import gamma.parsgen.ell1.Analysis;
 import gamma.parsgen.ell1.Recovery;
 import std.algorithm : equal;
@@ -8,7 +8,7 @@ import std.algorithm : equal;
 @("recovery defaults break recursive alternative dependencies")
 unittest
 {
-    TestEBNFGrammarBuilder builder;
+    TestHyperGrammarBuilder builder;
 
     with (builder)
     {
@@ -28,7 +28,7 @@ unittest
 @("recovery synchronization retains tokens beyond mandatory suffixes")
 unittest
 {
-    TestEBNFGrammarBuilder builder;
+    TestHyperGrammarBuilder builder;
 
     with (builder)
     {
@@ -50,7 +50,7 @@ unittest
 {
     import std.range : front;
 
-    TestEBNFGrammarBuilder builder;
+    TestHyperGrammarBuilder builder;
 
     with (builder)
     {
