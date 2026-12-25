@@ -35,7 +35,7 @@ struct Arguments
     @(NamedArgument.Description("Disable collapsing constant trees"))
     bool c;
 
-    @(NamedArgument("g").Description("Generate only, do not compile"))
+    @(NamedArgument("g", "generate").Description("Generate only, do not compile"))
     bool generate;
 
     @(NamedArgument.Description("Disable optimizing of variable storage in compiled compiler"))
@@ -76,9 +76,6 @@ struct Arguments
 
     @(NamedArgument.Description("Show error positions language-server friendly as offsets"))
     bool offset;
-
-    @(NamedArgument.Description("Use dub to build compiled compiler"))
-    bool dub;
 
     @(NamedArgument("version").Description("Show version and exit"))
     bool showVersion;
@@ -242,7 +239,7 @@ void compile(Input input, const Arguments arguments)
     settings.outputDirectory.generateRecipe(fileNames, arguments);
 
     if (!arguments.generate)
-        settings.outputDirectory.build(fileNames, arguments);
+        settings.outputDirectory.build;
 }
 
 private string[] generateLALRModules(HyperGrammar hyperGrammar, int hyperArityMask,
@@ -334,35 +331,12 @@ string runtimeDependency(const Arguments arguments)
     return format!`{"path": %s}`(arguments.runtime.jsonPathLiteral);
 }
 
-void build(const string outputDirectory, const string[] fileNames, const Arguments arguments)
+void build(const string outputDirectory)
 {
     import core.stdc.stdlib : exit;
-    import std.algorithm : map;
-    import std.array : array;
-    import std.path : absolutePath, baseName, buildPath;
-    import std.process : environment, spawnProcess, wait;
+    import std.process : spawnProcess, wait;
 
-    string[] args;
-
-    if (arguments.dub || arguments.lalr)
-    {
-        args = ["dub", "build"];
-    }
-    else
-    {
-        const compiler = environment.get("DC", "dmd");
-        const name = fileNames.front.baseName(".d");
-        const targetPath = absolutePath(arguments.outputDirectory.empty ? "." : arguments.outputDirectory);
-
-        // dfmt off
-        args = compiler ~ fileNames.map!baseName.array ~ "-g" ~ "-J."
-            ~ absolutePath("include/runtime.d")
-            ~ absolutePath("src/io.d")
-            ~ absolutePath("src/log.d")
-            ~ absolutePath("src/epsilon/soag/listacks.d")
-            ~ format!"-of=%s"(buildPath(targetPath, name.executableName));
-        // dfmt on
-    }
+    const args = ["dub", "build"];
 
     trace!"%-(%s %)"(args);
 
@@ -380,14 +354,4 @@ string jsonPathLiteral(const string path)
 
     // use forward slashes so DUB can read Windows paths from JSON
     return JSONValue(path.absolutePath.buildNormalizedPath.tr(`\`, "/")).toString;
-}
-
-string executableName(const string name)
-{
-    import std.path : setExtension;
-
-    version (Windows)
-        return setExtension(name, "exe");
-    else
-        return name;
 }

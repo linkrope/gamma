@@ -1,12 +1,13 @@
 module test.helper;
 
 import std.algorithm : find;
+import std.format : format;
 import std.range;
 import std.typecons;
 
 static immutable parsers = [
     Parser("ELL", ""),
-    Parser("LR", "--lalr --runtime test/runtime"),
+    Parser("LR", "--lalr"),
 ];
 
 static immutable lalr = parsers.find!`a.name == "LR"`.front;
@@ -36,7 +37,6 @@ struct Evaluator
 Sandbox sandbox()
 {
     import std.file : mkdirRecurse;
-    import std.format : format;
     import std.path : buildPath;
 
     __gshared size_t count = 0;
@@ -54,14 +54,13 @@ private struct Sandbox
 {
     const string directory;
 
-    const string gamma = dotSlash("gamma");
+    const string gamma = format!"%s --runtime test/runtime"(dotSlash("gamma"));
 }
 
 alias Result = Tuple!(int, "status", string, "output");
 
 Result run(string fmt, A...)(lazy A args)
 {
-    import std.format : format;
     import std.process : executeShell;
     import std.stdio : writeln;
 
