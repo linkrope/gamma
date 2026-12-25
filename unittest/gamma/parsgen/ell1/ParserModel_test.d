@@ -1,9 +1,9 @@
-module gamma.parsgen.ell1.Analysis_test;
+module gamma.parsgen.ell1.ParserModel_test;
 
 import gamma.grammar.Grammar : Grammar;
 import gamma.grammar.hyper.TestHyperGrammarBuilder : TestHyperGrammarBuilder;
 import gamma.grammar.TestGrammarBuilder : symbol;
-import gamma.parsgen.ell1.Analysis;
+import gamma.parsgen.ell1.ParserModel;
 import log : Level, logger;
 import std.algorithm : canFind, count, equal;
 import std.range : empty, front;
@@ -20,17 +20,17 @@ unittest
         rule("A");
     }
     auto grammar = builder.grammar;
-    auto analysis = new Analysis(grammar);
-    auto rule = analysis.ruleOf(grammar.nonterminals[1]);
+    auto parserModel = new ParserModel(grammar);
+    auto rule = parserModel.ruleOf(grammar.nonterminals[1]);
 
-    assert(analysis.valid);
-    assert(analysis.first(grammar.startSymbol)[3]);
-    assert(analysis.first(grammar.startSymbol)[4]);
-    assert(analysis.follow(rule.lhs.nonterminal).bitsSet.equal([3]));
-    assert(analysis.director(rule.alternatives[1]).bitsSet.equal([3]));
+    assert(parserModel.valid);
+    assert(parserModel.first(grammar.startSymbol)[3]);
+    assert(parserModel.first(grammar.startSymbol)[4]);
+    assert(parserModel.follow(rule.lhs.nonterminal).bitsSet.equal([3]));
+    assert(parserModel.director(rule.alternatives[1]).bitsSet.equal([3]));
     auto startAlternative = grammar.ruleOf(grammar.startSymbol).alternatives[0];
-    assert(analysis.follow(startAlternative.rhs[0]).bitsSet.equal([3]));
-    assert(analysis.follow(startAlternative.rhs[1]).bitsSet.equal([0]));
+    assert(parserModel.follow(startAlternative.rhs[0]).bitsSet.equal([3]));
+    assert(parserModel.follow(startAlternative.rhs[1]).bitsSet.equal([0]));
 }
 
 @("earlier alternatives retain overlapping lookahead and warn once")
@@ -49,12 +49,12 @@ unittest
 
     logger.clear;
 
-    auto analysis = new Analysis(grammar);
+    auto parserModel = new ParserModel(grammar);
     auto rule = grammar.ruleOf(grammar.startSymbol);
 
-    assert(analysis.valid);
-    assert(analysis.director(rule.alternatives.front).bitsSet.equal([3]));
-    assert(analysis.director(rule.alternatives[1]).bitsSet.equal([6]));
+    assert(parserModel.valid);
+    assert(parserModel.director(rule.alternatives.front).bitsSet.equal([3]));
+    assert(parserModel.director(rule.alternatives[1]).bitsSet.equal([6]));
     assert(logger.entries.count!(entry => entry.level == Level.warn) == 1);
     assert(logger.entries.canFind!(entry => entry.message.canFind("alternative partially shadowed")));
 }
@@ -77,27 +77,27 @@ unittest
         rule("Tail", "z");
     }
     auto grammar = builder.grammar;
-    auto analysis = new Analysis(grammar);
-    auto choice = analysis.ruleOf(grammar.nonterminals[1]);
+    auto parserModel = new ParserModel(grammar);
+    auto choice = parserModel.ruleOf(grammar.nonterminals[1]);
     auto start = grammar.rules.front.alternatives.front;
-    auto recovery = new Recovery(grammar, analysis);
+    auto recovery = new Recovery(grammar, parserModel);
     const lastChoiceToken = firstUserToken + choiceCount - 1;
     const tailToken = lastChoiceToken + 1;
-    auto first = analysis.first(grammar.startSymbol);
+    auto first = parserModel.first(grammar.startSymbol);
     auto synchronization = recovery.synchronization(start.rhs.front);
 
-    assert(analysis.valid);
+    assert(parserModel.valid);
     assert(first.length == tailToken + 1);
     assert(first.count == choiceCount);
     assert(first[firstUserToken] && first[lastChoiceToken]);
-    assert(analysis.follow(choice.lhs.nonterminal).bitsSet.equal([tailToken]));
-    assert(analysis.director(choice.alternatives[$ - 1]).bitsSet.equal([lastChoiceToken]));
+    assert(parserModel.follow(choice.lhs.nonterminal).bitsSet.equal([tailToken]));
+    assert(parserModel.director(choice.alternatives[$ - 1]).bitsSet.equal([lastChoiceToken]));
     assert(synchronization[tailToken]);
 
     first[lastChoiceToken] = false;
     synchronization[tailToken] = false;
 
-    assert(analysis.first(grammar.startSymbol)[lastChoiceToken]);
+    assert(parserModel.first(grammar.startSymbol)[lastChoiceToken]);
     assert(recovery.synchronization(start.rhs.front)[tailToken]);
 }
 
@@ -111,9 +111,9 @@ unittest
         rule("S", "a");
         rule("S", "a b");
     }
-    auto analysis = new Analysis(builder.grammar);
+    auto parserModel = new ParserModel(builder.grammar);
 
-    assert(!analysis.valid);
+    assert(!parserModel.valid);
 }
 
 @("left recursion through nullable prefix invalidates the grammar")
@@ -134,11 +134,11 @@ unittest
 
     logger.clear;
 
-    auto analysis = new Analysis(grammar);
+    auto parserModel = new ParserModel(grammar);
 
-    assert(analysis.isPredicate(grammar.symbol("P")));
-    assert(!analysis.isPredicate(grammar.startSymbol));
-    assert(!analysis.valid);
+    assert(parserModel.isPredicate(grammar.symbol("P")));
+    assert(!parserModel.isPredicate(grammar.startSymbol));
+    assert(!parserModel.valid);
     assert(logger.entries.canFind!(entry => entry.message.canFind("left recursion")));
 
     const error = collectException(generateParser(grammar, No.parsesLexicalNonterminals));
@@ -160,19 +160,19 @@ unittest
         option("_2");
     }
     auto grammar = builder.grammar;
-    auto analysis = new Analysis(grammar);
-    auto repetition = analysis.ruleOf(grammar.nonterminals[1]);
+    auto parserModel = new ParserModel(grammar);
+    auto repetition = parserModel.ruleOf(grammar.nonterminals[1]);
     auto body = repetition.alternatives.front;
 
-    assert(analysis.valid);
-    assert(analysis.first(repetition.lhs.nonterminal)[4]);
-    assert(analysis.first(repetition.lhs.nonterminal)[5]);
-    assert(analysis.follow(repetition.lhs.nonterminal).bitsSet.equal([3]));
-    assert(analysis.follow(body.rhs.front).bitsSet.equal([4]));
-    assert(analysis.follow(body.rhs[1])[3]);
-    assert(analysis.follow(body.rhs[1])[4]);
-    assert(analysis.follow(body.rhs[1])[5]);
-    assert(analysis.exitDirector(repetition.lhs.nonterminal).bitsSet.equal([3]));
+    assert(parserModel.valid);
+    assert(parserModel.first(repetition.lhs.nonterminal)[4]);
+    assert(parserModel.first(repetition.lhs.nonterminal)[5]);
+    assert(parserModel.follow(repetition.lhs.nonterminal).bitsSet.equal([3]));
+    assert(parserModel.follow(body.rhs.front).bitsSet.equal([4]));
+    assert(parserModel.follow(body.rhs[1])[3]);
+    assert(parserModel.follow(body.rhs[1])[4]);
+    assert(parserModel.follow(body.rhs[1])[5]);
+    assert(parserModel.exitDirector(repetition.lhs.nonterminal).bitsSet.equal([3]));
 }
 
 @("direct named option retains the implicit exit decision")
@@ -188,13 +188,13 @@ unittest
         option("A");
     }
     auto grammar = builder.grammar;
-    auto analysis = new Analysis(grammar);
-    auto rule = analysis.ruleOf(grammar.nonterminals[1]);
+    auto parserModel = new ParserModel(grammar);
+    auto rule = parserModel.ruleOf(grammar.nonterminals[1]);
 
-    assert(!analysis.valid);
-    assert(analysis.director(rule.alternatives.front).bitsSet.equal([3]));
-    assert(analysis.director(rule.alternatives[1]).bitsSet.equal([4]));
-    assert(analysis.exitDirector(grammar.nonterminals[1]).bitsSet.empty);
+    assert(!parserModel.valid);
+    assert(parserModel.director(rule.alternatives.front).bitsSet.equal([3]));
+    assert(parserModel.director(rule.alternatives[1]).bitsSet.equal([4]));
+    assert(parserModel.exitDirector(grammar.nonterminals[1]).bitsSet.empty);
 }
 
 @("lexical boundary propagates separator follow through subtokens")
@@ -210,11 +210,11 @@ unittest
         starred("Word");
     }
     auto grammar = builder.grammar;
-    auto analysis = new Analysis(grammar);
+    auto parserModel = new ParserModel(grammar);
 
-    assert(analysis.valid);
-    assert(analysis.follow(grammar.nonterminals[1])[2]);
-    assert(analysis.follow(grammar.nonterminals[2])[2]);
+    assert(parserModel.valid);
+    assert(parserModel.follow(grammar.nonterminals[1])[2]);
+    assert(parserModel.follow(grammar.nonterminals[2])[2]);
 }
 
 @("lexical tail remains greedy when followed by a predicate")
@@ -233,12 +233,12 @@ unittest
         repetition("_1");
     }
     auto grammar = builder.grammar;
-    auto analysis = new Analysis(grammar);
+    auto parserModel = new ParserModel(grammar);
     auto repetition = grammar.nonterminals[2];
 
-    assert(analysis.valid);
-    assert(analysis.isLexicalTail(repetition));
-    assert(analysis.exitDirector(repetition).bitsSet.equal([2]));
+    assert(parserModel.valid);
+    assert(parserModel.isLexicalTail(repetition));
+    assert(parserModel.exitDirector(repetition).bitsSet.equal([2]));
 }
 
 @("lexical subtokens cannot be called by syntax")
@@ -255,7 +255,7 @@ unittest
     }
     logger.clear;
 
-    assert(!(new Analysis(builder.grammar)).valid);
+    assert(!(new ParserModel(builder.grammar)).valid);
     assert(logger.entries.canFind!(entry => entry.message.canFind("calls sub-token")));
 }
 
@@ -271,7 +271,7 @@ unittest
         rule("Word");
         starred("Word");
     }
-    assert(!(new Analysis(builder.grammar)).valid);
+    assert(!(new ParserModel(builder.grammar)).valid);
 }
 
 @("starred start symbol invalidates grammar")
@@ -284,7 +284,7 @@ unittest
         rule("S", "a");
         starred("S");
     }
-    assert(!(new Analysis(builder.grammar)).valid);
+    assert(!(new ParserModel(builder.grammar)).valid);
 }
 
 @("an option in a non-tail lexical call has no conflict exemption")
@@ -301,12 +301,12 @@ unittest
         option("A");
     }
     auto grammar = builder.grammar;
-    auto analysis = new Analysis(grammar);
+    auto parserModel = new ParserModel(grammar);
     auto nonterminal = grammar.nonterminals[2];
 
-    assert(!analysis.valid);
-    assert(analysis.isLexical(nonterminal));
-    assert(!analysis.isLexicalTail(nonterminal));
+    assert(!parserModel.valid);
+    assert(parserModel.isLexical(nonterminal));
+    assert(!parserModel.isLexicalTail(nonterminal));
 }
 
 @("lexical repetition retains its greedy exit decision")
@@ -329,21 +329,21 @@ unittest
 
     logger.clear;
 
-    auto analysis = new Analysis(grammar);
-    auto repetition = analysis.ruleOf(grammar.nonterminals[2]);
+    auto parserModel = new ParserModel(grammar);
+    auto repetition = parserModel.ruleOf(grammar.nonterminals[2]);
 
-    assert(analysis.valid);
-    assert(analysis.isLexicalTail(grammar.nonterminals[3]));
-    assert(analysis.exitDirector(repetition.lhs.nonterminal).bitsSet.equal([2]));
+    assert(parserModel.valid);
+    assert(parserModel.isLexicalTail(grammar.nonterminals[3]));
+    assert(parserModel.exitDirector(repetition.lhs.nonterminal).bitsSet.equal([2]));
     assert(!logger.entries.canFind!(entry => entry.level == Level.warn));
-    const source = generatedParser(grammar, analysis);
+    const source = generatedParser(grammar, parserModel);
 
     assert(source.canFind("S.Get = &S.Get3;"));
     assert(source.canFind("if (token == S.whitespace) advance();"));
     assert(source.canFind("S.Get = &S.Get2;"));
     assert(source.canFind("case 2: break iterations;"));
     assert(source.canFind("frames ~= RepetitionFrame(1, children, position);"));
-    assert(!(new Analysis(grammar, Yes.parsesLexicalNonterminals)).valid);
+    assert(!(new ParserModel(grammar, Yes.parsesLexicalNonterminals)).valid);
 }
 
 @("nullable repetition reports the ELL1 conflict without generated left recursion")
@@ -365,12 +365,12 @@ unittest
 
     logger.clear;
 
-    auto analysis = new Analysis(grammar);
-    auto repetition = analysis.ruleOf(grammar.nonterminals[2]);
+    auto parserModel = new ParserModel(grammar);
+    auto repetition = parserModel.ruleOf(grammar.nonterminals[2]);
 
-    assert(!analysis.valid);
-    assert(analysis.director(repetition.alternatives.front).bitsSet.equal([3]));
-    assert(analysis.exitDirector(repetition.lhs.nonterminal).bitsSet.empty);
+    assert(!parserModel.valid);
+    assert(parserModel.director(repetition.alternatives.front).bitsSet.equal([3]));
+    assert(parserModel.exitDirector(repetition.lhs.nonterminal).bitsSet.empty);
     assert(logger.entries.canFind!(entry => entry.message.canFind("alternative completely shadowed")));
     assert(!logger.entries.canFind!(entry => entry.message.canFind("left recursion")));
 }
@@ -388,7 +388,7 @@ unittest
     }
     logger.clear;
 
-    assert(!(new Analysis(builder.grammar)).valid);
+    assert(!(new ParserModel(builder.grammar)).valid);
     assert(logger.entries.canFind!(entry => entry.message.canFind("left recursion")));
 }
 
@@ -420,22 +420,22 @@ unittest
 
     logger.clear;
 
-    auto analysis = new Analysis(grammar);
+    auto parserModel = new ParserModel(grammar);
     auto start = grammar.ruleOf(grammar.startSymbol);
 
-    assert(analysis.valid);
+    assert(parserModel.valid);
     assert(logger.entries.canFind!(entry => entry.message.canFind("dead brackets")));
     assert(logger.entries.canFind!(entry => entry.message.canFind("dead braces")));
     assert(logger.entries.canFind!(entry => entry.message.canFind("useless brackets")));
     assert(logger.entries.count!(entry => entry.level == Level.warn) == 7);
-    assert(analysis.director(start.alternatives[0]).bitsSet.equal([3]));
-    assert(analysis.director(start.alternatives[1]).bitsSet.equal([9]));
-    assert(analysis.director(start.alternatives[2]).bitsSet.equal([6]));
-    assert(analysis.director(start.alternatives[3]).bitsSet.equal([7]));
-    assert(analysis.director(start.alternatives[4]).bitsSet.equal([8]));
-    assert(analysis.director(start.alternatives[5]).bitsSet.equal([10]));
+    assert(parserModel.director(start.alternatives[0]).bitsSet.equal([3]));
+    assert(parserModel.director(start.alternatives[1]).bitsSet.equal([9]));
+    assert(parserModel.director(start.alternatives[2]).bitsSet.equal([6]));
+    assert(parserModel.director(start.alternatives[3]).bitsSet.equal([7]));
+    assert(parserModel.director(start.alternatives[4]).bitsSet.equal([8]));
+    assert(parserModel.director(start.alternatives[5]).bitsSet.equal([10]));
 
-    const source = generatedParser(grammar, analysis);
+    const source = generatedParser(grammar, parserModel);
 
     assert(source.canFind("case 3: {"));
     assert(source.canFind("return ruleNode(6, children, position);"));
@@ -465,14 +465,14 @@ unittest
         repetition("_1");
     }
     auto grammar = builder.grammar;
-    auto analysis = generateParser(grammar, Yes.parsesLexicalNonterminals);
-    auto repetition = analysis.ruleOf(grammar.nonterminals[2]);
+    auto parserModel = generateParser(grammar, Yes.parsesLexicalNonterminals);
+    auto repetition = parserModel.ruleOf(grammar.nonterminals[2]);
 
-    assert(analysis.valid);
-    assert(!analysis.isLexical(grammar.nonterminals[1]));
-    assert(analysis.exitDirector(repetition.lhs.nonterminal).bitsSet.equal([3]));
+    assert(parserModel.valid);
+    assert(!parserModel.isLexical(grammar.nonterminals[1]));
+    assert(parserModel.exitDirector(repetition.lhs.nonterminal).bitsSet.equal([3]));
 
-    const source = generatedParser(grammar, analysis);
+    const source = generatedParser(grammar, parserModel);
 
     assert(!source.canFind("S.Get = &S.Get3;"));
     assert(source.canFind("case 3: break iterations;"));
@@ -493,22 +493,22 @@ unittest
 
     auto hyper = input.hyperGrammar;
     auto plain = hyper.plainHyperGrammar;
-    auto analysis = new Analysis(hyper.grammar, No.parsesLexicalNonterminals, plain.grammar);
+    auto parserModel = new ParserModel(hyper.grammar, No.parsesLexicalNonterminals, plain.grammar);
     auto named = hyper.nonterminals[1];
-    auto repetition = cast(Repetition) analysis.operatorOf(named);
+    auto repetition = cast(Repetition) parserModel.operatorOf(named);
 
     assert(plain.plainHyperGrammar is plain);
     assert(hyper.plainHyperGrammar is plain);
-    assert(analysis.valid);
+    assert(parserModel.valid);
     assert(repetition !is null);
-    assert(analysis.ruleOf(named) is repetition.rule);
+    assert(parserModel.ruleOf(named) is repetition.rule);
     assert(repetition.rule.alternatives.front.rhs.length == 2);
     assert(cast(Option) repetition.rule.alternatives.front.rhs[0]);
     assert(cast(Group) repetition.rule.alternatives.front.rhs[1]);
-    assert(!analysis.isAnonymous(named));
-    assert(!analysis.isGenerated(repetition.rule.lhs.nonterminal));
-    assert(analysis.director(repetition.rule.alternatives.front).count == 3);
-    assert(analysis.exitDirector(named).count == 1);
+    assert(!parserModel.isAnonymous(named));
+    assert(!parserModel.isGenerated(repetition.rule.lhs.nonterminal));
+    assert(parserModel.director(repetition.rule.alternatives.front).count == 3);
+    assert(parserModel.exitDirector(named).count == 1);
 }
 
 @("abandoned nonterminal has no generated parser")
@@ -523,12 +523,12 @@ unittest
     }
     auto grammar = builder.grammar;
     auto abandoned = grammar.nonterminals[1];
-    auto analysis = new Analysis(grammar);
+    auto parserModel = new ParserModel(grammar);
 
     assert(grammar.ruleOf(abandoned) is null);
-    assert(analysis.valid);
-    assert(!analysis.isGenerated(abandoned));
-    assert(analysis.exitDirector(abandoned).bitsSet.empty);
+    assert(parserModel.valid);
+    assert(!parserModel.isGenerated(abandoned));
+    assert(parserModel.exitDirector(abandoned).bitsSet.empty);
 }
 
 @("calls to nonproductive nonterminals generate a runtime error")
@@ -544,14 +544,14 @@ unittest
         rule("Dead", "c Dead");
     }
     auto grammar = builder.grammar;
-    auto analysis = new Analysis(grammar);
+    auto parserModel = new ParserModel(grammar);
 
-    assert(analysis.valid);
-    assert(analysis.isGenerated(grammar.startSymbol));
-    assert(!analysis.isGenerated(grammar.nonterminals[1]));
-    assert(analysis.director(grammar.rules.front.alternatives[1]).bitsSet.equal([4, 5]));
+    assert(parserModel.valid);
+    assert(parserModel.isGenerated(grammar.startSymbol));
+    assert(!parserModel.isGenerated(grammar.nonterminals[1]));
+    assert(parserModel.director(grammar.rules.front.alternatives[1]).bitsSet.equal([4, 5]));
 
-    const source = generatedParser(grammar, analysis);
+    const source = generatedParser(grammar, parserModel);
 
     assert(source.canFind(`throw new Exception("runtime error: call of nonproductive nonterminal!");`));
     assert(!source.canFind("SyntaxTreeNode parse1()"));
@@ -571,8 +571,8 @@ unittest
         rule("Value", "b");
     }
     auto grammar = builder.grammar;
-    auto analysis = new Analysis(grammar);
-    const source = generatedParser(grammar, analysis);
+    auto parserModel = new ParserModel(grammar);
+    const source = generatedParser(grammar, parserModel);
     const firstCall = source.indexOf("children ~= parse1();");
 
     assert(firstCall >= 0);
@@ -593,7 +593,7 @@ unittest
 /**
  * Returns generated parser source without compiling or running the compiler.
  */
-private string generatedParser(Grammar grammar, Analysis analysis)
+private string generatedParser(Grammar grammar, ParserModel parserModel)
 {
     import gamma.parsgen.ell1.CodeGenerator : generateCode;
     import std.file : mkdir, readText, rmdirRecurse, tempDir;
@@ -606,5 +606,5 @@ private string generatedParser(Grammar grammar, Analysis analysis)
     scope (exit)
         rmdirRecurse(directory);
 
-    return readText(generateCode(grammar, analysis, directory, 0).front);
+    return readText(generateCode(grammar, parserModel, directory, 0).front);
 }

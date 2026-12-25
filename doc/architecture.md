@@ -171,7 +171,7 @@ creates visit sequences, and optionally performs storage/liveness optimization.
 
 Gamma generates recursive-descent parsers for Single-Sweep and SOAG, unless `--lalr` is requested.
 SLAG uses the Epsilon parser with affix evaluation during parsing.
-[Analysis](../src/gamma/parsgen/ell1/Analysis.d)
+[ParserModel](../src/gamma/parsgen/ell1/ParserModel.d)
 computes FIRST, FOLLOW and director sets over the original hyper EBNF grammar.
 It uses the plain grammar for nullability, productivity, reachability and predicates.
 Embedded operators have anonymous nonterminals, and direct named operators use the named nonterminal.
