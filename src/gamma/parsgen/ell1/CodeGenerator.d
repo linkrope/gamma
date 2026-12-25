@@ -79,25 +79,25 @@ private struct Emitter
     void writeDecisions(Nonterminal nonterminal)
     {
         auto rule = parserModel.ruleOf(nonterminal);
-        const exit = parserModel.exitDirector(nonterminal);
+        const exitSet = parserModel.exitSet(nonterminal);
 
         output.writeln("    iterations: while (true) {");
-        if (parserModel.hasExit(nonterminal) && !parserModel.repeats(nonterminal) && !exit.bitsSet.empty)
-            output.writefln!"    if ([%(%s, %)].canFind(token)) return ruleNode(%s, null, S.Pos);"(exit.bitsSet,
-                rule.alternatives.length + 1);
+        if (parserModel.hasExit(nonterminal) && !parserModel.repeats(nonterminal) && !exitSet.bitsSet.empty)
+            output.writefln!"    if ([%(%s, %)].canFind(token)) return ruleNode(%s, null, S.Pos);"(
+                exitSet.bitsSet, rule.alternatives.length + 1);
         output.writeln("    switch (token) {");
         foreach (alternativeIndex, alternative; rule.alternatives)
         {
-            const director = parserModel.director(alternative);
+            const directorSet = parserModel.directorSet(alternative);
 
-            if (director.bitsSet.empty)
+            if (directorSet.bitsSet.empty)
                 continue;
-            output.writefln!"    case %(%s, %): {"(director.bitsSet);
+            output.writefln!"    case %(%s, %): {"(directorSet.bitsSet);
             writeAlternative(nonterminal, alternativeIndex);
             output.writeln("    }");
         }
-        if (parserModel.repeats(nonterminal) && !exit.bitsSet.empty)
-            output.writefln!"    case %(%s, %): break iterations;"(exit.bitsSet);
+        if (parserModel.repeats(nonterminal) && !exitSet.bitsSet.empty)
+            output.writefln!"    case %(%s, %): break iterations;"(exitSet.bitsSet);
         writeRecovery(nonterminal);
         output.writeln("    }\n    }");
     }
@@ -115,10 +115,10 @@ private struct Emitter
         else
         {
             auto alternative = recovery.defaultAlternative(nonterminal);
-            const director = parserModel.director(alternative);
+            const directorSet = parserModel.directorSet(alternative);
 
-            if (!director.bitsSet.empty)
-                output.writefln!"            goto case %s;"(director.bitsSet.front);
+            if (!directorSet.bitsSet.empty)
+                output.writefln!"            goto case %s;"(directorSet.bitsSet.front);
             else
                 output.writeln("            assert(0);");
         }
