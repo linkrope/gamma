@@ -505,7 +505,7 @@ private string GenerateMod(Flag!"createMod" createMod, Settings settings)
     }
 
     enum fixName = "sweep.fix.d";
-    const name = eag.BaseName ~ "Eval";
+    const name = "Evaluator";
     const fileName = settings.path(name ~ ".d");
 
     EvalGen.InitTest;
@@ -559,7 +559,7 @@ private string GenerateMod(Flag!"createMod" createMod, Settings settings)
             InclFix('$');
             EmitGen.GenShowHeap(output);
             InclFix('$');
-            output.write(eag.BaseName, "Eval");
+            output.write(name);
             InclFix('$');
             output.close;
         }

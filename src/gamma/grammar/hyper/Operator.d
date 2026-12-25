@@ -32,7 +32,7 @@ public abstract class Operator : Node
         return this.params_;
     }
 
-    public Rule rule()
+    public inout(Rule) rule() inout
     {
         return this.rule_;
     }

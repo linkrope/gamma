@@ -30,7 +30,7 @@ public class Alternative
         return this.lhs_;
     }
 
-    public Node[] rhs()
+    public inout(Node)[] rhs() inout
     {
         return this.rhs_;
     }

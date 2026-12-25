@@ -6,16 +6,12 @@ const arityConst = $;
 const undef = -1;
 const initialHeapSize = 8192;
 
-alias HeapType = $;
+alias HeapType = long;
 
-$ Heap;
+HeapType[] Heap;
 HeapType NextHeap;
 long OutputSize;
-$
-Position[] PosHeap;
-Position[] PosStack;
-long PosTop;
-$
+
 const maxArity = $;
 const refConst = $;
 HeapType[maxArity] FreeList;
@@ -34,52 +30,6 @@ void Reset()
     Heap = null;
 }
 
-$ void EvalExpand()
-{
-    auto Heap1 = new HeapType[2 * Heap.length];
-    auto PosHeap1 = new Position[2 * Heap.length];
-
-    for (size_t i = 0; i < Heap.length; ++i)
-    {
-        Heap1[i] = Heap[i];
-        PosHeap1[i] = PosHeap[i];
-    }
-    Heap = Heap1;
-    PosHeap = PosHeap1;
-}
-
-void Reset()
-{
-    Heap = null;
-    PosHeap = null;
-    Eval.Reset;
-}
-
-void PushPos()
-{
-    void PosExpand()
-    {
-        auto PosStack1 = new Position[PosStack.length * 2];
-
-        for (size_t i = 0; i < PosStack.length; ++i)
-            PosStack1[i] = PosStack[i];
-        PosStack = PosStack1;
-    }
-
-    ++PosTop;
-    if (PosTop == PosStack.length)
-        PosExpand;
-    PosStack[PosTop] = S.Pos;
-}
-
-void PopPos(HeapType Arity)
-{
-    for (size_t i = NextHeap + Arity; i >= NextHeap; --i)
-    {
-        PosHeap[i] = PosStack[PosTop];
-        --PosTop;
-    }
-}
 $
 void GetHeap(HeapType Arity, ref HeapType Node)
 out (; DIV(Heap[Node], refConst) == 0)
@@ -282,12 +232,6 @@ bool EvalInitSucceeds()
         FreeList[i] = 0;
     NextHeap = predefined + 1;
     OutputSize = 0;
-    $
-    PosTop = -1;
-    PosStack = new Position[128];
-    if (PosHeap is null)
-        PosHeap = new Position[Heap.length];
-    $
     return true;
 }
 

@@ -11,7 +11,7 @@ while legacy Epsilon modules still generate and evaluate most compiled compilers
   │    └─ hyper grammar: recognizes input and threads affixes
   │
   ├─ Gamma object model + EBNF lowering
-  │    └─ traditional lexer generation from the plain hyper grammar
+  │    └─ simple lexer generation from the plain hyper grammar
   │
   ├─ EAGBuilder compatibility bridge
   │
@@ -48,12 +48,13 @@ which the analyzer enforces in [analyzer.d](../src/gamma/input/epsilang/analyzer
 | `src/gamma/grammar/hyper/` | Affixes, signatures, EBNF nodes, semantic checks |
 | `src/gamma/input/earley/` | Parses affix forms against the meta grammar |
 | `src/gamma/input/EAGBuilder.d` | Translates Gamma’s model into legacy Epsilon IR |
-| `src/gamma/lexgen/` | Traditional lexer generation from the plain hyper grammar |
-| `src/gamma/lexgen/lalr1/` | Character grammar, lexical conflicts, terminal recognizer, and standalone LR lexer generation |
+| `src/gamma/lexgen/` | Simple lexer generation from the plain hyper grammar |
+| `src/gamma/lexgen/lalr1/` | Character grammar, lexical conflicts, terminal recognizer, and LR lexer generation |
 | `src/gamma/output/` | Shared source-writing utilities such as template inclusion and indentation |
-| `src/gamma/parsgen/lalr1/` | Experimental LALR parser generation and shared LALR table construction and serialization |
-| `src/epsilon/` | Mature LL(1) generator and evaluator backends |
-| `src/gamma/runtime/` | Runtime support for generated LALR parsers |
+| `src/gamma/parsgen/lalr1/` | LR(1) parser generation using LALR table construction and serialization |
+| `src/gamma/parsgen/ell1/` | ELL(1) analysis and recursive-descent emitter |
+| `src/epsilon/` | Mature ELL(1) generator and evaluator backends |
+| `src/gamma/runtime/` | Shared runtime support for generated parsers and evaluators |
 | `fix/` | D source templates spliced into generated compilers |
 | `example/`, `test/`, `unittest/` | Grammar corpus and regression coverage |
 
@@ -102,7 +103,8 @@ It checks that each variable is defined according to parameter direction and tha
 
 ## EBNF support
 
-Groups, options, and repetitions remain explicit AST nodes while parsing so parameter and position information survives.
+Groups, options, and repetitions remain explicit AST nodes while parsing
+so parameter and position information survives.
 `EBNFConverter` then lowers them to a plain grammar:
 
 - Group → generated helper rule.
@@ -110,7 +112,10 @@ Groups, options, and repetitions remain explicit AST nodes while parsing so para
 - Repetition → right-recursive helper plus ε alternative.
 - Direct forms such as `S: ( ... ).` avoid a redundant wrapper helper.
 
-The lowered grammar is cached by `plainHyperGrammar`. [EBNFConverter.d](../src/gamma/grammar/hyper/EBNFConverter.d#L22)
+The lowered grammar is cached by `plainHyperGrammar`.
+It supplies context-free productions for grammar properties, affix validation,
+and LALR generation. The ELL(1) generator uses the original EBNF grammar.
+See [EBNFConverter.d](../src/gamma/grammar/hyper/EBNFConverter.d#L22).
 
 ## The key migration seam
 
@@ -139,17 +144,21 @@ The default evaluation strategy is:
 2. **Single sweep** — create a parse tree, topologically schedule semantic work, then evaluate.
 3. **SOAG** — general fallback, using partitioned visits for complex dependency graphs.
 
-The LL(1) generator computes FIRST/FOLLOW/director sets, rejects incompatible grammars,
+The integrated Epsilon ELL(1) generator for SLAG computes FIRST/FOLLOW/director sets, rejects incompatible grammars,
 creates recovery defaults, and emits parser procedures.
 [ell1gen.d](../src/epsilon/ell1gen.d#L349)
 
-[Gamma’s traditional lexer generator](../src/gamma/lexgen/CodeGenerator.d)
-emits `<Start>Lex` directly from the plain hyper grammar.
+[Gamma’s simple lexer generator](../src/gamma/lexgen/CodeGenerator.d)
+emits `Lexer` directly from the plain hyper grammar.
 EBNF lowering preserves terminal indices.
 EAGBuilder uses those indices for its hyper-terminal table and terminal factors
 while retaining its own compact nonterminal mapping and EBNF rule construction.
-The generated lexer and Epsilon’s LL parser both add three to the terminal index
+The generated lexer and both ELL(1) parsers add three to the terminal index
 because IDs 0–2 are reserved for end of input, unknown token, and separator.
+
+Single-Sweep and SOAG evaluate affixes by traversing the compact syntax tree produced by parsing,
+including values derived from lexical nonterminals such as identifiers and numbers.
+Strongly nullable predicates other than the start symbol are evaluated without syntax-tree records.
 
 Single-sweep evaluation derives an ordering between RHS factors from variable dependencies.
 [sweep.d](../src/epsilon/sweep.d#L272)
@@ -158,13 +167,40 @@ SOAG is the most general backend: it derives direct/transitive affix dependencie
 creates visit sequences, and optionally performs storage/liveness optimization.
 [soag.d](../src/epsilon/soag/soag.d#L440)
 
-## Experimental LALR path
+## ELL(1) parsing
 
-`--lalr` is active and tested, but still marked experimental.
-It replaces syntax parsing/lexing while retaining Epsilon evaluation:
+Gamma generates recursive-descent parsers for Single-Sweep and SOAG, unless `--lalr` is requested.
+SLAG uses the Epsilon parser with affix evaluation during parsing.
+[ParserModel](../src/gamma/parsgen/ell1/ParserModel.d)
+computes FIRST, FOLLOW and director sets over the original hyper EBNF grammar.
+It uses the plain grammar for nullability, productivity, reachability and predicates.
+Embedded operators have anonymous nonterminals, and direct named operators use the named nonterminal.
+FOLLOW propagation includes the repetition's FIRST set in its body continuation.
+Options and repetitions have a separate exit director set.
+These and the recovery synchronization sets are represented by fixed-size `BitArray`s
+indexed by token number. The emitter enumerates set bits in token-number order.
+[CodeGenerator](../src/gamma/parsgen/ell1/CodeGenerator.d)
+emits procedures with conditional options and iterative repetitions from the original EBNF nodes,
+preserving the evaluator's numbered alternatives and recursive tree records.
+[Recovery](../src/gamma/parsgen/ell1/Recovery.d) supplies default alternatives and synchronization sets.
+
+The simple lexer provides terminal lookahead, including keywords, symbols and individual characters.
+Lexical nonterminals are recognized by the same recursive-descent procedures as syntax rules.
+When entering a lexical nonterminal from a syntax rule, the parser switches the lexer
+from `Get2` (skipping whitespace and comments) to `Get3` (returning a separator token for them).
+On return, the parser consumes any separator and restores `Get2`.
+The `-p` option disables this treatment of starred nonterminals.
+
+The parser constructs a compact syntax tree containing rule applications for both syntax and lexical nonterminals.
+It passes the tree and syntax-error count to the evaluator.
+See [ell1parser.fix.d](../fix/ell1parser.fix.d) and [lexer.fix.d](../fix/lexer.fix.d).
+
+## LR(1) parsing
+
+`--lalr` selects LR(1) parsing and lexing using LALR tables, while retaining Epsilon evaluation:
 
 ```text
-plain hyper grammar ──> parser projection ──> LALR tables ──> LR runtime
+plain hyper grammar ──> parser projection ──> LALR tables ──> LR(1) runtime
 terminals ──> generated prefix trie ────────────────────────┐
 lexical nonterminals ──> character grammar ──> LALR tables ─┤
                                                             └─> longest-match lexer
@@ -172,16 +208,18 @@ lexical nonterminals ──> character grammar ──> LALR tables ─┤
                                                                 └─ direct syntax tree ──> Epsilon evaluator
 ```
 
-The generated `<Start>Lexer` module owns the syntax-terminal trie
+The generated `Lexer` module owns the syntax-terminal trie
 and runs it beside the character-LR recognizer for lexical nonterminals.
 `LR1Lexer` chooses the longer candidate and prefers the terminal on an equal-length tie.
 Tokens carry Gamma symbol indices and, for lexical nonterminals, addresses of compact syntax-tree fragments.
 The lexer and syntax parser share LALR table construction and serialization.
 
-`gamma.main` passes the lexer module name, evaluator module name, compiler name,
-output directory, and evaluator arity mask to the parser emitter.
+`gamma.main` passes the output directory and evaluator arity mask to the parser emitter.
+Generated modules use fixed names (`Parser`, `Evaluator`, `Lexer`, `LRTables`,
+`LexerTables`, `SyntaxTreeWriter`). The executable takes the start symbol name.
+Generating another grammar in the same output directory overwrites shared source files.
 The generated parser translates Gamma symbol indices to its own token IDs.
-Both emitters use the plain Gamma hyper grammar.
+Both LR(1) emitters use the plain Gamma hyper grammar.
 
 The parser projection makes lexical hyper nonterminals terminals and removes predicate nodes from syntactic RHSs.
 [ParserGrammarBuilder.d](../src/gamma/parsgen/lalr1/ParserGrammarBuilder.d#L31)
@@ -192,6 +230,7 @@ The parser projection makes lexical hyper nonterminals terminals and removes pre
 At runtime, `LR1Lexer` implements longest-match tokenization with whitespace/comment skipping,
 while `LR1Parser` constructs the evaluator-compatible syntax tree
 and does automatic repair through deletion to anchors and token insertion.
+The generated compiler invokes the evaluator only if parsing reports no syntax errors.
 [LR1Lexer.d](../src/gamma/runtime/lr/LR1Lexer.d#L69) and
 [LR1Parser.d](../src/gamma/runtime/lr/LR1Parser.d#L99)
 

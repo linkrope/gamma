@@ -1,6 +1,6 @@
-module $;
+module Lexer;
 
-import $ : lexerTables = tables, lexerCandidates, lexerRules, terminalNames, nonterminalNames;
+import LexerTables : lexerTables = tables, lexerCandidates, lexerRules, terminalNames, nonterminalNames;
 import gamma.runtime.lr.LR1Lexer : LR1Lexer, TerminalCandidate, Token;
 import io : Input;
 import log : error, trace;

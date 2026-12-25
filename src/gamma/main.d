@@ -10,11 +10,13 @@ import epsilon.eag : epsilonEAG = eag;
 import epsilon.settings;
 import gamma.grammar.hyper.HyperGrammar : HyperGrammar;
 import gamma.input.epsilang.analyzer : Analyzer;
+import gamma.lexgen.CodeGenerator : generateLexer;
 import io : Input, read;
 import log;
 import runtime;
 import std.format : format;
 import std.range;
+import std.typecons : Flag, No, Yes;
 
 mixin CLI!(config, Arguments).main!command;
 
@@ -56,7 +58,7 @@ struct Arguments
     @(NamedArgument("w", "write").Description("Write compilation output as default"))
     bool write;
 
-    @(NamedArgument.Description("Generate LALR parser (experimental)"))
+    @(NamedArgument.Description("Generate LR(1) parser using LALR tables"))
     bool lalr;
 
     @(NamedArgument.Description("Generate SLAG evaluator"))
@@ -135,7 +137,6 @@ void command(Arguments arguments)
     try
     {
         import std.stdio : stdin;
-        import std.typecons : No, Yes;
 
         const offset = arguments.offset ? Yes.offset : No.offset;
 
@@ -164,7 +165,6 @@ void compile(Input input, const Arguments arguments)
     import SOAGGen = epsilon.soag.soaggen;
     import Sweep = epsilon.sweep;
     import gamma.input.EAGBuilder : toEAG;
-    import gamma.lexgen.CodeGenerator : generateLexer;
     import std.exception : enforce;
 
     const settings = createSettings(arguments);
@@ -172,20 +172,15 @@ void compile(Input input, const Arguments arguments)
 
     epsilonEAG = eag.toEAG;
 
+    auto hyperGrammar = eag.plainHyperGrammar;
+    const outputDirectory = settings.outputDirectory;
+    const name = hyperGrammar.startSymbol.toString;
+    const parsesLexicalNonterminals = settings.p
+        ? Yes.parsesLexicalNonterminals : No.parsesLexicalNonterminals;
+
     Predicates.Check;
 
-    if (!arguments.lalr)
-    {
-        const isELL1 = ELL1Gen.Test(settings);
-
-        enforce(isELL1);
-    }
-
     string[] fileNames = null;
-
-    if (!arguments.lalr)
-        fileNames = [generateLexer(eag.plainHyperGrammar, settings.outputDirectory)];
-
     bool needsTree = false;
     bool success = false;
 
@@ -195,7 +190,9 @@ void compile(Input input, const Arguments arguments)
 
         if (isSLAG)
         {
-            fileNames = ELL1Gen.Generate(settings) ~ fileNames;
+            const lexerFiles = generateLexer(hyperGrammar, outputDirectory);
+
+            fileNames = [ELL1Gen.Generate(settings)] ~ lexerFiles;
             success = true;
         }
     }
@@ -228,39 +225,49 @@ void compile(Input input, const Arguments arguments)
 
     if (arguments.lalr)
     {
-        fileNames = generateLALRModules(eag.plainHyperGrammar, epsilonEAG.hyperArityMask, settings)
+        fileNames = generateLALRModules(hyperGrammar, outputDirectory,
+            epsilonEAG.hyperArityMask, parsesLexicalNonterminals)
             ~ fileNames;
     }
     else if (needsTree)
     {
-        fileNames = ELL1Gen.GenerateParser(settings) ~ fileNames;
+        fileNames = generateELL1Modules(eag.hyperEBNFGrammar, outputDirectory,
+            epsilonEAG.hyperArityMask, parsesLexicalNonterminals)
+            ~ fileNames;
     }
 
-    settings.outputDirectory.generateRecipe(fileNames, arguments);
+    outputDirectory.generateRecipe(name, fileNames, arguments);
 
     if (!arguments.generate)
-        settings.outputDirectory.build;
+        outputDirectory.build;
 }
 
-private string[] generateLALRModules(HyperGrammar hyperGrammar, int hyperArityMask,
-    const Settings settings)
+private string[] generateELL1Modules(HyperGrammar hyperGrammar, string outputDirectory,
+    int hyperArityMask, Flag!"parsesLexicalNonterminals" parsesLexicalNonterminals)
+{
+    import gamma.parsgen.ell1.CodeGenerator : generateCode;
+    import gamma.parsgen.ell1.ParserModel : generateParser;
+
+    const lexerFiles = generateLexer(hyperGrammar.plainHyperGrammar, outputDirectory);
+    auto parserModel = generateParser(hyperGrammar.grammar, hyperGrammar.plainHyperGrammar.grammar,
+        parsesLexicalNonterminals);
+
+    return generateCode(hyperGrammar.grammar, parserModel, outputDirectory, hyperArityMask) ~ lexerFiles;
+}
+
+private string[] generateLALRModules(HyperGrammar hyperGrammar, string outputDirectory,
+    int hyperArityMask, Flag!"parsesLexicalNonterminals" parsesLexicalNonterminals)
 {
     import gamma.lexgen.lalr1.CodeGenerator : generateLexer;
-    import gamma.parsgen.lalr1.CodeGenerator : generateCode, ParserOutputOptions;
+    import gamma.parsgen.lalr1.CodeGenerator : generateCode;
     import gamma.parsgen.lalr1.ParserGrammarBuilder : toParserGrammar;
     import gamma.parsgen.lalr1.PennelloDeRemer : generateParser;
-    import std.typecons : No, Yes;
 
-    const parsesLexicalNonterminals = settings.p
-        ? Yes.parsesLexicalNonterminals : No.parsesLexicalNonterminals;
-    const compilerName = hyperGrammar.startSymbol.toString;
-    const lexer = generateLexer(hyperGrammar, compilerName, settings.outputDirectory, parsesLexicalNonterminals);
-    const options = ParserOutputOptions(settings.outputDirectory, compilerName, format!"%sEval"(compilerName),
-        lexer.moduleName, hyperArityMask);
+    const lexerFiles = generateLexer(hyperGrammar, outputDirectory, parsesLexicalNonterminals);
     auto parserGrammar = hyperGrammar.toParserGrammar(parsesLexicalNonterminals);
     auto parserTables = generateParser(parserGrammar.grammar);
 
-    return generateCode(hyperGrammar, parserTables, parserGrammar, options) ~ lexer.fileNames;
+    return generateCode(hyperGrammar, parserTables, parserGrammar, outputDirectory, hyperArityMask) ~ lexerFiles;
 }
 
 Settings createSettings(const Arguments arguments)
@@ -295,7 +302,8 @@ string createTempDirectory()
     return tempDirectory;
 }
 
-void generateRecipe(const string outputDirectory, const string[] fileNames, const Arguments arguments)
+void generateRecipe(const string outputDirectory, string name,
+    const string[] fileNames, const Arguments arguments)
 {
     import std.algorithm : map;
     import std.file : write;
@@ -315,7 +323,6 @@ void generateRecipe(const string outputDirectory, const string[] fileNames, cons
             }
         }
         `.outdent.stripLeft;
-    const name = fileNames.front.baseName(".d");
     const outputPath = arguments.outputDirectory.empty ? "." : arguments.outputDirectory;
     buildPath(outputDirectory, "dub.json")
         .write(format!content(name, outputPath.jsonPathLiteral, fileNames.map!baseName,

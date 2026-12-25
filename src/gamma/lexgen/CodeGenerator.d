@@ -8,9 +8,10 @@ import std.utf : byCodeUnit;
 /**
  * Writes the simple lexer used by the LL parser.
  */
-public string generateLexer(HyperGrammar grammar, string outputDirectory)
-in (grammar.grammar.isPlain)
+public string[] generateLexer(HyperGrammar hyperGrammar, string outputDirectory)
+in (hyperGrammar.grammar.isPlain)
 {
+    import gamma.lexgen.Token : firstUserToken;
     import gamma.output.FixWriter : includeFix;
     import io : Input;
     import log : info;
@@ -19,18 +20,14 @@ in (grammar.grammar.isPlain)
     import std.path : buildPath;
     import std.stdio : File;
 
-    // The LL parser reserves 0, 1, and 2 for end of input, unknown token, and separator.
-    enum firstUserToken = 3;
     enum predefinedTokenWidth = 8;
-    enum fixName = "lexgen.fix.d";
-    const compilerName = grammar.startSymbol.toString;
-    const terminals = grammar.terminals;
-    const moduleName = format!"%sLex"(compilerName);
-    const fileName = buildPath(outputDirectory, format!"%s.d"(moduleName));
+    enum fixName = "lexer.fix.d";
+    const terminals = hyperGrammar.terminals;
+    const fileName = buildPath(outputDirectory, "Lexer.d");
     size_t maxTokenWidth = predefinedTokenWidth;
     bool valid = true;
 
-    info!"LexGen writing %s"(compilerName);
+    info!"LexGen writing %s"(hyperGrammar.startSymbol.toString);
     foreach (terminal; terminals)
     {
         const width = terminalWidth(terminal.toString);
@@ -44,8 +41,6 @@ in (grammar.grammar.isPlain)
     auto output = File(fileName, "w");
 
     includeFix(fix, output, '$', fixName);
-    output.write(moduleName);
-    includeFix(fix, output, '$', fixName);
     output.write(maxTokenWidth + 1);
     includeFix(fix, output, '$', fixName);
     output.write(terminals.length + firstUserToken);
@@ -54,11 +49,9 @@ in (grammar.grammar.isPlain)
         output.writefln!"Enter(%s, %s);"(terminal.index + firstUserToken,
             terminalLiteral(terminal.toString));
     includeFix(fix, output, '$', fixName);
-    output.write(moduleName);
-    includeFix(fix, output, '$', fixName);
     output.close;
 
-    return fileName;
+    return [fileName];
 }
 
 private size_t terminalWidth(string spelling)

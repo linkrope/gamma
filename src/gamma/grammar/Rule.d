@@ -2,7 +2,6 @@ module gamma.grammar.Rule;
 
 import gamma.grammar.Alternative;
 import gamma.grammar.LhsNode;
-import gamma.grammar.SymbolNode;
 import gamma.grammar.Visitor;
 import std.range;
 
@@ -40,8 +39,11 @@ public class Rule
         return this.alternatives_.front.lhs;
     }
 
-    public Alternative[] alternatives()
+    public inout(Alternative)[] alternatives() inout
     {
-        return this.alternatives_;
+        inout(Alternative)[] alternatives = null;
+
+        alternatives ~= this.alternatives_;
+        return alternatives;
     }
 }
