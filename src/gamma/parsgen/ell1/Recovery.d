@@ -39,19 +39,19 @@ public final class Recovery
         return this.parserModel.isAnonymous(nonterminal);
     }
 
-    public BitArray synchronization(Node occurrence) const
+    public const(BitArray) synchronization(Node occurrence) const
     {
-        return this.recoveryByOccurrence.get(occurrence, this.parserModel.emptyTokenSet).dup;
+        return this.recoveryByOccurrence.get(occurrence, this.parserModel.emptyTokenSet);
     }
 
-    public BitArray synchronization(Nonterminal nonterminal) const
+    public const(BitArray) synchronization(Nonterminal nonterminal) const
     {
-        return this.recoveryByNonterminal.get(nonterminal, this.parserModel.emptyTokenSet).dup;
+        return this.recoveryByNonterminal.get(nonterminal, this.parserModel.emptyTokenSet);
     }
 
-    public BitArray expected(Nonterminal nonterminal) const
+    public const(BitArray) expected(Nonterminal nonterminal) const
     {
-        return this.expectedByNonterminal.get(nonterminal, this.parserModel.emptyTokenSet).dup;
+        return this.expectedByNonterminal.get(nonterminal, this.parserModel.emptyTokenSet);
     }
 
     public const(Alternative) defaultAlternative(Nonterminal nonterminal) const

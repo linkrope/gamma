@@ -195,7 +195,7 @@ public final class ParserModel
     private void collectFollowDependencies(Nonterminal lhs, Alternative alternative, Nonterminal[][] dependencies,
         BitArray[] followSets, ref Node[] nullableSuffixOccurrences)
     {
-        auto suffixFirstSet = isRepetition(lhs) ? firstSet(lhs) : emptyTokenSet;
+        auto suffixFirstSet = isRepetition(lhs) ? firstSet(lhs).dup : emptyTokenSet;
         bool nullableSuffix = true;
 
         foreach_reverse (occurrence; alternative.rhs)
@@ -333,19 +333,19 @@ public final class ParserModel
         return this.valid_;
     }
 
-    public BitArray firstSet(Alternative alternative)
+    public const(BitArray) firstSet(Alternative alternative)
     {
         return firstSetOf(alternative.rhs, emptyTokenSet);
     }
 
-    public BitArray firstSet(Node node)
+    public const(BitArray) firstSet(Node node)
     {
         return firstSet(symbolOf(node));
     }
 
-    public BitArray firstSet(Symbol symbol) const
+    public const(BitArray) firstSet(Symbol symbol) const
     {
-        return this.firstSetBySymbol.get(symbol, emptyTokenSet).dup;
+        return this.firstSetBySymbol.get(symbol, emptyTokenSet);
     }
 
     private BitArray firstSetOf(Node[] nodes, const BitArray continuation)
@@ -364,33 +364,33 @@ public final class ParserModel
         return tokens;
     }
 
-    public BitArray followSet(Nonterminal nonterminal) const
+    public const(BitArray) followSet(Nonterminal nonterminal) const
     {
-        return this.followSetByNonterminal.get(nonterminal, emptyTokenSet).dup;
+        return this.followSetByNonterminal.get(nonterminal, emptyTokenSet);
     }
 
     /**
      * Returns the FOLLOW tokens contributed directly by occurrences, before
      * propagation through the callers of a rule.
      */
-    package BitArray initialFollowSet(Nonterminal nonterminal) const
+    package const(BitArray) initialFollowSet(Nonterminal nonterminal) const
     {
-        return this.initialFollowSetByNonterminal.get(nonterminal, emptyTokenSet).dup;
+        return this.initialFollowSetByNonterminal.get(nonterminal, emptyTokenSet);
     }
 
-    public BitArray followSet(Node occurrence) const
+    public const(BitArray) followSet(Node occurrence) const
     {
-        return this.followSetByOccurrence.get(occurrence, emptyTokenSet).dup;
+        return this.followSetByOccurrence.get(occurrence, emptyTokenSet);
     }
 
-    public BitArray directorSet(const Alternative alternative) const
+    public const(BitArray) directorSet(const Alternative alternative) const
     {
-        return this.directorSetByAlternative.get(alternative, emptyTokenSet).dup;
+        return this.directorSetByAlternative.get(alternative, emptyTokenSet);
     }
 
-    public BitArray exitSet(const Nonterminal nonterminal) const
+    public const(BitArray) exitSet(const Nonterminal nonterminal) const
     {
-        return this.exitSetByNonterminal.get(nonterminal, emptyTokenSet).dup;
+        return this.exitSetByNonterminal.get(nonterminal, emptyTokenSet);
     }
 
     /**

@@ -14,6 +14,55 @@ unittest
     }
 }
 
+@("ELL(1) evaluates EBNF rule applications in input order")
+unittest
+{
+    with (sandbox)
+    {
+        write(buildPath(directory, "input"), `"a", "", "ab"`);
+        run!"%s --sweep --space %s --output-directory %s"(
+            gamma, buildPath("example", "ebnf.eag"), directory)
+            .shouldPassWith("grammar is single sweep");
+        run!"cd %s && %s input"(directory, dotSlash("S")).shouldPassWith("^a , , a b $");
+    }
+}
+
+@("ELL(1) parses spaced identifiers when regular marks are ignored")
+unittest
+{
+    with (sandbox)
+    {
+        write(buildPath(directory, "input"), "DECL a b APPL a b");
+        run!"%s --sweep -p --space %s --output-directory %s"(
+            gamma, buildPath("example", "decl-appl.eag"), directory)
+            .shouldPassWith("grammar is single sweep");
+        run!"cd %s && %s input"(directory, dotSlash("DeclAppl")).shouldPassWith("^ab ; $");
+    }
+}
+
+@("ELL(1) reports a runtime error on a call to a nonproductive rule")
+unittest
+{
+    import std.string : outdent;
+
+    with (sandbox)
+    {
+        const name = buildPath(directory, "nonproductive.eag");
+        const eag = `
+            S = .
+
+            S <+ : S>: A | 'b'.
+            A: 'a' A.
+            `.outdent;
+
+        write(name, eag);
+        run!"%s --sweep --output-directory %s %s"(gamma, directory, name)
+            .shouldPassWith("warn: A is unproductive", "grammar is single sweep");
+        run!"cd %s && echo a | %s"(directory, dotSlash("S"))
+            .shouldFailWith("runtime error: call of nonproductive nonterminal!");
+    }
+}
+
 @("ELL(1) recovery reports a missing closing quote at end of input")
 unittest
 {

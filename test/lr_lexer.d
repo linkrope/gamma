@@ -79,7 +79,7 @@ unittest
     }
 }
 
-@("parse a spaced identifier while ignoring lexical nonterminals")
+@("LR(1) parses spaced identifiers when regular marks are ignored")
 unittest
 {
     with (sandbox)
