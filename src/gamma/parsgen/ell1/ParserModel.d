@@ -14,7 +14,7 @@ import gamma.grammar.SymbolNode : SymbolNode;
 import gamma.grammar.Terminal : Terminal;
 import gamma.lexgen.Token : endToken, firstUserToken, separatorToken;
 import gamma.parsgen.ell1.LexicalAnalysis : LexicalAnalysis;
-import gamma.parsgen.ell1.OperatorWarnings : warnOperators;
+import gamma.parsgen.ell1.OperatorPlausibility : checkOperators;
 import gamma.util.Position : markError, Position;
 import std.bitmanip : BitArray;
 import std.range : empty;
@@ -83,7 +83,7 @@ public final class ParserModel
         computeFollowSets;
         computeDirectorSets;
         if (this.valid_)
-            warnOperators(this.grammar, this);
+            this.checkOperators(this.grammar);
     }
 
     private void computeFirstSets()
