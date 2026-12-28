@@ -38,7 +38,8 @@ in (parserModel.valid)
     auto emitter = Emitter(output, parserModel, new Recovery(grammar, parserModel));
 
     foreach (nonterminal; grammar.nonterminals)
-        if (parserModel.isGenerated(nonterminal))
+        if (parserModel.ruleOf(nonterminal) !is null && !parserModel.isPredicate(nonterminal)
+            && !parserModel.isUseless(nonterminal))
             emitter.writeRule(nonterminal);
     includeFix(fix, output, '$', fixName);
     return [fileName];
@@ -55,16 +56,17 @@ private struct Emitter
         auto rule = parserModel.ruleOf(nonterminal);
 
         output.writefln!"SyntaxTreeNode parse%s() {"(nonterminal.index);
-        if (parserModel.repeats(nonterminal))
+        if (parserModel.isRepetition(nonterminal))
             output.writeln("    RepetitionFrame[] frames;");
-        if (!parserModel.hasExit(nonterminal) && rule.alternatives.length == 1)
+        if (!parserModel.isOption(nonterminal) && !parserModel.isRepetition(nonterminal)
+            && rule.alternatives.length == 1)
         {
             writeAlternative(nonterminal, 0);
             output.writeln("}");
             return;
         }
         writeDecisions(nonterminal);
-        if (parserModel.repeats(nonterminal))
+        if (parserModel.isRepetition(nonterminal))
         {
             output.writefln!"    auto result = ruleNode(%s, null, S.Pos);"(rule.alternatives.length + 1);
             output.writeln("    foreach_reverse (frame; frames) {");
@@ -82,7 +84,7 @@ private struct Emitter
         const exitSet = parserModel.exitSet(nonterminal);
 
         output.writeln("    iterations: while (true) {");
-        if (parserModel.hasExit(nonterminal) && !parserModel.repeats(nonterminal) && !exitSet.bitsSet.empty)
+        if (parserModel.isOption(nonterminal) && !exitSet.bitsSet.empty)
             output.writefln!"    if ([%(%s, %)].canFind(token)) return ruleNode(%s, null, S.Pos);"(
                 exitSet.bitsSet, rule.alternatives.length + 1);
         output.writeln("    switch (token) {");
@@ -96,7 +98,7 @@ private struct Emitter
             writeAlternative(nonterminal, alternativeIndex);
             output.writeln("    }");
         }
-        if (parserModel.repeats(nonterminal) && !exitSet.bitsSet.empty)
+        if (parserModel.isRepetition(nonterminal) && !exitSet.bitsSet.empty)
             output.writefln!"    case %(%s, %): break iterations;"(exitSet.bitsSet);
         writeRecovery(nonterminal);
         output.writeln("    }\n    }");
@@ -107,9 +109,9 @@ private struct Emitter
         auto rule = parserModel.ruleOf(nonterminal);
 
         output.writeln("    default: {\n        if (repairMode) {");
-        if (parserModel.repeats(nonterminal))
+        if (parserModel.isRepetition(nonterminal))
             output.writeln("            break iterations;");
-        else if (parserModel.hasExit(nonterminal))
+        else if (parserModel.isOption(nonterminal))
             output.writefln!"            return ruleNode(%s, null, S.Pos);"(
                 rule.alternatives.length + 1);
         else
@@ -135,7 +137,7 @@ private struct Emitter
         output.writeln("        const position = S.Pos;\n        SyntaxTreeNode[] children;");
         foreach (node; rule.alternatives[alternativeIndex].rhs)
             writeOccurrence(nonterminal, node);
-        if (parserModel.repeats(nonterminal))
+        if (parserModel.isRepetition(nonterminal))
         {
             output.writeln("        if (S.Pos == position) break iterations;");
             output.writefln!"        frames ~= RepetitionFrame(%s, children, position);"(alternativeIndex + 1);
@@ -158,7 +160,7 @@ private struct Emitter
             auto nonterminal = cast(Nonterminal) symbol;
 
             assert(nonterminal !is null);
-            if (parserModel.isGenerated(nonterminal))
+            if (parserModel.ruleOf(nonterminal) !is null && !parserModel.isUseless(nonterminal))
                 writeCall(lhs, nonterminal, synchronization);
             else
             {

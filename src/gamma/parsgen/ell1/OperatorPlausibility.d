@@ -9,31 +9,33 @@ import std.range : empty;
 
 /**
  * Checks whether options and repetitions can make a meaningful decision in context.
- * An enclosing decision can force an operator to take or skip its body even
- * when the operator's own entry and exit sets are disjoint.
+ * An enclosing decision can force an operator to take or skip its body
+ * even when the operator's own entry and exit sets are disjoint.
+ * Checks unreachable rules too, since their own decisions can reveal redundancy.
  */
 package void checkOperators(ParserModel parserModel, Grammar grammar)
 {
     foreach (nonterminal; grammar.nonterminals)
-        if (parserModel.isGenerated(nonterminal) && !parserModel.isAnonymous(nonterminal))
+        if (!parserModel.isAnonymous(nonterminal) && parserModel.ruleOf(nonterminal) !is null
+            && !parserModel.isPredicate(nonterminal))
             parserModel.checkOperatorsIn(nonterminal, parserModel.emptyTokenSet);
 }
 
 /**
- * Checks a rule's operator and the operators in its alternatives. A choice
- * supplies each alternative's director set. A single alternative inherits
+ * Checks a rule's operator and the operators in its alternatives.
+ * A choice supplies each alternative's director set. A single alternative inherits
  * the enclosing lookahead, or FIRST if an operator has just entered its body.
  */
 private void checkOperatorsIn(ParserModel parserModel, Nonterminal nonterminal,
     const BitArray lookaheadFromEnclosingDecision)
 {
     const firstSet = parserModel.firstSet(nonterminal);
-    const conditional = parserModel.hasExit(nonterminal);
+    const followSet = parserModel.followSet(nonterminal);
+    const conditional = parserModel.isOption(nonterminal) || parserModel.isRepetition(nonterminal);
     auto alternatives = parserModel.ruleOf(nonterminal).alternatives;
 
     if (conditional && !lookaheadFromEnclosingDecision.bitsSet.empty)
-        parserModel.checkOperatorDecision(nonterminal, lookaheadFromEnclosingDecision,
-            firstSet, parserModel.followSet(nonterminal));
+        parserModel.checkOperatorDecision(nonterminal, lookaheadFromEnclosingDecision, firstSet, followSet);
 
     const singleAlternativeLookahead = conditional ? firstSet : lookaheadFromEnclosingDecision;
 
@@ -80,8 +82,8 @@ private void checkOperatorDecision(ParserModel parserModel, Nonterminal nontermi
 
     if ((lookaheadFromEnclosingDecision - followSet).bitsSet.empty
         && (lookaheadFromEnclosingDecision & firstSet).bitsSet.empty)
-        warn!"dead %s in %s\n%s"(parserModel.repeats(nonterminal) ? "braces" : "brackets", nonterminal,
-            parserModel.operatorOf(nonterminal).position);
-    else if (!parserModel.repeats(nonterminal) && (lookaheadFromEnclosingDecision - firstSet).bitsSet.empty)
+        warn!"dead %s in %s\n%s"(parserModel.isRepetition(nonterminal) ? "braces" : "brackets",
+            nonterminal, parserModel.operatorOf(nonterminal).position);
+    else if (parserModel.isOption(nonterminal) && (lookaheadFromEnclosingDecision - firstSet).bitsSet.empty)
         warn!"useless brackets in %s\n%s"(nonterminal, parserModel.operatorOf(nonterminal).position);
 }

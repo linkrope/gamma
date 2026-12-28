@@ -536,6 +536,30 @@ unittest
     assert(source.canFind("if ([8].canFind(token)) return ruleNode(2, null, S.Pos);"));
 }
 
+@("unreachable rules are checked for redundant brackets")
+unittest
+{
+    TestHyperGrammarBuilder builder;
+
+    with (builder)
+    {
+        rule("S", "a");
+        rule("Unused", "_1");
+        rule("_1", "b");
+        option("Unused");
+        option("_1");
+    }
+    auto grammar = builder.grammar;
+
+    logger.clear;
+
+    auto parserModel = new ParserModel(grammar, grammar.convert);
+
+    assert(parserModel.valid);
+    assert(parserModel.isUseless(grammar.symbol("Unused")));
+    assert(logger.entries.canFind!(entry => entry.message.canFind("useless brackets")));
+}
+
 @("ignoring regular marks accepts an unambiguous repetition without separator lookahead")
 unittest
 {
@@ -593,7 +617,7 @@ unittest
     assert(cast(Option) repetition.rule.alternatives.front.rhs[0]);
     assert(cast(Group) repetition.rule.alternatives.front.rhs[1]);
     assert(!parserModel.isAnonymous(named));
-    assert(!parserModel.isGenerated(repetition.rule.lhs.nonterminal));
+    assert(parserModel.ruleOf(repetition.rule.lhs.nonterminal) is null);
     assert(parserModel.directorSet(repetition.rule.alternatives.front).count == 3);
     assert(parserModel.exitSet(named).count == 1);
 }
@@ -614,7 +638,7 @@ unittest
 
     assert(grammar.ruleOf(abandoned) is null);
     assert(parserModel.valid);
-    assert(!parserModel.isGenerated(abandoned));
+    assert(parserModel.isUseless(abandoned));
     assert(parserModel.exitSet(abandoned).bitsSet.empty);
 }
 
@@ -634,8 +658,8 @@ unittest
     auto parserModel = new ParserModel(grammar, grammar);
 
     assert(parserModel.valid);
-    assert(parserModel.isGenerated(grammar.startSymbol));
-    assert(!parserModel.isGenerated(grammar.nonterminals[1]));
+    assert(!parserModel.isUseless(grammar.startSymbol));
+    assert(parserModel.isUseless(grammar.nonterminals[1]));
     assert(parserModel.directorSet(grammar.rules.front.alternatives[1]).bitsSet.equal([4, 5]));
 
     const source = generatedParser(grammar, parserModel);

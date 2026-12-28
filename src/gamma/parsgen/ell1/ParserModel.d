@@ -155,7 +155,7 @@ public final class ParserModel
 
             foreach (alternative; rule.alternatives)
                 assignDirectorSet(nonterminal, alternative, used);
-            if (hasExit(nonterminal))
+            if (isOption(nonterminal) || isRepetition(nonterminal))
                 assignOperatorExit(nonterminal, used);
         }
     }
@@ -195,7 +195,7 @@ public final class ParserModel
     private void collectFollowDependencies(Nonterminal lhs, Alternative alternative, Nonterminal[][] dependencies,
         BitArray[] followSets, ref Node[] nullableSuffixOccurrences)
     {
-        auto suffixFirstSet = repeats(lhs) ? firstSet(lhs) : emptyTokenSet;
+        auto suffixFirstSet = isRepetition(lhs) ? firstSet(lhs) : emptyTokenSet;
         bool nullableSuffix = true;
 
         foreach_reverse (occurrence; alternative.rhs)
@@ -393,11 +393,12 @@ public final class ParserModel
         return this.exitSetByNonterminal.get(nonterminal, emptyTokenSet).dup;
     }
 
-    /** Returns whether a nonterminal requires a generated parser procedure. */
-    public bool isGenerated(Nonterminal nonterminal)
+    /**
+     * Returns whether a symbol is unreachable from the start symbol or unproductive.
+     */
+    public bool isUseless(Symbol symbol)
     {
-        return ruleOf(nonterminal) !is null && !isPredicate(nonterminal)
-            && this.properties.isProductive(nonterminal) && this.properties.isReachable(nonterminal);
+        return this.properties.isUseless(symbol);
     }
 
     public bool isNullable(Symbol symbol)
@@ -410,13 +411,17 @@ public final class ParserModel
         return symbol != this.grammar.startSymbol && this.properties.isStrongNullable(symbol);
     }
 
-    /** Returns whether the nonterminal is parsed in lexical scanner mode. */
+    /**
+     * Returns whether the nonterminal is parsed in lexical scanner mode.
+     */
     public bool isLexical(Nonterminal nonterminal) const
     {
         return this.lexical.isLexical(nonterminal);
     }
 
-    /** Returns whether an option or repetition may prefer continuation at a lexical tail. */
+    /**
+     * Returns whether an option or repetition may prefer continuation at a lexical tail.
+     */
     public bool isLexicalTail(Nonterminal nonterminal) const
     {
         return this.lexical.isLexicalTail(nonterminal);
@@ -444,14 +449,12 @@ public final class ParserModel
         return rule is null ? null : rule.alternatives;
     }
 
-    public bool hasExit(const Nonterminal nonterminal) const
+    public bool isOption(const Nonterminal nonterminal) const
     {
-        auto operator = operatorOf(nonterminal);
-
-        return cast(const Option) operator !is null || cast(Repetition) operator !is null;
+        return cast(const Option) operatorOf(nonterminal) !is null;
     }
 
-    public bool repeats(const Nonterminal nonterminal) const
+    public bool isRepetition(const Nonterminal nonterminal) const
     {
         return cast(const Repetition) operatorOf(nonterminal) !is null;
     }
@@ -473,7 +476,9 @@ public final class ParserModel
         return null;
     }
 
-    /** Returns the symbol represented by a grammar occurrence. */
+    /**
+     * Returns the symbol represented by a grammar occurrence.
+     */
     public Symbol symbolOf(Node node)
     {
         if (auto operator = cast(Operator) node)

@@ -23,7 +23,8 @@ public final class Recovery
     {
         this.parserModel = parserModel;
         foreach (nonterminal; grammar.nonterminals)
-            if (!isAnonymous(nonterminal) && parserModel.isGenerated(nonterminal))
+            if (!isAnonymous(nonterminal) && parserModel.ruleOf(nonterminal) !is null
+                && !parserModel.isPredicate(nonterminal) && !parserModel.isUseless(nonterminal))
             {
                 auto local = parserModel.emptyTokenSet;
 
@@ -61,7 +62,8 @@ public final class Recovery
     private BitArray computeSets(Nonterminal nonterminal, const BitArray local)
     {
         const firstSet = this.parserModel.firstSet(nonterminal);
-        const continuation = this.parserModel.repeats(nonterminal) ? firstSet : this.parserModel.emptyTokenSet;
+        const isRepetition = this.parserModel.isRepetition(nonterminal);
+        const continuation = isRepetition ? firstSet : this.parserModel.emptyTokenSet;
 
         foreach (alternative; this.parserModel.ruleOf(nonterminal).alternatives)
             computeAlternativeSets(nonterminal, alternative.rhs, local, continuation);
@@ -69,7 +71,8 @@ public final class Recovery
         auto synchronization = local | firstSet;
 
         this.recoveryByNonterminal[nonterminal] = synchronization.dup;
-        this.expectedByNonterminal[nonterminal] = this.parserModel.hasExit(nonterminal) && isAnonymous(nonterminal)
+        this.expectedByNonterminal[nonterminal] = isAnonymous(nonterminal)
+            && (this.parserModel.isOption(nonterminal) || isRepetition)
             ? firstSet | this.parserModel.initialFollowSet(nonterminal) : firstSet.dup;
         return synchronization;
     }
@@ -84,7 +87,8 @@ public final class Recovery
             auto symbol = this.parserModel.symbolOf(occurrence);
             auto child = cast(Nonterminal) symbol;
 
-            if (child !is null && !this.parserModel.isGenerated(child))
+            if (child !is null && (this.parserModel.ruleOf(child) is null
+                    || this.parserModel.isPredicate(child) || this.parserModel.isUseless(child)))
                 continue;
 
             const firstSet = this.parserModel.firstSet(symbol);
@@ -200,8 +204,9 @@ public final class Recovery
 
     private bool requiresDefault(Nonterminal nonterminal)
     {
-        return this.parserModel.isGenerated(nonterminal)
-            && !this.parserModel.hasExit(nonterminal);
+        return this.parserModel.ruleOf(nonterminal) !is null && !this.parserModel.isPredicate(nonterminal)
+            && !this.parserModel.isUseless(nonterminal)
+            && !this.parserModel.isOption(nonterminal) && !this.parserModel.isRepetition(nonterminal);
     }
 
 }

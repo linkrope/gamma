@@ -121,6 +121,14 @@ public class GrammarProperties
     }
 
     /**
+     * Returns whether a symbol is not reachable from the start symbol or not productive.
+     */
+    public bool isUseless(Symbol symbol)
+    {
+        return !isReachable(symbol) || !isProductive(symbol);
+    }
+
+    /**
      * Returns true if the given symbol is strong nullable.
      * A symbol is strong nullable if and only if it derives only the empty word.
      *
@@ -185,8 +193,7 @@ public class GrammarProperties
             computeNullablesAndProductives;
 
         return grammar.terminals.all!(terminal => isReachable(terminal))
-            && grammar.nonterminals.all!(nonterminal => isReachable(nonterminal))
-            && grammar.nonterminals.all!(nonterminal => isProductive(nonterminal));
+            && grammar.nonterminals.all!(nonterminal => !isUseless(nonterminal));
     }
 
     /**
