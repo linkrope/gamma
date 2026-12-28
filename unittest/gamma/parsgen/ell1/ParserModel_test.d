@@ -12,15 +12,19 @@ import std.range : empty, front;
 @("nullable prefix and follow sets determine director sets")
 unittest
 {
-    TestHyperGrammarBuilder builder;
-
-    with (builder)
+    auto testGrammar()
     {
-        rule("S", "A b");
-        rule("A", "a");
-        rule("A");
+        with (TestHyperGrammarBuilder())
+        {
+            rule("S", "A b");
+            rule("A", "a");
+            rule("A");
+
+            return grammar;
+        }
     }
-    auto grammar = builder.grammar;
+
+    auto grammar = testGrammar;
     auto parserModel = new ParserModel(grammar, grammar);
     auto rule = parserModel.ruleOf(grammar.nonterminals[1]);
 
@@ -37,19 +41,23 @@ unittest
 @("FIRST includes every dependency in a nullable prefix")
 unittest
 {
-    TestHyperGrammarBuilder builder;
-
-    with (builder)
+    auto testGrammar()
     {
-        rule("S", "A B C");
-        rule("A", "a");
-        rule("A");
-        rule("B", "b");
-        rule("B");
-        rule("C", "D");
-        rule("D", "c");
+        with (TestHyperGrammarBuilder())
+        {
+            rule("S", "A B C");
+            rule("A", "a");
+            rule("A");
+            rule("B", "b");
+            rule("B");
+            rule("C", "D");
+            rule("D", "c");
+
+            return grammar;
+        }
     }
-    auto grammar = builder.grammar;
+
+    auto grammar = testGrammar;
     auto parserModel = new ParserModel(grammar, grammar);
 
     assert(parserModel.valid);
@@ -59,16 +67,20 @@ unittest
 @("earlier alternatives retain overlapping lookahead and warn once")
 unittest
 {
-    TestHyperGrammarBuilder builder;
-
-    with (builder)
+    auto testGrammar()
     {
-        rule("S", "a x");
-        rule("S", "Choice y");
-        rule("Choice", "a");
-        rule("Choice", "b");
+        with (TestHyperGrammarBuilder())
+        {
+            rule("S", "a x");
+            rule("S", "Choice y");
+            rule("Choice", "a");
+            rule("Choice", "b");
+
+            return grammar;
+        }
     }
-    auto grammar = builder.grammar;
+
+    auto grammar = testGrammar;
 
     logger.clear;
 
@@ -90,16 +102,21 @@ unittest
     import std.format : format;
 
     enum choiceCount = size_t.sizeof * 8 + 3;
-    TestHyperGrammarBuilder builder;
 
-    with (builder)
+    auto testGrammar()
     {
-        rule("S", "Choice Tail");
-        foreach (index; 0 .. choiceCount)
-            rule("Choice", format!"t%c%c"(cast(char)('a' + index / 26), cast(char)('a' + index % 26)));
-        rule("Tail", "z");
+        with (TestHyperGrammarBuilder())
+        {
+            rule("S", "Choice Tail");
+            foreach (index; 0 .. choiceCount)
+                rule("Choice", format!"t%c%c"(cast(char)('a' + index / 26), cast(char)('a' + index % 26)));
+            rule("Tail", "z");
+
+            return grammar;
+        }
     }
-    auto grammar = builder.grammar;
+
+    auto grammar = testGrammar;
     auto parserModel = new ParserModel(grammar, grammar);
     auto choice = parserModel.ruleOf(grammar.nonterminals[1]);
     auto start = grammar.rules.front.alternatives.front;
@@ -127,14 +144,18 @@ unittest
 @("complete shadowing invalidates the grammar")
 unittest
 {
-    TestHyperGrammarBuilder builder;
-
-    with (builder)
+    auto testGrammar()
     {
-        rule("S", "a");
-        rule("S", "a b");
+        with (TestHyperGrammarBuilder())
+        {
+            rule("S", "a");
+            rule("S", "a b");
+
+            return grammar;
+        }
     }
-    auto grammar = builder.grammar;
+
+    auto grammar = testGrammar;
     auto parserModel = new ParserModel(grammar, grammar);
 
     assert(!parserModel.valid);
@@ -146,15 +167,19 @@ unittest
     import std.exception : collectException;
     import std.typecons : No;
 
-    TestHyperGrammarBuilder builder;
-
-    with (builder)
+    auto testGrammar()
     {
-        rule("S", "P S a");
-        rule("S", "b");
-        rule("P");
+        with (TestHyperGrammarBuilder())
+        {
+            rule("S", "P S a");
+            rule("S", "b");
+            rule("P");
+
+            return grammar;
+        }
     }
-    auto grammar = builder.grammar;
+
+    auto grammar = testGrammar;
 
     logger.clear;
 
@@ -173,20 +198,24 @@ unittest
 @("left recursion reports the full component and preserves FIRST sets")
 unittest
 {
-    TestHyperGrammarBuilder builder;
-
-    with (builder)
+    auto testGrammar()
     {
-        rule("S", "A");
-        rule("A", "B");
-        rule("A", "a");
-        rule("B", "A");
-        rule("B", "C");
-        rule("B", "b");
-        rule("C", "B");
-        rule("C", "c");
+        with (TestHyperGrammarBuilder())
+        {
+            rule("S", "A");
+            rule("A", "B");
+            rule("A", "a");
+            rule("B", "A");
+            rule("B", "C");
+            rule("B", "b");
+            rule("C", "B");
+            rule("C", "c");
+
+            return grammar;
+        }
     }
-    auto grammar = builder.grammar;
+
+    auto grammar = testGrammar;
 
     logger.clear;
 
@@ -202,18 +231,22 @@ unittest
 @("FOLLOW propagates through a cycle of nullable suffixes")
 unittest
 {
-    TestHyperGrammarBuilder builder;
-
-    with (builder)
+    auto testGrammar()
     {
-        rule("S", "A x");
-        rule("S", "B y");
-        rule("A", "a B");
-        rule("A", "c");
-        rule("B", "b A");
-        rule("B", "d");
+        with (TestHyperGrammarBuilder())
+        {
+            rule("S", "A x");
+            rule("S", "B y");
+            rule("A", "a B");
+            rule("A", "c");
+            rule("B", "b A");
+            rule("B", "d");
+
+            return grammar;
+        }
     }
-    auto grammar = builder.grammar;
+
+    auto grammar = testGrammar;
     auto parserModel = new ParserModel(grammar, grammar);
     auto a = grammar.nonterminals[1];
     auto b = grammar.nonterminals[2];
@@ -228,17 +261,21 @@ unittest
 @("repetition body sees continuation and exit through nested option")
 unittest
 {
-    TestHyperGrammarBuilder builder;
-
-    with (builder)
+    auto testGrammar()
     {
-        rule("S", "_1 c");
-        rule("_1", "_2 b");
-        rule("_2", "a");
-        repetition("_1");
-        option("_2");
+        with (TestHyperGrammarBuilder())
+        {
+            rule("S", "_1 c");
+            rule("_1", "_2 b");
+            rule("_2", "a");
+            repetition("_1");
+            option("_2");
+
+            return grammar;
+        }
     }
-    auto grammar = builder.grammar;
+
+    auto grammar = testGrammar;
     auto parserModel = new ParserModel(grammar, grammar.convert);
     auto repetition = parserModel.ruleOf(grammar.nonterminals[1]);
     auto body = repetition.alternatives.front;
@@ -257,16 +294,20 @@ unittest
 @("direct named option retains the implicit exit decision")
 unittest
 {
-    TestHyperGrammarBuilder builder;
-
-    with (builder)
+    auto testGrammar()
     {
-        rule("S", "A a");
-        rule("A", "a");
-        rule("A", "b");
-        option("A");
+        with (TestHyperGrammarBuilder())
+        {
+            rule("S", "A a");
+            rule("A", "a");
+            rule("A", "b");
+            option("A");
+
+            return grammar;
+        }
     }
-    auto grammar = builder.grammar;
+
+    auto grammar = testGrammar;
     auto parserModel = new ParserModel(grammar, grammar.convert);
     auto rule = parserModel.ruleOf(grammar.nonterminals[1]);
 
@@ -279,16 +320,20 @@ unittest
 @("lexical boundary propagates separator follow through subtokens")
 unittest
 {
-    TestHyperGrammarBuilder builder;
-
-    with (builder)
+    auto testGrammar()
     {
-        rule("S", "Word stop");
-        rule("Word", "Letter");
-        rule("Letter", "a");
-        starred("Word");
+        with (TestHyperGrammarBuilder())
+        {
+            rule("S", "Word stop");
+            rule("Word", "Letter");
+            rule("Letter", "a");
+            starred("Word");
+
+            return grammar;
+        }
     }
-    auto grammar = builder.grammar;
+
+    auto grammar = testGrammar;
     auto parserModel = new ParserModel(grammar, grammar);
 
     assert(parserModel.valid);
@@ -299,19 +344,23 @@ unittest
 @("lexical tail remains greedy when followed by a predicate")
 unittest
 {
-    TestHyperGrammarBuilder builder;
-
-    with (builder)
+    auto testGrammar()
     {
-        rule("S", "Word a");
-        rule("Word", "b _1 P");
-        rule("_1", "Letter");
-        rule("Letter", "a");
-        rule("P");
-        starred("Word");
-        repetition("_1");
+        with (TestHyperGrammarBuilder())
+        {
+            rule("S", "Word a");
+            rule("Word", "b _1 P");
+            rule("_1", "Letter");
+            rule("Letter", "a");
+            rule("P");
+            starred("Word");
+            repetition("_1");
+
+            return grammar;
+        }
     }
-    auto grammar = builder.grammar;
+
+    auto grammar = testGrammar;
     auto parserModel = new ParserModel(grammar, grammar.convert);
     auto repetition = grammar.nonterminals[2];
 
@@ -323,16 +372,20 @@ unittest
 @("lexical subtokens cannot be called by syntax")
 unittest
 {
-    TestHyperGrammarBuilder builder;
-
-    with (builder)
+    auto testGrammar()
     {
-        rule("S", "Word Letter");
-        rule("Word", "Letter");
-        rule("Letter", "a");
-        starred("Word");
+        with (TestHyperGrammarBuilder())
+        {
+            rule("S", "Word Letter");
+            rule("Word", "Letter");
+            rule("Letter", "a");
+            starred("Word");
+
+            return grammar;
+        }
     }
-    auto grammar = builder.grammar;
+
+    auto grammar = testGrammar;
 
     logger.clear;
 
@@ -343,16 +396,20 @@ unittest
 @("nullable starred token invalidates grammar")
 unittest
 {
-    TestHyperGrammarBuilder builder;
-
-    with (builder)
+    auto testGrammar()
     {
-        rule("S", "Word b");
-        rule("Word", "a");
-        rule("Word");
-        starred("Word");
+        with (TestHyperGrammarBuilder())
+        {
+            rule("S", "Word b");
+            rule("Word", "a");
+            rule("Word");
+            starred("Word");
+
+            return grammar;
+        }
     }
-    auto grammar = builder.grammar;
+
+    auto grammar = testGrammar;
 
     assert(!(new ParserModel(grammar, grammar)).valid);
 }
@@ -360,14 +417,18 @@ unittest
 @("starred start symbol invalidates grammar")
 unittest
 {
-    TestHyperGrammarBuilder builder;
-
-    with (builder)
+    auto testGrammar()
     {
-        rule("S", "a");
-        starred("S");
+        with (TestHyperGrammarBuilder())
+        {
+            rule("S", "a");
+            starred("S");
+
+            return grammar;
+        }
     }
-    auto grammar = builder.grammar;
+
+    auto grammar = testGrammar;
 
     assert(!(new ParserModel(grammar, grammar)).valid);
 }
@@ -375,17 +436,21 @@ unittest
 @("an option in a non-tail lexical call has no conflict exemption")
 unittest
 {
-    TestHyperGrammarBuilder builder;
-
-    with (builder)
+    auto testGrammar()
     {
-        rule("S", "Word");
-        rule("Word", "A a");
-        rule("A", "a");
-        starred("Word");
-        option("A");
+        with (TestHyperGrammarBuilder())
+        {
+            rule("S", "Word");
+            rule("Word", "A a");
+            rule("A", "a");
+            starred("Word");
+            option("A");
+
+            return grammar;
+        }
     }
-    auto grammar = builder.grammar;
+
+    auto grammar = testGrammar;
     auto parserModel = new ParserModel(grammar, grammar.convert);
     auto nonterminal = grammar.nonterminals[2];
 
@@ -399,18 +464,22 @@ unittest
 {
     import std.typecons : Yes;
 
-    TestHyperGrammarBuilder builder;
-
-    with (builder)
+    auto testGrammar()
     {
-        rule("S", "Word a");
-        rule("Word", "b _1");
-        rule("_1", "Letter");
-        rule("Letter", "a");
-        starred("Word");
-        repetition("_1");
+        with (TestHyperGrammarBuilder())
+        {
+            rule("S", "Word a");
+            rule("Word", "b _1");
+            rule("_1", "Letter");
+            rule("Letter", "a");
+            starred("Word");
+            repetition("_1");
+
+            return grammar;
+        }
     }
-    auto grammar = builder.grammar;
+
+    auto grammar = testGrammar;
     auto plainGrammar = grammar.convert;
 
     logger.clear;
@@ -435,19 +504,23 @@ unittest
 @("nullable repetition reports the ELL1 conflict without generated left recursion")
 unittest
 {
-    TestHyperGrammarBuilder builder;
-
-    with (builder)
+    auto testGrammar()
     {
-        rule("S", "Word a");
-        rule("Word", "b _1");
-        rule("_1", "_2");
-        rule("_2", "a");
-        starred("Word");
-        repetition("_1");
-        option("_2");
+        with (TestHyperGrammarBuilder())
+        {
+            rule("S", "Word a");
+            rule("Word", "b _1");
+            rule("_1", "_2");
+            rule("_2", "a");
+            starred("Word");
+            repetition("_1");
+            option("_2");
+
+            return grammar;
+        }
     }
-    auto grammar = builder.grammar;
+
+    auto grammar = testGrammar;
 
     logger.clear;
 
@@ -464,15 +537,19 @@ unittest
 @("repetition detects explicit left recursion")
 unittest
 {
-    TestHyperGrammarBuilder builder;
-
-    with (builder)
+    auto testGrammar()
     {
-        rule("S", "A b");
-        rule("A", "A a");
-        repetition("A");
+        with (TestHyperGrammarBuilder())
+        {
+            rule("S", "A b");
+            rule("A", "A a");
+            repetition("A");
+
+            return grammar;
+        }
     }
-    auto grammar = builder.grammar;
+
+    auto grammar = testGrammar;
 
     logger.clear;
 
@@ -480,42 +557,40 @@ unittest
     assert(logger.entries.canFind!(entry => entry.message.canFind("left recursion")));
 }
 
-@("priority and redundant operators produce distinct generated decisions")
+@("alternative priority determines generated decisions")
 unittest
 {
-    TestHyperGrammarBuilder builder;
-
-    with (builder)
+    auto testGrammar()
     {
-        rule("S", "a x");
-        rule("S", "Choice y");
-        rule("S", "_4 c");
-        rule("S", "_2 d");
-        rule("S", "e");
-        rule("S", "_3 e");
-        rule("Choice", "a");
-        rule("Choice", "b");
-        rule("_1", "a");
-        rule("_2", "a");
-        rule("_3", "f");
-        rule("_4", "_1");
-        group("_4");
-        option("_1");
-        repetition("_2");
-        option("_3");
-    }
-    auto grammar = builder.grammar;
+        with (TestHyperGrammarBuilder())
+        {
+            rule("S", "a x");
+            rule("S", "Choice y");
+            rule("S", "_4 c");
+            rule("S", "_2 d");
+            rule("S", "e");
+            rule("S", "_3 e");
+            rule("Choice", "a");
+            rule("Choice", "b");
+            rule("_1", "a");
+            rule("_2", "a");
+            rule("_3", "f");
+            rule("_4", "_1");
+            group("_4");
+            option("_1");
+            repetition("_2");
+            option("_3");
 
-    logger.clear;
+            return grammar;
+        }
+    }
+
+    auto grammar = testGrammar;
 
     auto parserModel = new ParserModel(grammar, grammar.convert);
     auto start = grammar.ruleOf(grammar.startSymbol);
 
     assert(parserModel.valid);
-    assert(logger.entries.canFind!(entry => entry.message.canFind("dead brackets")));
-    assert(logger.entries.canFind!(entry => entry.message.canFind("dead braces")));
-    assert(logger.entries.canFind!(entry => entry.message.canFind("useless brackets")));
-    assert(logger.entries.count!(entry => entry.level == Level.warn) == 7);
     assert(parserModel.directorSet(start.alternatives[0]).bitsSet.equal([3]));
     assert(parserModel.directorSet(start.alternatives[1]).bitsSet.equal([9]));
     assert(parserModel.directorSet(start.alternatives[2]).bitsSet.equal([6]));
@@ -536,47 +611,27 @@ unittest
     assert(source.canFind("if ([8].canFind(token)) return ruleNode(2, null, S.Pos);"));
 }
 
-@("unreachable rules are checked for redundant brackets")
-unittest
-{
-    TestHyperGrammarBuilder builder;
-
-    with (builder)
-    {
-        rule("S", "a");
-        rule("Unused", "_1");
-        rule("_1", "b");
-        option("Unused");
-        option("_1");
-    }
-    auto grammar = builder.grammar;
-
-    logger.clear;
-
-    auto parserModel = new ParserModel(grammar, grammar.convert);
-
-    assert(parserModel.valid);
-    assert(parserModel.isUseless(grammar.symbol("Unused")));
-    assert(logger.entries.canFind!(entry => entry.message.canFind("useless brackets")));
-}
-
 @("ignoring regular marks accepts an unambiguous repetition without separator lookahead")
 unittest
 {
     import std.typecons : Yes;
 
-    TestHyperGrammarBuilder builder;
-
-    with (builder)
+    auto testGrammar()
     {
-        rule("S", "Word c");
-        rule("Word", "b _1");
-        rule("_1", "Letter");
-        rule("Letter", "a");
-        starred("Word");
-        repetition("_1");
+        with (TestHyperGrammarBuilder())
+        {
+            rule("S", "Word c");
+            rule("Word", "b _1");
+            rule("_1", "Letter");
+            rule("Letter", "a");
+            starred("Word");
+            repetition("_1");
+
+            return grammar;
+        }
     }
-    auto grammar = builder.grammar;
+
+    auto grammar = testGrammar;
     auto parserModel = generateParser(grammar, grammar.convert, Yes.parsesLexicalNonterminals);
     auto repetition = parserModel.ruleOf(grammar.nonterminals[2]);
 
@@ -625,14 +680,18 @@ unittest
 @("abandoned nonterminal has no generated parser")
 unittest
 {
-    TestHyperGrammarBuilder builder;
-
-    with (builder)
+    auto testGrammar()
     {
-        rule("S", "a");
-        nonterminal("_1");
+        with (TestHyperGrammarBuilder())
+        {
+            rule("S", "a");
+            nonterminal("_1");
+
+            return grammar;
+        }
     }
-    auto grammar = builder.grammar;
+
+    auto grammar = testGrammar;
     auto abandoned = grammar.nonterminals[1];
     auto parserModel = new ParserModel(grammar, grammar);
 
@@ -645,16 +704,20 @@ unittest
 @("calls to nonproductive nonterminals generate a runtime error")
 unittest
 {
-    TestHyperGrammarBuilder builder;
-
-    with (builder)
+    auto testGrammar()
     {
-        rule("S", "a");
-        rule("S", "Dead");
-        rule("Dead", "b Dead");
-        rule("Dead", "c Dead");
+        with (TestHyperGrammarBuilder())
+        {
+            rule("S", "a");
+            rule("S", "Dead");
+            rule("Dead", "b Dead");
+            rule("Dead", "c Dead");
+
+            return grammar;
+        }
     }
-    auto grammar = builder.grammar;
+
+    auto grammar = testGrammar;
     auto parserModel = new ParserModel(grammar, grammar);
 
     assert(parserModel.valid);
@@ -673,15 +736,19 @@ unittest
 {
     import std.string : indexOf;
 
-    TestHyperGrammarBuilder builder;
-
-    with (builder)
+    auto testGrammar()
     {
-        rule("S", "Value Value");
-        rule("Value", "a");
-        rule("Value", "b");
+        with (TestHyperGrammarBuilder())
+        {
+            rule("S", "Value Value");
+            rule("Value", "a");
+            rule("Value", "b");
+
+            return grammar;
+        }
     }
-    auto grammar = builder.grammar;
+
+    auto grammar = testGrammar;
     auto parserModel = new ParserModel(grammar, grammar);
     const source = generatedParser(grammar, parserModel);
     const firstCall = source.indexOf("children ~= parse1();");

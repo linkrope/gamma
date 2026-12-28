@@ -8,14 +8,18 @@ import std.algorithm : equal;
 @("recovery defaults break recursive alternative dependencies")
 unittest
 {
-    TestHyperGrammarBuilder builder;
-
-    with (builder)
+    auto testGrammar()
     {
-        rule("S", "a S");
-        rule("S", "b");
+        with (TestHyperGrammarBuilder())
+        {
+            rule("S", "a S");
+            rule("S", "b");
+
+            return grammar;
+        }
     }
-    auto grammar = builder.grammar;
+
+    auto grammar = testGrammar;
     auto parserModel = new ParserModel(grammar, grammar);
     auto recovery = new Recovery(grammar, parserModel);
     auto rule = grammar.ruleOf(grammar.startSymbol);
@@ -28,14 +32,18 @@ unittest
 @("recovery synchronization retains tokens beyond mandatory suffixes")
 unittest
 {
-    TestHyperGrammarBuilder builder;
-
-    with (builder)
+    auto testGrammar()
     {
-        rule("S", "A b c");
-        rule("A", "a");
+        with (TestHyperGrammarBuilder())
+        {
+            rule("S", "A b c");
+            rule("A", "a");
+
+            return grammar;
+        }
     }
-    auto grammar = builder.grammar;
+
+    auto grammar = testGrammar;
     auto parserModel = new ParserModel(grammar, grammar);
     auto recovery = new Recovery(grammar, parserModel);
     auto rule = grammar.ruleOf(grammar.startSymbol);
@@ -51,20 +59,24 @@ unittest
     import gamma.grammar.hyper.EBNFConverter : convert;
     import std.range : front;
 
-    TestHyperGrammarBuilder builder;
-
-    with (builder)
+    auto testGrammar()
     {
-        rule("S", "_1 f");
-        rule("_1", "_2 b _3 e");
-        rule("_2", "a");
-        rule("_3", "c");
-        rule("_3", "d");
-        repetition("_1");
-        option("_2");
-        group("_3");
+        with (TestHyperGrammarBuilder())
+        {
+            rule("S", "_1 f");
+            rule("_1", "_2 b _3 e");
+            rule("_2", "a");
+            rule("_3", "c");
+            rule("_3", "d");
+            repetition("_1");
+            option("_2");
+            group("_3");
+
+            return grammar;
+        }
     }
-    auto grammar = builder.grammar;
+
+    auto grammar = testGrammar;
     auto parserModel = new ParserModel(grammar, grammar.convert);
     auto recovery = new Recovery(grammar, parserModel);
     auto repetition = parserModel.ruleOf(grammar.nonterminals[1]);
@@ -83,17 +95,21 @@ unittest
 {
     import gamma.grammar.hyper.EBNFConverter : convert;
 
-    TestHyperGrammarBuilder builder;
-
-    with (builder)
+    auto testGrammar()
     {
-        rule("S", "A x");
-        rule("A", "_1");
-        rule("_1", "a");
-        rule("A", "b");
-        option("_1");
+        with (TestHyperGrammarBuilder())
+        {
+            rule("S", "A x");
+            rule("A", "_1");
+            rule("_1", "a");
+            rule("A", "b");
+            option("_1");
+
+            return grammar;
+        }
     }
-    auto grammar = builder.grammar;
+
+    auto grammar = testGrammar;
     auto parserModel = new ParserModel(grammar, grammar.convert);
     auto recovery = new Recovery(grammar, parserModel);
     auto anonymousOption = grammar.nonterminals[2];

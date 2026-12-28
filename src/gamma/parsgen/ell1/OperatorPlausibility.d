@@ -16,7 +16,8 @@ import std.range : empty;
 package void checkOperators(ParserModel parserModel, Grammar grammar)
 {
     foreach (nonterminal; grammar.nonterminals)
-        if (!parserModel.isAnonymous(nonterminal) && parserModel.ruleOf(nonterminal) !is null
+        if (!parserModel.isAnonymous(nonterminal)
+            && parserModel.ruleOf(nonterminal) !is null
             && !parserModel.isPredicate(nonterminal))
             parserModel.checkOperatorsIn(nonterminal, parserModel.emptyTokenSet);
 }

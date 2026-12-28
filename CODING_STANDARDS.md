@@ -44,7 +44,10 @@ Apply these rules to new and substantially changed code in `src/gamma/`, `unitte
 - Report malformed user input through the existing diagnostic path (for positioned input, `Position.markError`) and let the caller decide whether compilation continues.
 - Use `enforce(condition, message)` for a boundary check whose only failure action is to throw. Use `enforce!ExceptionType(condition, message)` when the check requires a specific exception type.
 - Add a focused `unittest` for each behavior change. Add or update a canonical grammar in `example/` when the behavior is observable in generated-compilation output.
-- For grammar-based unit tests, use the [shared grammar builders](unittest/gamma/grammar/TestGrammarBuilder.d). Construct grammar objects directly when testing the builder or malformed grammars the fixtures cannot represent. Use real Epsilang as lowering input and a fixture for the expected result; retain generated-compiler end-to-end coverage where generated behavior matters.
+- For grammar-based unit tests, use the [shared grammar builders](unittest/gamma/grammar/TestGrammarBuilder.d).
+  Prefer a local fixture function such as `auto testGrammar()` that uses `with (TestHyperGrammarBuilder())`
+  to configure a temporary builder and return the grammar.
+  Construct grammar objects directly when testing the builder or malformed grammars the fixtures cannot represent. Use real Epsilang as lowering input and a fixture for the expected result; retain generated-compiler end-to-end coverage where generated behavior matters.
 - Write multi-line expected text as `` `...`.outdent.strip ``.
 - Run focused tests during interactive refinement. Run `dub test --config=example` for accumulated compiler-pipeline changes before committing or on request.
 - Update architecture documentation when a change invalidates a documented current boundary or invariant.
