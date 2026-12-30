@@ -246,13 +246,10 @@ private string[] generateELL1Modules(HyperGrammar hyperGrammar, string outputDir
     int hyperArityMask, Flag!"parsesLexicalNonterminals" parsesLexicalNonterminals)
 {
     import gamma.parsgen.ell1.CodeGenerator : generateCode;
-    import gamma.parsgen.ell1.ParserModel : generateParser;
 
     const lexerFiles = generateLexer(hyperGrammar.plainHyperGrammar, outputDirectory);
-    auto parserModel = generateParser(hyperGrammar.grammar, hyperGrammar.plainHyperGrammar.grammar,
-        parsesLexicalNonterminals);
 
-    return generateCode(hyperGrammar.grammar, parserModel, outputDirectory, hyperArityMask) ~ lexerFiles;
+    return generateCode(hyperGrammar, outputDirectory, hyperArityMask, parsesLexicalNonterminals) ~ lexerFiles;
 }
 
 private string[] generateLALRModules(HyperGrammar hyperGrammar, string outputDirectory,

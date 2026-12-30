@@ -13,28 +13,11 @@ import gamma.grammar.Symbol : Symbol;
 import gamma.grammar.SymbolNode : SymbolNode;
 import gamma.grammar.Terminal : Terminal;
 import gamma.lexgen.Token : endToken, firstUserToken, separatorToken;
-import gamma.parsgen.ell1.LexicalAnalysis : LexicalAnalysis;
 import gamma.parsgen.ell1.OperatorPlausibility : checkOperators;
 import gamma.util.Position : markError, Position;
 import std.bitmanip : BitArray;
 import std.range : empty;
 import std.typecons : Flag, No, Yes;
-
-/**
- * Computes the predictive decisions required to generate an ELL(1) parser.
- * Uses the supplied plain grammar to compute grammar properties.
- */
-public ParserModel generateParser(Grammar grammar, Grammar plainGrammar,
-    Flag!"parsesLexicalNonterminals" parsesLexicalNonterminals)
-{
-    import std.exception : enforce;
-
-    auto parserModel = new ParserModel(grammar, plainGrammar, parsesLexicalNonterminals);
-
-    enforce(parserModel.valid, "invalid ELL(1) grammar");
-
-    return parserModel;
-}
 
 /**
  * Gives the ELL(1) code generator access to grammar rules and predictive decisions.
@@ -59,14 +42,11 @@ public final class ParserModel
 
     private BitArray[Alternative] directorSetByAlternative = null;
 
-    private BitArray[Node] followSetByOccurrence = null;
+    private BitArray[Node] followSetByNode = null;
 
     private bool valid_ = true;
 
-    private LexicalAnalysis lexical;
-
-    public this(Grammar grammar, Grammar plainGrammar,
-        Flag!"parsesLexicalNonterminals" parsesLexicalNonterminals = No.parsesLexicalNonterminals)
+    package this(Grammar grammar, Grammar plainGrammar)
     in (grammar !is null)
     in (plainGrammar !is null)
     {
@@ -75,13 +55,21 @@ public final class ParserModel
         foreach (rule; grammar.rules)
             collectOperators(rule.lhs.nonterminal, rule, rule.directNamedOperator);
         this.tokenCount = grammar.terminals.length + firstUserToken;
+    }
 
-        this.lexical = new LexicalAnalysis(this.grammar, this, parsesLexicalNonterminals);
-        this.valid_ = this.lexical.valid;
+    package inout(Grammar) sourceGrammar() inout
+    {
+        return this.grammar;
+    }
 
+    package void computeLookahead(bool lexicalValid,
+        scope bool delegate(Nonterminal, Symbol) crossesLexicalBoundary,
+        scope bool delegate(Nonterminal) isLexicalTail)
+    {
+        this.valid_ = lexicalValid;
         computeFirstSets;
-        computeFollowSets;
-        computeDirectorSets;
+        computeFollowSets(crossesLexicalBoundary);
+        computeDirectorSets(isLexicalTail);
         if (this.valid_)
             this.checkOperators(this.grammar);
     }
@@ -111,7 +99,7 @@ public final class ParserModel
             this.firstSetBySymbol[nonterminal] = firstSets[nonterminal.index];
     }
 
-    private void computeFollowSets()
+    private void computeFollowSets(scope bool delegate(Nonterminal, Symbol) crossesLexicalBoundary)
     {
         auto dependencies = new Nonterminal[][this.grammar.nonterminals.length];
         auto followSets = new BitArray[dependencies.length];
@@ -123,7 +111,7 @@ public final class ParserModel
         foreach (lhs; this.grammar.nonterminals)
             foreach (alternative; alternativesOf(lhs))
                 collectFollowDependencies(lhs, alternative, dependencies, followSets,
-                    nullableSuffixOccurrences[lhs.index]);
+                    nullableSuffixOccurrences[lhs.index], crossesLexicalBoundary);
 
         foreach (nonterminal; this.grammar.nonterminals)
             this.initialFollowSetByNonterminal[nonterminal] = followSets[nonterminal.index].dup;
@@ -134,7 +122,7 @@ public final class ParserModel
 
             this.followSetByNonterminal[nonterminal] = followSet;
             foreach (occurrence; nullableSuffixOccurrences[nonterminal.index])
-                this.followSetByOccurrence[occurrence] |= followSet;
+                this.followSetByNode[occurrence] |= followSet;
         }
     }
 
@@ -142,7 +130,7 @@ public final class ParserModel
      * Gives overlapping lookaheads to the earlier alternative and diagnoses
      * alternatives that lose some or all of their lookaheads.
      */
-    private void computeDirectorSets()
+    private void computeDirectorSets(scope bool delegate(Nonterminal) isLexicalTail)
     {
         foreach (nonterminal; this.grammar.nonterminals)
         {
@@ -156,7 +144,7 @@ public final class ParserModel
             foreach (alternative; rule.alternatives)
                 assignDirectorSet(nonterminal, alternative, used);
             if (isOption(nonterminal) || isRepetition(nonterminal))
-                assignOperatorExit(nonterminal, used);
+                assignOperatorExit(nonterminal, used, isLexicalTail(nonterminal));
         }
     }
 
@@ -193,7 +181,8 @@ public final class ParserModel
     }
 
     private void collectFollowDependencies(Nonterminal lhs, Alternative alternative, Nonterminal[][] dependencies,
-        BitArray[] followSets, ref Node[] nullableSuffixOccurrences)
+        BitArray[] followSets, ref Node[] nullableSuffixOccurrences,
+        scope bool delegate(Nonterminal, Symbol) crossesLexicalBoundary)
     {
         auto suffixFirstSet = isRepetition(lhs) ? firstSet(lhs).dup : emptyTokenSet;
         bool nullableSuffix = true;
@@ -206,7 +195,7 @@ public final class ParserModel
 
             if (crossesLexicalBoundary(lhs, symbol))
                 occurrenceFollowSet[separatorToken] = true;
-            this.followSetByOccurrence[occurrence] = occurrenceFollowSet;
+            this.followSetByNode[occurrence] = occurrenceFollowSet;
             if (nullableSuffix)
                 nullableSuffixOccurrences ~= occurrence;
             if (nonterminal !is null && !isPredicate(nonterminal))
@@ -291,9 +280,9 @@ public final class ParserModel
         this.directorSetByAlternative[alternative] = assignTokens(directorSet, used, alternative.position);
     }
 
-    private void assignOperatorExit(Nonterminal nonterminal, ref BitArray used)
+    private void assignOperatorExit(Nonterminal nonterminal, ref BitArray used, bool isLexicalTail)
     {
-        const lexicalTail = isLexicalTail(nonterminal) && !used[separatorToken];
+        const lexicalTail = isLexicalTail && !used[separatorToken];
         auto exitSet = assignTokens(followSet(nonterminal), used, operatorOf(nonterminal).position,
             lexicalTail ? Yes.suppressConflict : No.suppressConflict);
 
@@ -378,9 +367,9 @@ public final class ParserModel
         return this.initialFollowSetByNonterminal.get(nonterminal, emptyTokenSet);
     }
 
-    public const(BitArray) followSet(Node occurrence) const
+    public const(BitArray) followSet(Node node) const
     {
-        return this.followSetByOccurrence.get(occurrence, emptyTokenSet);
+        return this.followSetByNode.get(node, emptyTokenSet);
     }
 
     public const(BitArray) directorSet(const Alternative alternative) const
@@ -409,27 +398,6 @@ public final class ParserModel
     public bool isPredicate(Symbol symbol)
     {
         return symbol != this.grammar.startSymbol && this.properties.isStrongNullable(symbol);
-    }
-
-    /**
-     * Returns whether the nonterminal is parsed in lexical scanner mode.
-     */
-    public bool isLexical(Nonterminal nonterminal) const
-    {
-        return this.lexical.isLexical(nonterminal);
-    }
-
-    /**
-     * Returns whether an option or repetition may prefer continuation at a lexical tail.
-     */
-    public bool isLexicalTail(Nonterminal nonterminal) const
-    {
-        return this.lexical.isLexicalTail(nonterminal);
-    }
-
-    public bool crossesLexicalBoundary(Nonterminal lhs, Symbol rhs) const
-    {
-        return this.lexical.crossesLexicalBoundary(lhs, rhs);
     }
 
     /**
@@ -479,7 +447,7 @@ public final class ParserModel
     /**
      * Returns the symbol represented by a grammar occurrence.
      */
-    public Symbol symbolOf(Node node)
+    public Symbol symbolOf(Node node) const
     {
         if (auto operator = cast(Operator) node)
             return operator.rule.lhs.nonterminal;

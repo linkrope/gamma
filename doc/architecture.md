@@ -175,6 +175,9 @@ SLAG uses the Epsilon parser with affix evaluation during parsing.
 computes FIRST, FOLLOW and director sets over the original hyper EBNF grammar.
 It uses the plain grammar for nullability, productivity, reachability and predicates.
 Embedded operators have anonymous nonterminals, and direct named operators use the named nonterminal.
+Once the model has resolved those rules, [ParserAnalysis](../src/gamma/parsgen/ell1/ParserAnalysis.d)
+classifies lexical rules and tails. The model uses that classification while computing lookahead.
+The emitter and recovery use the same classification to identify transitions into scanner mode.
 FOLLOW propagation includes the repetition's FIRST set in its body continuation.
 Options and repetitions have a separate exit director set.
 These and the recovery synchronization sets are represented by fixed-size `BitArray`s

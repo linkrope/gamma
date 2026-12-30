@@ -5,7 +5,7 @@ import gamma.grammar.hyper.EBNFConverter : convert;
 import gamma.grammar.hyper.TestHyperGrammarBuilder : TestHyperGrammarBuilder;
 import gamma.grammar.TestGrammarBuilder : symbol;
 import gamma.lexgen.Token : endToken, firstUserToken, separatorToken;
-import gamma.parsgen.ell1.ParserModel;
+import gamma.parsgen.ell1.ParserAnalysis : analyzeParser, generateParser;
 import log : logger;
 import std.algorithm : canFind, equal;
 import std.range : empty, front;
@@ -29,7 +29,7 @@ unittest
     }
 
     auto grammar = testGrammar;
-    auto parserModel = new ParserModel(grammar, grammar);
+    auto parserModel = analyzeParser(grammar, grammar).model;
     auto rule = parserModel.ruleOf(grammar.nonterminals[1]);
 
     assert(grammar.terminalForToken(3).toString == "'b'");
@@ -70,7 +70,7 @@ unittest
     }
 
     auto grammar = testGrammar;
-    auto parserModel = new ParserModel(grammar, grammar);
+    auto parserModel = analyzeParser(grammar, grammar).model;
 
     assert(grammar.terminalForToken(3).toString == "'a'");
     assert(grammar.terminalForToken(4).toString == "'b'");
@@ -101,7 +101,7 @@ unittest
 
     logger.clear;
 
-    auto parserModel = new ParserModel(grammar, grammar);
+    auto parserModel = analyzeParser(grammar, grammar).model;
     auto rule = grammar.ruleOf(grammar.startSymbol);
 
     assert(grammar.terminalForToken(3).toString == "'a'");
@@ -131,7 +131,7 @@ unittest
 
     logger.clear;
 
-    auto parserModel = new ParserModel(grammar, grammar);
+    auto parserModel = analyzeParser(grammar, grammar).model;
 
     assert(!parserModel.valid);
     assert(logger.entries.canFind!(entry => entry.message.canFind("alternative completely shadowed")));
@@ -160,7 +160,7 @@ unittest
 
     logger.clear;
 
-    auto parserModel = new ParserModel(grammar, grammar);
+    auto parserModel = analyzeParser(grammar, grammar).model;
 
     assert(parserModel.isPredicate(grammar.symbol("P")));
     assert(!parserModel.isPredicate(grammar.startSymbol));
@@ -200,7 +200,7 @@ unittest
 
     logger.clear;
 
-    auto parserModel = new ParserModel(grammar, grammar);
+    auto parserModel = analyzeParser(grammar, grammar).model;
 
     assert(grammar.terminalForToken(3).toString == "'a'");
     assert(grammar.terminalForToken(4).toString == "'b'");
@@ -233,7 +233,7 @@ unittest
     }
 
     auto grammar = testGrammar;
-    auto parserModel = new ParserModel(grammar, grammar);
+    auto parserModel = analyzeParser(grammar, grammar).model;
 
     assert(grammar.terminalForToken(3).toString == "'x'");
     assert(grammar.terminalForToken(4).toString == "'y'");
@@ -265,7 +265,7 @@ unittest
     }
 
     auto grammar = testGrammar;
-    auto parserModel = new ParserModel(grammar, grammar.convert);
+    auto parserModel = analyzeParser(grammar, grammar.convert).model;
     auto repetition = parserModel.ruleOf(grammar.nonterminals[1]);
     auto body = repetition.alternatives.front;
 
@@ -302,7 +302,7 @@ unittest
 
     logger.clear;
 
-    auto parserModel = new ParserModel(grammar, grammar.convert);
+    auto parserModel = analyzeParser(grammar, grammar.convert).model;
     auto rule = parserModel.ruleOf(grammar.nonterminals[1]);
 
     assert(grammar.terminalForToken(3).toString == "'a'");
@@ -335,7 +335,7 @@ unittest
     }
 
     auto grammar = testGrammar;
-    auto parserModel = new ParserModel(grammar, grammar);
+    auto parserModel = analyzeParser(grammar, grammar).model;
 
     assert(grammar.terminalForToken(3).toString == "'stop'");
     assert(parserModel.valid);
@@ -367,11 +367,12 @@ unittest
     }
 
     auto grammar = testGrammar;
-    auto parserModel = new ParserModel(grammar, grammar.convert);
+    auto analysis = analyzeParser(grammar, grammar.convert);
+    auto parserModel = analysis.model;
     auto repetition = grammar.nonterminals[2];
 
     assert(parserModel.valid);
-    assert(parserModel.isLexicalTail(repetition));
+    assert(analysis.isLexicalTail(repetition));
     assert(parserModel.exitSet(repetition).bitsSet.equal([separatorToken]));
 }
 
@@ -398,7 +399,7 @@ unittest
 
     logger.clear;
 
-    auto parserModel = new ParserModel(grammar, grammar);
+    auto parserModel = analyzeParser(grammar, grammar).model;
 
     assert(!parserModel.valid);
     assert(logger.entries.canFind!(entry => entry.message.canFind("nonterminal S calls sub-token Letter")));
@@ -426,7 +427,7 @@ unittest
 
     logger.clear;
 
-    auto parserModel = new ParserModel(grammar, grammar);
+    auto parserModel = analyzeParser(grammar, grammar).model;
 
     assert(!parserModel.valid);
     assert(logger.entries.canFind!(entry => entry.message.canFind("marked token Word is nullable")));
@@ -451,7 +452,7 @@ unittest
 
     logger.clear;
 
-    auto parserModel = new ParserModel(grammar, grammar);
+    auto parserModel = analyzeParser(grammar, grammar).model;
 
     assert(!parserModel.valid);
     assert(logger.entries.canFind!(entry => entry.message.canFind("start symbol must not be a token")));
@@ -481,13 +482,14 @@ unittest
 
     logger.clear;
 
-    auto parserModel = new ParserModel(grammar, grammar.convert);
+    auto analysis = analyzeParser(grammar, grammar.convert);
+    auto parserModel = analysis.model;
     auto nonterminal = grammar.nonterminals[2];
 
     assert(!parserModel.valid);
     assert(logger.entries.canFind!(entry => entry.message.canFind("alternative completely shadowed")));
-    assert(parserModel.isLexical(nonterminal));
-    assert(!parserModel.isLexicalTail(nonterminal));
+    assert(analysis.isLexical(nonterminal));
+    assert(!analysis.isLexicalTail(nonterminal));
 }
 
 static foreach (parsesLexicalNonterminals; [No.parsesLexicalNonterminals, Yes.parsesLexicalNonterminals])
@@ -519,7 +521,8 @@ static foreach (parsesLexicalNonterminals; [No.parsesLexicalNonterminals, Yes.pa
 
         logger.clear;
 
-        auto parserModel = new ParserModel(grammar, grammar.convert, parsesLexicalNonterminals);
+        auto analysis = analyzeParser(grammar, grammar.convert, parsesLexicalNonterminals);
+        auto parserModel = analysis.model;
 
         static if (parsesLexicalNonterminals == Yes.parsesLexicalNonterminals)
         {
@@ -531,7 +534,7 @@ static foreach (parsesLexicalNonterminals; [No.parsesLexicalNonterminals, Yes.pa
             auto repetition = parserModel.ruleOf(grammar.nonterminals[2]);
 
             assert(parserModel.valid);
-            assert(parserModel.isLexicalTail(grammar.nonterminals[3]));
+            assert(analysis.isLexicalTail(grammar.nonterminals[3]));
             assert(parserModel.exitSet(repetition.lhs.nonterminal).bitsSet.equal([separatorToken]));
             assert(!logger.entries.canFind!(entry => entry.message.canFind("alternative partially shadowed")));
         }
@@ -563,7 +566,7 @@ unittest
 
     logger.clear;
 
-    auto parserModel = new ParserModel(grammar, grammar.convert);
+    auto parserModel = analyzeParser(grammar, grammar.convert).model;
     auto repetition = parserModel.ruleOf(grammar.nonterminals[2]);
 
     assert(grammar.terminalForToken(3).toString == "'a'");
@@ -595,7 +598,7 @@ unittest
 
     logger.clear;
 
-    auto parserModel = new ParserModel(grammar, grammar.convert);
+    auto parserModel = analyzeParser(grammar, grammar.convert).model;
 
     assert(!parserModel.valid);
     assert(logger.entries.canFind!(entry => entry.message.canFind("left recursion")));
@@ -633,7 +636,7 @@ unittest
 
     auto grammar = testGrammar;
 
-    auto parserModel = new ParserModel(grammar, grammar.convert);
+    auto parserModel = analyzeParser(grammar, grammar.convert).model;
     auto start = grammar.ruleOf(grammar.startSymbol);
 
     assert(grammar.terminalForToken(3).toString == "'a'");
@@ -673,12 +676,13 @@ unittest
     }
 
     auto grammar = testGrammar;
-    auto parserModel = generateParser(grammar, grammar.convert, Yes.parsesLexicalNonterminals);
+    auto analysis = generateParser(grammar, grammar.convert, Yes.parsesLexicalNonterminals);
+    auto parserModel = analysis.model;
     auto repetition = parserModel.ruleOf(grammar.nonterminals[2]);
 
     assert(grammar.terminalForToken(3).toString == "'c'");
     assert(parserModel.valid);
-    assert(!parserModel.isLexical(grammar.nonterminals[1]));
+    assert(!analysis.isLexical(grammar.nonterminals[1]));
     assert(parserModel.exitSet(repetition.lhs.nonterminal).bitsSet.equal([3]));
 }
 
@@ -709,7 +713,7 @@ unittest
     }
 
     auto grammar = testGrammar;
-    auto parserModel = new ParserModel(grammar, grammar.convert);
+    auto parserModel = analyzeParser(grammar, grammar.convert).model;
     auto repetitionNonterminal = grammar.nonterminals[1];
     auto repetition = cast(Repetition) parserModel.operatorOf(repetitionNonterminal);
 
@@ -748,7 +752,7 @@ unittest
 
     auto grammar = testGrammar;
     auto abandoned = grammar.nonterminals[1];
-    auto parserModel = new ParserModel(grammar, grammar);
+    auto parserModel = analyzeParser(grammar, grammar).model;
 
     assert(grammar.ruleOf(abandoned) is null);
     assert(parserModel.valid);
@@ -775,7 +779,7 @@ unittest
     }
 
     auto grammar = testGrammar;
-    auto parserModel = new ParserModel(grammar, grammar);
+    auto parserModel = analyzeParser(grammar, grammar).model;
 
     assert(grammar.terminalForToken(4).toString == "'b'");
     assert(grammar.terminalForToken(5).toString == "'c'");

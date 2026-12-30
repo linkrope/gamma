@@ -1,27 +1,31 @@
 module gamma.parsgen.ell1.CodeGenerator;
 
-import gamma.grammar.Grammar : Grammar;
+import gamma.grammar.hyper.HyperGrammar : HyperGrammar;
 import gamma.grammar.Node : Node;
 import gamma.grammar.Nonterminal : Nonterminal;
 import gamma.grammar.Terminal : Terminal;
 import gamma.lexgen.Token : firstUserToken;
+import gamma.parsgen.ell1.ParserAnalysis : generateParser, ParserAnalysis;
 import gamma.parsgen.ell1.ParserModel : ParserModel;
 import gamma.parsgen.ell1.Recovery : Recovery;
 import std.bitmanip : BitArray;
 import std.range : empty, front;
 import std.stdio : File;
+import std.typecons : Flag;
 
 /**
  * Emits recursive-descent procedures that construct evaluator-compatible rule records.
  */
-public string[] generateCode(Grammar grammar, ParserModel parserModel, string outputDirectory,
-    int hyperArityMask)
-in (parserModel.valid)
+public string[] generateCode(HyperGrammar hyperGrammar, string outputDirectory, int hyperArityMask,
+    Flag!"parsesLexicalNonterminals" parsesLexicalNonterminals)
 {
     import gamma.output.FixWriter : includeFix;
     import io : Input;
     import std.path : buildPath;
 
+    auto grammar = hyperGrammar.grammar;
+    auto analysis = generateParser(grammar, hyperGrammar.plainHyperGrammar.grammar, parsesLexicalNonterminals);
+    auto parserModel = analysis.model;
     const fileName = buildPath(outputDirectory, "Parser.d");
 
     enum fixName = "ell1parser.fix.d";
@@ -35,7 +39,7 @@ in (parserModel.valid)
     output.write(hyperArityMask);
     includeFix(fix, output, '$', fixName);
 
-    auto emitter = Emitter(output, parserModel, new Recovery(grammar, parserModel));
+    auto emitter = Emitter(output, parserModel, analysis, new Recovery(analysis));
 
     foreach (nonterminal; grammar.nonterminals)
         if (parserModel.ruleOf(nonterminal) !is null && !parserModel.isPredicate(nonterminal)
@@ -49,6 +53,7 @@ private struct Emitter
 {
     File output;
     ParserModel parserModel;
+    ParserAnalysis analysis;
     Recovery recovery;
 
     void writeRule(Nonterminal nonterminal)
@@ -174,7 +179,7 @@ private struct Emitter
 
     void writeCall(Nonterminal lhs, Nonterminal nonterminal, const BitArray synchronization)
     {
-        const boundary = parserModel.crossesLexicalBoundary(lhs, nonterminal);
+        const boundary = analysis.crossesLexicalBoundary(lhs, nonterminal);
         const named = !recovery.isAnonymous(nonterminal);
 
         if (named)
