@@ -12,7 +12,7 @@ import gamma.grammar.Rule : Rule;
 import gamma.grammar.Symbol : Symbol;
 import gamma.grammar.Terminal : Terminal;
 import gamma.lexgen.Token : endToken, firstUserToken, separatorToken;
-import gamma.parsgen.ell1.LexicalProperties : isParserPredicate, LexicalProperties, parserSymbolOf;
+import gamma.parsgen.ell1.LexicalProperties : LexicalProperties;
 import gamma.parsgen.ell1.OperatorPlausibility : checkOperators;
 import gamma.util.Position : markError, Position;
 import std.bitmanip : BitArray;
@@ -415,7 +415,7 @@ public final class ParserModel
 
     public bool isPredicate(Symbol symbol)
     {
-        return isParserPredicate(symbol, this.grammar.startSymbol, this.properties);
+        return this.properties.isPredicate(symbol);
     }
 
     public bool isLexical(Nonterminal nonterminal) const
@@ -482,7 +482,9 @@ public final class ParserModel
      */
     public Symbol symbolOf(Node node) const
     {
-        return parserSymbolOf(node);
+        import gamma.parsgen.ell1.LexicalProperties : symbol;
+
+        return node.symbol;
     }
 
     package BitArray emptyTokenSet() const

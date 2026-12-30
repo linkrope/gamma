@@ -462,16 +462,18 @@ unittest
 {
     // S: Word.
     // Word*: A 'a'.
-    // A: ['a'].
+    // A: B.
+    // B: ['a'].
     auto testGrammar()
     {
         with (TestHyperGrammarBuilder())
         {
             rule("S", "Word");
             rule("Word", "A a");
-            rule("A", "a");
+            rule("A", "B");
+            rule("B", "a");
             starred("Word");
-            option("A");
+            option("B");
 
             return grammar;
         }
@@ -482,12 +484,13 @@ unittest
     logger.clear;
 
     auto parserModel = new ParserModel(grammar, grammar.convert);
-    auto nonterminal = grammar.nonterminals[2];
+    auto outer = grammar.nonterminals[2];
+    auto option = grammar.nonterminals[3];
 
     assert(!parserModel.valid);
     assert(logger.entries.canFind!(entry => entry.message.canFind("alternative completely shadowed")));
-    assert(parserModel.isLexical(nonterminal));
-    assert(!parserModel.isLexicalTail(nonterminal));
+    assert(parserModel.isLexical(outer) && parserModel.isLexical(option));
+    assert(!parserModel.isLexicalTail(outer) && !parserModel.isLexicalTail(option));
 }
 
 static foreach (parsesLexicalNonterminals; [No.parsesLexicalNonterminals, Yes.parsesLexicalNonterminals])

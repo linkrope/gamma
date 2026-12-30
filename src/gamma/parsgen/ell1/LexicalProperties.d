@@ -2,32 +2,39 @@ module gamma.parsgen.ell1.LexicalProperties;
 
 import gamma.grammar.Grammar : Grammar;
 import gamma.grammar.GrammarProperties : GrammarProperties;
+import gamma.grammar.hyper.Operator : Operator;
 import gamma.grammar.Node : Node;
 import gamma.grammar.Nonterminal : Nonterminal;
 import gamma.grammar.Rule : Rule;
 import gamma.grammar.Symbol : Symbol;
+import gamma.grammar.SymbolNode : SymbolNode;
 import gamma.util.Position : markError, Position;
 import set : Set;
+import std.algorithm : filter, map;
+import std.array : array;
 import std.format : format;
-import std.typecons : Flag;
+import std.typecons : Flag, Tuple;
+
+private alias NonterminalOccurrence = Tuple!(Nonterminal, "nonterminal", Node, "node");
 
 /**
  * Classifies lexical rules and tails in the ELL(1) parser.
- * A lexical tail is the final position in a token, including through nested calls,
- * ignoring predicates that consume no input. At a lexical tail, an option or repetition
- * can prefer to continue the token when its entry and exit lookaheads overlap.
+ * A lexical tail is the final position in a token, including through nested rule references,
+ * ignoring predicates that consume no input.
+ * At a lexical tail, an option or repetition can prefer to continue the token
+ * when its entry and exit lookaheads overlap.
  */
 package final class LexicalProperties
 {
-    private bool valid_ = true;
-
-    private bool[Nonterminal] lexicalNonterminals = null;
-
-    private bool[Nonterminal] lexicalTailNonterminals = null;
-
     private GrammarProperties properties;
 
     private Nonterminal startSymbol;
+
+    private Set!Nonterminal lexicalNonterminals;
+
+    private Set!Nonterminal nonTailLexicalNonterminals;
+
+    private bool valid_ = true;
 
     this(Grammar grammar, GrammarProperties properties, Rule[] rulesByNonterminal,
         Flag!"parsesLexicalNonterminals" parsesLexicalNonterminals)
@@ -38,113 +45,93 @@ package final class LexicalProperties
         if (parsesLexicalNonterminals)
             return;
 
-        auto starred = grammar.starredNonterminals;
+        auto starredNonterminals = grammar.starredNonterminals;
+        auto rhsOccurrencesByLhs = createRhsOccurrencesByLhs(rulesByNonterminal);
+        auto lexicalRoots = starredNonterminals.byKey
+            .filter!(nonterminal => !this.properties.isPredicate(nonterminal))
+            .array;
+        Nonterminal[] nonTailRoots = null;
 
-        foreach (nonterminal; starred.byKey)
-            if (!isPredicate(nonterminal))
-                collectLexical(nonterminal, rulesByNonterminal);
-        this.lexicalTailNonterminals = this.lexicalNonterminals.dup;
+        this.lexicalNonterminals = rhsOccurrencesByLhs.reachableNonterminals(lexicalRoots);
         foreach (nonterminal; grammar.nonterminals)
         {
             auto rule = rulesByNonterminal[nonterminal.index];
 
-            if (rule is null || isPredicate(nonterminal))
+            if (rule is null || this.properties.isPredicate(nonterminal))
                 continue;
             if (isLexical(nonterminal))
-                checkLexicalRule(starred, nonterminal, rule, rulesByNonterminal);
+            {
+                checkLexicalRule(starredNonterminals, nonterminal, rule);
+                nonTailRoots ~= nonTailRootsOf(rule);
+            }
             else
-                checkSyntaxRule(starred, nonterminal, rule);
+                checkSyntaxRule(starredNonterminals, nonterminal, rhsOccurrencesByLhs[nonterminal.index]);
         }
+        this.nonTailLexicalNonterminals = rhsOccurrencesByLhs.reachableNonterminals(nonTailRoots);
     }
 
-    bool valid() const
+    /**
+     * Returns a sequence of RHS nonterminal occurrences for each LHS symbol index.
+     * Within each sequence, the index is just a position.
+     */
+    private NonterminalOccurrence[][] createRhsOccurrencesByLhs(Rule[] rulesByNonterminal)
     {
-        return this.valid_;
+        import std.algorithm : joiner;
+
+        auto rhsOccurrencesByLhs = new NonterminalOccurrence[][rulesByNonterminal.length];
+
+        foreach (lhs, rule; rulesByNonterminal)
+            if (rule !is null)
+                rhsOccurrencesByLhs[lhs] = rule.alternatives
+                    .map!(alternative => alternative.rhs).joiner
+                    .map!(node => NonterminalOccurrence(cast(Nonterminal) node.symbol, node))
+                    .filter!(occurrence => occurrence.nonterminal !is null)
+                    .filter!(occurrence => !this.properties.isPredicate(occurrence.nonterminal))
+                    .array;
+        return rhsOccurrencesByLhs;
     }
 
-    bool isLexical(Nonterminal nonterminal) const
+    private Nonterminal[] nonTailRootsOf(Rule rule)
     {
-        return (nonterminal in this.lexicalNonterminals) !is null;
+        Nonterminal[] nonTailRoots = null;
+
+        foreach (alternative; rule.alternatives)
+        {
+            bool atTail = true;
+
+            foreach_reverse (nonterminal; alternative.rhs.map!(node => cast(Nonterminal) node.symbol))
+            {
+                if (nonterminal !is null)
+                {
+                    if (this.properties.isPredicate(nonterminal))
+                        continue;
+                    if (!atTail)
+                        nonTailRoots ~= nonterminal;
+                }
+                atTail = false;
+            }
+        }
+        return nonTailRoots;
     }
 
-    bool isLexicalTail(Nonterminal nonterminal) const
+    private void checkSyntaxRule(Set!Nonterminal starredNonterminals, Nonterminal nonterminal,
+        NonterminalOccurrence[] rhsOccurrences)
     {
-        return (nonterminal in this.lexicalTailNonterminals) !is null;
+        foreach (occurrence; rhsOccurrences)
+            if (isLexical(occurrence.nonterminal) && occurrence.nonterminal !in starredNonterminals)
+                lexicalError(occurrence.node.position,
+                    format!"nonterminal %s calls sub-token %s"(nonterminal, occurrence.nonterminal));
     }
 
-    bool crossesLexicalBoundary(Nonterminal lhs, Symbol rhs) const
-    {
-        return !isLexical(lhs) && isLexical(cast(Nonterminal) rhs);
-    }
-
-    private void checkLexicalRule(Set!Nonterminal starred, Nonterminal nonterminal, Rule rule,
-        Rule[] rulesByNonterminal)
+    private void checkLexicalRule(Set!Nonterminal starredNonterminals, Nonterminal nonterminal, Rule rule)
     {
         if (nonterminal == this.startSymbol)
-            lexicalError(rule.lhs.position, nonterminal in starred
+            lexicalError(rule.lhs.position,
+                (nonterminal in starredNonterminals)
                     ? "start symbol must not be a token" : "start symbol must not be a sub-token");
-        if (nonterminal in starred && this.properties.isNullable(nonterminal))
-            lexicalError(rule.lhs.position, format!"marked token %s is nullable"(nonterminal));
-        foreach (alternative; rule.alternatives)
-            pruneNonTailCalls(alternative.rhs, rulesByNonterminal);
-    }
-
-    private void pruneNonTailCalls(Node[] nodes, Rule[] rulesByNonterminal)
-    {
-        bool atTail = true;
-
-        foreach_reverse (node; nodes)
-        {
-            auto child = cast(Nonterminal) parserSymbolOf(node);
-
-            if (child !is null && isPredicate(child))
-                continue;
-            if (!atTail && child !is null)
-                removeLexicalTail(child, rulesByNonterminal);
-            atTail = false;
-        }
-    }
-
-    private void checkSyntaxRule(Set!Nonterminal starred, Nonterminal nonterminal, Rule rule)
-    {
-        foreach (child, occurrence; calls(rule))
-            if (isLexical(child) && !(child in starred))
-                lexicalError(occurrence.position, format!"nonterminal %s calls sub-token %s"(
-                        nonterminal, child));
-    }
-
-    private void collectLexical(Nonterminal nonterminal, Rule[] rulesByNonterminal)
-    {
-        if (isLexical(nonterminal))
-            return;
-        this.lexicalNonterminals[nonterminal] = true;
-        if (auto rule = rulesByNonterminal[nonterminal.index])
-            foreach (child, occurrence; calls(rule))
-                collectLexical(child, rulesByNonterminal);
-    }
-
-    private void removeLexicalTail(Nonterminal nonterminal, Rule[] rulesByNonterminal)
-    {
-        if (!this.lexicalTailNonterminals.remove(nonterminal))
-            return;
-        if (auto rule = rulesByNonterminal[nonterminal.index])
-            foreach (child, occurrence; calls(rule))
-                removeLexicalTail(child, rulesByNonterminal);
-    }
-
-    private auto calls(Rule rule)
-    {
-        import std.algorithm : filter, joiner, map;
-        import std.typecons : tuple;
-
-        return rule.alternatives.map!(alternative => alternative.rhs).joiner
-            .map!(node => tuple(cast(Nonterminal) parserSymbolOf(node), node))
-            .filter!(call => call[0]!is null && !isPredicate(call[0]));
-    }
-
-    private bool isPredicate(Symbol symbol)
-    {
-        return isParserPredicate(symbol, this.startSymbol, this.properties);
+        if (nonterminal in starredNonterminals && this.properties.isNullable(nonterminal))
+            lexicalError(rule.lhs.position,
+                format!"marked token %s is nullable"(nonterminal));
     }
 
     private void lexicalError(Position position, string message)
@@ -152,23 +139,53 @@ package final class LexicalProperties
         position.markError(message);
         this.valid_ = false;
     }
+
+    bool crossesLexicalBoundary(Nonterminal lhs, Symbol rhs) const
+    {
+        return !isLexical(lhs) && isLexical(cast(Nonterminal) rhs);
+    }
+
+    bool isLexical(Nonterminal nonterminal) const
+    {
+        return nonterminal in this.lexicalNonterminals;
+    }
+
+    bool isLexicalTail(Nonterminal nonterminal) const
+    {
+        return isLexical(nonterminal) && nonterminal !in this.nonTailLexicalNonterminals;
+    }
+
+    bool valid() const
+    {
+        return this.valid_;
+    }
 }
 
-package Symbol parserSymbolOf(Node node)
+private Set!Nonterminal reachableNonterminals(NonterminalOccurrence[][] rhsOccurrencesByLhs, Nonterminal[] roots)
 {
-    import gamma.grammar.hyper.Operator : Operator;
-    import gamma.grammar.SymbolNode : SymbolNode;
+    import std.range : empty, front, popFront;
 
+    Set!Nonterminal reachable;
+
+    while (!roots.empty)
+    {
+        auto nonterminal = roots.front;
+
+        roots.popFront;
+        if (nonterminal in reachable)
+            continue;
+        reachable.add(nonterminal);
+        foreach (occurrence; rhsOccurrencesByLhs[nonterminal.index])
+            roots ~= occurrence.nonterminal;
+    }
+    return reachable;
+}
+
+package Symbol symbol(Node node)
+in (cast(Operator) node !is null || cast(SymbolNode) node !is null)
+{
     if (auto operator = cast(Operator) node)
         return operator.rule.lhs.nonterminal;
 
-    auto occurrence = cast(SymbolNode) node;
-
-    assert(occurrence !is null);
-    return occurrence.symbol;
-}
-
-package bool isParserPredicate(Symbol symbol, Nonterminal startSymbol, GrammarProperties properties)
-{
-    return symbol != startSymbol && properties.isStrongNullable(symbol);
+    return (cast(SymbolNode) node).symbol;
 }

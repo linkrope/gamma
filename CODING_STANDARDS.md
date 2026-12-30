@@ -16,12 +16,14 @@ Apply these rules to new and substantially changed code in `src/gamma/`, `unitte
 - Spell domain names in full: `nonterminal`, `alternative`, and `operator`. `lhs`, `rhs`, and `eag` are established exceptions.
 - Name primitive values by their domain and unit. In particular, an index must say what it indexes, such as `nonterminalIndex`; introduce a small domain type when the value crosses a module boundary.
 - Name mappings for their direction, such as `nonterminalByTerminal`. Prefer a direct relation or a well-named set over a predicate that scans a mapping to rediscover the relation.
-- Prefer a well-named helper to a comment that narrates a block. Use newspaper order: place a function or type below its last use.
+- **Newspaper style.** Within a file, place callers above the functions they call and place code that uses a helper type above its definition.
+- Prefer a well-named helper to a comment that narrates a block.
 - Write Javadoc-style doc comments in the third-person declarative (`Returns ...`). Place `/**` and `*/` on separate lines, with each text line prefixed by ` *`, even for one-sentence comments. Reserve `///` for individual variables.
 - Separate groups of declarations from statements with blank lines, both before and after the declarations. This also applies when a declaration follows a complete control-flow statement, including its body.
 
 ### D idioms and boundaries
 
+- Use [`Set!Key`](src/set.d) for collections that track only key membership.
 - Make query methods `const`; bind locals as `const` after their initial assignment. Use `immutable` when transitive immutability is part of the value's contract.
 - At an ownership boundary, copy input arrays with `.dup`. Keep owned mutable arrays private: expose a duplicate or a read-only range, never the backing array.
 - Prefer input ranges (`empty`, `front`, `popFront`) for sequential access, including lexer APIs.

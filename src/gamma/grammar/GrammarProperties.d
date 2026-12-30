@@ -129,6 +129,15 @@ public class GrammarProperties
     }
 
     /**
+     * Returns whether a parser can treat the symbol as a predicate.
+     * The start symbol always gets a parser rule.
+     */
+    public bool isPredicate(Symbol symbol)
+    {
+        return symbol != this.grammar_.startSymbol && isStrongNullable(symbol);
+    }
+
+    /**
      * Returns true if the given symbol is strong nullable.
      * A symbol is strong nullable if and only if it derives only the empty word.
      *
