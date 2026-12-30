@@ -1,7 +1,7 @@
 module gamma.parsgen.ell1.Recovery_test;
 
 import gamma.grammar.hyper.TestHyperGrammarBuilder : TestHyperGrammarBuilder;
-import gamma.parsgen.ell1.ParserAnalysis : analyzeParser;
+import gamma.parsgen.ell1.ParserModel : ParserModel;
 import gamma.parsgen.ell1.Recovery;
 import std.algorithm : equal;
 
@@ -20,7 +20,7 @@ unittest
     }
 
     auto grammar = testGrammar;
-    auto recovery = new Recovery(analyzeParser(grammar, grammar));
+    auto recovery = new Recovery(new ParserModel(grammar, grammar));
     auto rule = grammar.ruleOf(grammar.startSymbol);
 
     assert(recovery.defaultAlternative(grammar.startSymbol) is rule.alternatives[1]);
@@ -43,7 +43,7 @@ unittest
     }
 
     auto grammar = testGrammar;
-    auto recovery = new Recovery(analyzeParser(grammar, grammar));
+    auto recovery = new Recovery(new ParserModel(grammar, grammar));
     auto rule = grammar.ruleOf(grammar.startSymbol);
 
     assert(recovery.synchronization(rule.alternatives[0].rhs[0]).bitsSet.equal([0, 3, 4]));
@@ -75,9 +75,8 @@ unittest
     }
 
     auto grammar = testGrammar;
-    auto analysis = analyzeParser(grammar, grammar.convert);
-    auto parserModel = analysis.model;
-    auto recovery = new Recovery(analysis);
+    auto parserModel = new ParserModel(grammar, grammar.convert);
+    auto recovery = new Recovery(parserModel);
     auto repetition = parserModel.ruleOf(grammar.nonterminals[1]);
     auto body = repetition.alternatives.front;
 
@@ -109,9 +108,8 @@ unittest
     }
 
     auto grammar = testGrammar;
-    auto analysis = analyzeParser(grammar, grammar.convert);
-    auto parserModel = analysis.model;
-    auto recovery = new Recovery(analysis);
+    auto parserModel = new ParserModel(grammar, grammar.convert);
+    auto recovery = new Recovery(parserModel);
     auto anonymousOption = grammar.nonterminals[2];
 
     assert(parserModel.valid);

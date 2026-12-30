@@ -2,7 +2,7 @@ module gamma.parsgen.ell1.OperatorPlausibility_test;
 
 import gamma.grammar.hyper.EBNFConverter : convert;
 import gamma.grammar.hyper.TestHyperGrammarBuilder : TestHyperGrammarBuilder;
-import gamma.parsgen.ell1.ParserAnalysis : analyzeParser;
+import gamma.parsgen.ell1.ParserModel : ParserModel;
 import log : logger;
 import std.algorithm : canFind, filter, startsWith;
 
@@ -27,7 +27,7 @@ unittest
 
     logger.clear;
 
-    const parserModel = analyzeParser(grammar, grammar.convert).model;
+    const parserModel = new ParserModel(grammar, grammar.convert);
 
     assert(parserModel.valid);
     // first alternative claims 'a'; second alternative is entered only on 'c',
@@ -57,7 +57,7 @@ unittest
 
     logger.clear;
 
-    const parserModel = analyzeParser(grammar, grammar.convert).model;
+    const parserModel = new ParserModel(grammar, grammar.convert);
 
     assert(parserModel.valid);
     // first alternative claims 'a'; second alternative is entered only on 'c',
@@ -91,7 +91,7 @@ unittest
 
     logger.clear;
 
-    auto parserModel = analyzeParser(grammar, grammar.convert).model;
+    auto parserModel = new ParserModel(grammar, grammar.convert);
 
     assert(parserModel.valid);
     assert(parserModel.isUseless(grammar.symbol("Unused")));

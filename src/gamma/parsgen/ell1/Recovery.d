@@ -6,7 +6,6 @@ import gamma.grammar.Node : Node;
 import gamma.grammar.Nonterminal : Nonterminal;
 import gamma.grammar.Terminal : Terminal;
 import gamma.lexgen.Token : endToken, separatorToken;
-import gamma.parsgen.ell1.ParserAnalysis : ParserAnalysis;
 import gamma.parsgen.ell1.ParserModel : ParserModel;
 import std.bitmanip : BitArray;
 import std.range : empty;
@@ -15,16 +14,14 @@ import std.range : empty;
 public final class Recovery
 {
     private ParserModel parserModel;
-    private ParserAnalysis analysis;
     private BitArray[Node] recoveryByOccurrence;
     private BitArray[Nonterminal] recoveryByNonterminal;
     private BitArray[Nonterminal] expectedByNonterminal;
     private Alternative[Nonterminal] defaultByNonterminal;
 
-    package this(ParserAnalysis analysis)
+    package this(ParserModel parserModel)
     {
-        this.analysis = analysis;
-        this.parserModel = analysis.model;
+        this.parserModel = parserModel;
 
         auto grammar = this.parserModel.sourceGrammar;
 
@@ -103,7 +100,7 @@ public final class Recovery
                 tokens |= firstSet;
             else if (isAnonymous(child))
                 tokens = computeSets(child, tokens);
-            else if (this.analysis.crossesLexicalBoundary(nonterminal, symbol))
+            else if (this.parserModel.crossesLexicalBoundary(nonterminal, symbol))
                 tokens[separatorToken] = true;
             this.recoveryByOccurrence[occurrence] = tokens.dup;
             tokens |= firstSet;

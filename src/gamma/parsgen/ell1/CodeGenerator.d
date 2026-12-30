@@ -5,8 +5,7 @@ import gamma.grammar.Node : Node;
 import gamma.grammar.Nonterminal : Nonterminal;
 import gamma.grammar.Terminal : Terminal;
 import gamma.lexgen.Token : firstUserToken;
-import gamma.parsgen.ell1.ParserAnalysis : generateParser, ParserAnalysis;
-import gamma.parsgen.ell1.ParserModel : ParserModel;
+import gamma.parsgen.ell1.ParserModel : generateParser, ParserModel;
 import gamma.parsgen.ell1.Recovery : Recovery;
 import std.bitmanip : BitArray;
 import std.range : empty, front;
@@ -24,8 +23,7 @@ public string[] generateCode(HyperGrammar hyperGrammar, string outputDirectory, 
     import std.path : buildPath;
 
     auto grammar = hyperGrammar.grammar;
-    auto analysis = generateParser(grammar, hyperGrammar.plainHyperGrammar.grammar, parsesLexicalNonterminals);
-    auto parserModel = analysis.model;
+    auto parserModel = generateParser(grammar, hyperGrammar.plainHyperGrammar.grammar, parsesLexicalNonterminals);
     const fileName = buildPath(outputDirectory, "Parser.d");
 
     enum fixName = "ell1parser.fix.d";
@@ -39,7 +37,7 @@ public string[] generateCode(HyperGrammar hyperGrammar, string outputDirectory, 
     output.write(hyperArityMask);
     includeFix(fix, output, '$', fixName);
 
-    auto emitter = Emitter(output, parserModel, analysis, new Recovery(analysis));
+    auto emitter = Emitter(output, parserModel, new Recovery(parserModel));
 
     foreach (nonterminal; grammar.nonterminals)
         if (parserModel.ruleOf(nonterminal) !is null && !parserModel.isPredicate(nonterminal)
@@ -53,7 +51,6 @@ private struct Emitter
 {
     File output;
     ParserModel parserModel;
-    ParserAnalysis analysis;
     Recovery recovery;
 
     void writeRule(Nonterminal nonterminal)
@@ -179,7 +176,7 @@ private struct Emitter
 
     void writeCall(Nonterminal lhs, Nonterminal nonterminal, const BitArray synchronization)
     {
-        const boundary = analysis.crossesLexicalBoundary(lhs, nonterminal);
+        const boundary = parserModel.crossesLexicalBoundary(lhs, nonterminal);
         const named = !recovery.isAnonymous(nonterminal);
 
         if (named)
