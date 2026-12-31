@@ -25,8 +25,6 @@ public class GrammarProperties
      */
     private Grammar grammar_;
 
-    private Set!Nonterminal tokens;
-
     /**
      * A flag for each nonterminal which is true if the nonterminal produces the
      * empty word.
@@ -75,55 +73,51 @@ public class GrammarProperties
     in (grammar.isPlain)
     {
         this.grammar_ = grammar;
-        this.tokens = tokens.dup;
+        createNontOccurrences;
+        computeNullablesAndProductives;
+        computeStrongNullables;
+        this.nontOccurrences = null;
+        computeReachables;
+        computeLexicalNonterminals(tokens);
     }
 
     /**
      * Returns whether the symbol is nullable or not.
      */
-    public bool isNullable(Symbol symbol)
-    in (cast(Nonterminal) symbol || cast(Terminal) symbol)
+    public bool isNullable(const Symbol symbol) const
+    in (cast(const Nonterminal) symbol || cast(const Terminal) symbol)
     {
-        if (nullableNonterminals.empty)
-            computeNullablesAndProductives;
-
-        return cast(Nonterminal) symbol
-            && nullableNonterminals[(cast(Nonterminal) symbol).index];
+        return cast(const Nonterminal) symbol
+            && nullableNonterminals[(cast(const Nonterminal) symbol).index];
     }
 
     /**
      * Returns whether the symbol is productive or not.
      */
-    public bool isProductive(Symbol symbol)
-    in (cast(Nonterminal) symbol || cast(Terminal) symbol)
+    public bool isProductive(const Symbol symbol) const
+    in (cast(const Nonterminal) symbol || cast(const Terminal) symbol)
     {
-        if (productiveNonterminals.empty)
-            computeNullablesAndProductives;
-
-        return cast(Terminal) symbol
-            || productiveNonterminals[(cast(Nonterminal) symbol).index];
+        return cast(const Terminal) symbol
+            || productiveNonterminals[(cast(const Nonterminal) symbol).index];
     }
 
     /**
      * Returns whether the symbol can be reached from the grammar's
      * start symbol by applying derivation rules.
      */
-    public bool isReachable(Symbol symbol)
-    in (cast(Nonterminal) symbol || cast(Terminal) symbol)
+    public bool isReachable(const Symbol symbol) const
+    in (cast(const Nonterminal) symbol || cast(const Terminal) symbol)
     {
-        if (reachableNonterminals.empty)
-            computeReachables;
-
-        if (cast(Nonterminal) symbol)
-            return reachableNonterminals[(cast(Nonterminal) symbol).index];
+        if (cast(const Nonterminal) symbol)
+            return reachableNonterminals[(cast(const Nonterminal) symbol).index];
         else
-            return reachableTerminals[(cast(Terminal) symbol).index];
+            return reachableTerminals[(cast(const Terminal) symbol).index];
     }
 
     /**
      * Returns whether a symbol is not reachable from the start symbol or not productive.
      */
-    public bool isUseless(Symbol symbol)
+    public bool isUseless(const Symbol symbol) const
     {
         return !isReachable(symbol) || !isProductive(symbol);
     }
@@ -132,7 +126,7 @@ public class GrammarProperties
      * Returns whether a parser can treat the symbol as a predicate.
      * The start symbol always gets a parser rule.
      */
-    public bool isPredicate(Symbol symbol)
+    public bool isPredicate(const Symbol symbol) const
     {
         return symbol != this.grammar_.startSymbol && isStrongNullable(symbol);
     }
@@ -143,33 +137,24 @@ public class GrammarProperties
      *
      * @author kuniss 16.10.2004
      */
-    public bool isStrongNullable(Symbol symbol)
+    public bool isStrongNullable(const Symbol symbol) const
     {
-        if (this.predicateNonterminals.empty)
-            computeStrongNullables;
-
-        return (cast(Nonterminal) symbol)
-            && this.predicateNonterminals[(cast(Nonterminal) symbol).index];
+        return (cast(const Nonterminal) symbol)
+            && this.predicateNonterminals[(cast(const Nonterminal) symbol).index];
     }
 
-    public bool isLexicalNonterminal(Symbol symbol)
+    public bool isLexicalNonterminal(const Symbol symbol) const
     {
-        if (this.lexicalNonterminals.empty)
-            computeLexicalNonterminals;
-
-        return (cast(Nonterminal) symbol)
-            && this.lexicalNonterminals[(cast(Nonterminal) symbol).index];
+        return (cast(const Nonterminal) symbol)
+            && this.lexicalNonterminals[(cast(const Nonterminal) symbol).index];
     }
 
     /**
      * Return whether the given Alternative is the first (or "simplest") in its
      * Rule structure which has been proven to be productive.
      */
-    public bool isFirstProductiveAlternative(Alternative alternative)
+    public bool isFirstProductiveAlternative(const Alternative alternative) const
     {
-        if (productiveNonterminals.empty)
-            computeNullablesAndProductives;
-
         return firstProductiveAlternative[alternative.lhs.nonterminal.index] == alternative;
     }
 
@@ -177,12 +162,9 @@ public class GrammarProperties
      * Return the first (or "simplest") Alternative in the given Rule structure
      * which has been proven to be productive.
      */
-    public Alternative firstProductiveAlternativeFor(Rule rule)
+    public inout(Alternative) firstProductiveAlternativeFor(const Rule rule) inout
     {
-        if (productiveNonterminals.empty)
-            computeNullablesAndProductives;
-
-        Alternative[] alternatives = rule.alternatives;
+        const alternatives = rule.alternatives;
 
         if (alternatives.empty)
             return null;
@@ -193,14 +175,8 @@ public class GrammarProperties
     /**
      * Returns whether the grammar is reduced.
      */
-    public bool isReduced()
+    public bool isReduced() const
     {
-        if (reachableNonterminals.empty)
-            computeReachables;
-
-        if (productiveNonterminals.empty)
-            computeNullablesAndProductives;
-
         return grammar.terminals.all!(terminal => isReachable(terminal))
             && grammar.nonterminals.all!(nonterminal => !isUseless(nonterminal));
     }
@@ -249,9 +225,6 @@ public class GrammarProperties
             foreach (alternative; rule.alternatives)
                 alt2Count[alternative] = alternative.rhs.length;
         }
-        if (this.nontOccurrences.empty)
-            createNontOccurrences;
-
         firstProductiveAlternative = new Alternative[this.grammar_.nonterminals.length];
 
         /*
@@ -415,7 +388,8 @@ public class GrammarProperties
         reachableTerminals = BitArray();
         reachableTerminals.length = this.grammar_.terminals.length;
 
-        traverseReachables(this.grammar_.startSymbol);
+        if (this.grammar_.startSymbol !is null)
+            traverseReachables(this.grammar_.startSymbol);
 
         trace!"reachable nonterminals:%-(\n%s%)"(
             this.grammar_.nonterminals.filter!(nonterminal => isReachable(nonterminal)));
@@ -463,12 +437,12 @@ public class GrammarProperties
      * Computes the lexical nonterminals by depth-first traversal
      * starting from the nonterminals marked as tokens.
      */
-    private void computeLexicalNonterminals()
+    private void computeLexicalNonterminals(Set!Nonterminal tokens)
     {
         this.lexicalNonterminals = BitArray();
         this.lexicalNonterminals.length = this.grammar_.nonterminals.length;
 
-        foreach (nonterminal; this.tokens.byKey)
+        foreach (nonterminal; tokens.byKey)
             traverseLexicalNonterminals(nonterminal);
 
         trace!"lexical nonterminals:%-(\n%s%)"(
@@ -499,11 +473,6 @@ public class GrammarProperties
      */
     private void computeStrongNullables()
     {
-        if (this.productiveNonterminals.empty)
-            computeNullablesAndProductives;
-        if (this.nontOccurrences.empty)
-            createNontOccurrences;
-
         Nonterminal[] nonStrongNullableStack; // all nonterminals which are definitely not strong nullable
         BitArray nonStrongNullables;
 
@@ -554,7 +523,7 @@ public class GrammarProperties
                 .filter!(nonterminal => isStrongNullable(nonterminal)));
     }
 
-    public Grammar grammar()
+    public inout(Grammar) grammar() inout
     {
         return this.grammar_;
     }
@@ -633,17 +602,25 @@ unittest
         }
     }
 
-    with (new GrammarProperties(testGrammar))
+    auto grammar = testGrammar;
+    const properties = new GrammarProperties(grammar);
+    const a = grammar.symbol("A");
+    const b = grammar.symbol("B");
+    const bRule = properties.grammar.ruleOf(cast(const Nonterminal) b);
+
+    with (properties)
     {
-        assert(!isNullable(grammar.symbol("A")));
-        assert(isNullable(grammar.symbol("B")));
-        assert(isStrongNullable(grammar.symbol("B")));
+        assert(!isNullable(a));
+        assert(isNullable(b));
+        assert(isStrongNullable(b));
 
-        assert(!isProductive(grammar.symbol("A")));
-        assert(isProductive(grammar.symbol("B")));
+        assert(!isProductive(a));
+        assert(isProductive(b));
+        assert(firstProductiveAlternativeFor(bRule) is bRule.alternatives.front);
+        assert(isFirstProductiveAlternative(bRule.alternatives.front));
 
-        assert(isReachable(grammar.symbol("A")));
-        assert(!isReachable(grammar.symbol("B")));
+        assert(isReachable(a));
+        assert(!isReachable(b));
 
         assert(!isReduced);
     }

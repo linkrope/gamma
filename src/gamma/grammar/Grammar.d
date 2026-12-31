@@ -45,12 +45,12 @@ public class Grammar
         visitor.visit(this);
     }
 
-    public Nonterminal[] nonterminals()
+    public inout(Nonterminal)[] nonterminals() inout
     {
         return this.nonterminals_;
     }
 
-    public Terminal[] terminals()
+    public inout(Terminal)[] terminals() inout
     {
         return this.terminals_;
     }
@@ -63,7 +63,7 @@ public class Grammar
         return this.rules_.filter!(rule => rule !is null).array;
     }
 
-    public Nonterminal startSymbol()
+    public inout(Nonterminal) startSymbol() inout
     {
         return this.startSymbol_;
     }

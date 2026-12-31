@@ -20,7 +20,7 @@ public class LhsNode : Node
         assert(0);
     }
 
-    public Nonterminal nonterminal()
+    public inout(Nonterminal) nonterminal() inout
     {
         return this.nonterminal_;
     }

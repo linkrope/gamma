@@ -26,7 +26,7 @@ private alias NonterminalOccurrence = Tuple!(Nonterminal, "nonterminal", Node, "
  */
 package final class LexicalProperties
 {
-    private GrammarProperties properties;
+    private const(GrammarProperties) properties;
 
     private Nonterminal startSymbol;
 
@@ -36,7 +36,7 @@ package final class LexicalProperties
 
     private bool valid_ = true;
 
-    this(Grammar grammar, GrammarProperties properties, Rule[] rulesByNonterminal,
+    this(Grammar grammar, const(GrammarProperties) properties, Rule[] rulesByNonterminal,
         Flag!"parsesLexicalNonterminals" parsesLexicalNonterminals)
     in (rulesByNonterminal.length == grammar.nonterminals.length)
     {

@@ -23,11 +23,11 @@ public final class Recovery
     {
         this.parserModel = parserModel;
 
-        auto grammar = this.parserModel.sourceGrammar;
+        auto grammar = this.parserModel.grammar;
 
         foreach (nonterminal; grammar.nonterminals)
             if (!isAnonymous(nonterminal) && parserModel.ruleOf(nonterminal) !is null
-                && !parserModel.isPredicate(nonterminal) && !parserModel.isUseless(nonterminal))
+                && !parserModel.properties.isPredicate(nonterminal) && !parserModel.properties.isUseless(nonterminal))
             {
                 auto local = parserModel.emptyTokenSet;
 
@@ -91,7 +91,7 @@ public final class Recovery
             auto child = cast(Nonterminal) symbol;
 
             if (child !is null && (this.parserModel.ruleOf(child) is null
-                    || this.parserModel.isPredicate(child) || this.parserModel.isUseless(child)))
+                    || this.parserModel.properties.isPredicate(child) || this.parserModel.properties.isUseless(child)))
                 continue;
 
             const firstSet = this.parserModel.firstSet(symbol);
@@ -100,7 +100,7 @@ public final class Recovery
                 tokens |= firstSet;
             else if (isAnonymous(child))
                 tokens = computeSets(child, tokens);
-            else if (this.parserModel.crossesLexicalBoundary(nonterminal, symbol))
+            else if (this.parserModel.lexicalProperties.crossesLexicalBoundary(nonterminal, symbol))
                 tokens[separatorToken] = true;
             this.recoveryByOccurrence[occurrence] = tokens.dup;
             tokens |= firstSet;
@@ -207,8 +207,8 @@ public final class Recovery
 
     private bool requiresDefault(Nonterminal nonterminal)
     {
-        return this.parserModel.ruleOf(nonterminal) !is null && !this.parserModel.isPredicate(nonterminal)
-            && !this.parserModel.isUseless(nonterminal)
+        return this.parserModel.ruleOf(nonterminal) !is null && !this.parserModel.properties.isPredicate(nonterminal)
+            && !this.parserModel.properties.isUseless(nonterminal)
             && !this.parserModel.isOption(nonterminal) && !this.parserModel.isRepetition(nonterminal);
     }
 

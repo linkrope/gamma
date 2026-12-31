@@ -73,8 +73,8 @@ The plain grammar model is deliberately compact:
 
 See [Grammar.d](../src/gamma/grammar/Grammar.d#L9) and [GrammarBuilder.d](../src/gamma/grammar/GrammarBuilder.d#L16).
 
-`GrammarProperties` provides lazy nullability, productivity, reachability, lexicalness,
-and predicate/strong-nullability analysis.
+`GrammarProperties` computes nullability, productivity, reachability, lexicalness,
+and predicate/strong-nullability during construction and exposes them through `const` queries.
 It builds reverse RHS occurrence indexes, then uses worklists rather than repeatedly scanning all productions.
 [GrammarProperties.d](../src/gamma/grammar/GrammarProperties.d#L20)
 
@@ -177,8 +177,8 @@ It uses the plain grammar for nullability, productivity, reachability and predic
 Embedded operators have anonymous nonterminals, and direct named operators use the named nonterminal.
 The model resolves those rules and passes them and the grammar properties to
 [LexicalProperties](../src/gamma/parsgen/ell1/LexicalProperties.d) to classify lexical rules and tails.
-The model uses that classification to compute lookahead. The emitter and recovery query the same
-classification through the model to identify transitions into scanner mode.
+The model uses that classification to compute lookahead. The emitter and recovery use the model's
+read-only grammar and lexical properties to classify symbols and identify transitions into scanner mode.
 FOLLOW propagation includes the repetition's FIRST set in its body continuation.
 Options and repetitions have a separate exit director set.
 These and the recovery synchronization sets are represented by fixed-size `BitArray`s

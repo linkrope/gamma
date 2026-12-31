@@ -25,7 +25,7 @@ public class Alternative
         visitor.visit(this);
     }
 
-    public LhsNode lhs()
+    public inout(LhsNode) lhs() inout
     {
         return this.lhs_;
     }

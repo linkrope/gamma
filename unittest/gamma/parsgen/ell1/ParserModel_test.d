@@ -162,8 +162,8 @@ unittest
 
     auto parserModel = new ParserModel(grammar, grammar);
 
-    assert(parserModel.isPredicate(grammar.symbol("P")));
-    assert(!parserModel.isPredicate(grammar.startSymbol));
+    assert(parserModel.properties.isPredicate(grammar.symbol("P")));
+    assert(!parserModel.properties.isPredicate(grammar.startSymbol));
     assert(!parserModel.valid);
     assert(logger.entries.canFind!(entry => entry.message.canFind("left recursion")));
 
@@ -371,7 +371,7 @@ unittest
     auto repetition = grammar.nonterminals[2];
 
     assert(parserModel.valid);
-    assert(parserModel.isLexicalTail(repetition));
+    assert(parserModel.lexicalProperties.isLexicalTail(repetition));
     assert(parserModel.exitSet(repetition).bitsSet.equal([separatorToken]));
 }
 
@@ -489,8 +489,8 @@ unittest
 
     assert(!parserModel.valid);
     assert(logger.entries.canFind!(entry => entry.message.canFind("alternative completely shadowed")));
-    assert(parserModel.isLexical(outer) && parserModel.isLexical(option));
-    assert(!parserModel.isLexicalTail(outer) && !parserModel.isLexicalTail(option));
+    assert(parserModel.lexicalProperties.isLexical(outer) && parserModel.lexicalProperties.isLexical(option));
+    assert(!parserModel.lexicalProperties.isLexicalTail(outer) && !parserModel.lexicalProperties.isLexicalTail(option));
 }
 
 static foreach (parsesLexicalNonterminals; [No.parsesLexicalNonterminals, Yes.parsesLexicalNonterminals])
@@ -534,7 +534,7 @@ static foreach (parsesLexicalNonterminals; [No.parsesLexicalNonterminals, Yes.pa
             auto repetition = parserModel.ruleOf(grammar.nonterminals[2]);
 
             assert(parserModel.valid);
-            assert(parserModel.isLexicalTail(grammar.nonterminals[3]));
+            assert(parserModel.lexicalProperties.isLexicalTail(grammar.nonterminals[3]));
             assert(parserModel.exitSet(repetition.lhs.nonterminal).bitsSet.equal([separatorToken]));
             assert(!logger.entries.canFind!(entry => entry.message.canFind("alternative partially shadowed")));
         }
@@ -681,7 +681,7 @@ unittest
 
     assert(grammar.terminalForToken(3).toString == "'c'");
     assert(parserModel.valid);
-    assert(!parserModel.isLexical(grammar.nonterminals[1]));
+    assert(!parserModel.lexicalProperties.isLexical(grammar.nonterminals[1]));
     assert(parserModel.exitSet(repetition.lhs.nonterminal).bitsSet.equal([3]));
 }
 
@@ -755,7 +755,7 @@ unittest
 
     assert(grammar.ruleOf(abandoned) is null);
     assert(parserModel.valid);
-    assert(parserModel.isUseless(abandoned));
+    assert(parserModel.properties.isUseless(abandoned));
     assert(parserModel.exitSet(abandoned).bitsSet.empty);
 }
 
@@ -783,8 +783,8 @@ unittest
     assert(grammar.terminalForToken(4).toString == "'b'");
     assert(grammar.terminalForToken(5).toString == "'c'");
     assert(parserModel.valid);
-    assert(!parserModel.isUseless(grammar.startSymbol));
-    assert(parserModel.isUseless(grammar.nonterminals[1]));
+    assert(!parserModel.properties.isUseless(grammar.startSymbol));
+    assert(parserModel.properties.isUseless(grammar.nonterminals[1]));
     assert(parserModel.directorSet(grammar.rules.front.alternatives[1]).bitsSet.equal([4, 5]));
 }
 

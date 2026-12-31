@@ -94,7 +94,7 @@ unittest
     auto parserModel = new ParserModel(grammar, grammar.convert);
 
     assert(parserModel.valid);
-    assert(parserModel.isUseless(grammar.symbol("Unused")));
+    assert(parserModel.properties.isUseless(grammar.symbol("Unused")));
     // entering the outer brackets establishes 'b' as the lookahead,
     // so the inner brackets always take their body, even in an unreachable rule
     assert(logger.entries.filter!"a.level == typeof(a.level).warn"

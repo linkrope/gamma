@@ -18,7 +18,7 @@ package void checkOperators(ParserModel parserModel, Grammar grammar)
     foreach (nonterminal; grammar.nonterminals)
         if (!parserModel.isAnonymous(nonterminal)
             && parserModel.ruleOf(nonterminal) !is null
-            && !parserModel.isPredicate(nonterminal))
+            && !parserModel.properties.isPredicate(nonterminal))
             parserModel.checkOperatorsIn(nonterminal, parserModel.emptyTokenSet);
 }
 
@@ -63,7 +63,7 @@ private void checkOperatorsIn(ParserModel parserModel, Node[] nodes,
     {
         auto symbol = parserModel.symbolOf(node);
 
-        if (parserModel.isPredicate(symbol))
+        if (parserModel.properties.isPredicate(symbol))
             continue;
         if (auto nonterminal = cast(Nonterminal) symbol)
             if (parserModel.isAnonymous(nonterminal))

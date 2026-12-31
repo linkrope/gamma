@@ -40,8 +40,8 @@ public string[] generateCode(HyperGrammar hyperGrammar, string outputDirectory, 
     auto emitter = Emitter(output, parserModel, new Recovery(parserModel));
 
     foreach (nonterminal; grammar.nonterminals)
-        if (parserModel.ruleOf(nonterminal) !is null && !parserModel.isPredicate(nonterminal)
-            && !parserModel.isUseless(nonterminal))
+        if (parserModel.ruleOf(nonterminal) !is null && !parserModel.properties.isPredicate(nonterminal)
+            && !parserModel.properties.isUseless(nonterminal))
             emitter.writeRule(nonterminal);
     includeFix(fix, output, '$', fixName);
     return [fileName];
@@ -157,12 +157,12 @@ private struct Emitter
         if (auto terminal = cast(Terminal) symbol)
             output.writefln!"        consume(%s, [%(%s, %)]);"(terminal.index + firstUserToken,
                 synchronization.bitsSet);
-        else if (!parserModel.isPredicate(symbol))
+        else if (!parserModel.properties.isPredicate(symbol))
         {
             auto nonterminal = cast(Nonterminal) symbol;
 
             assert(nonterminal !is null);
-            if (parserModel.ruleOf(nonterminal) !is null && !parserModel.isUseless(nonterminal))
+            if (parserModel.ruleOf(nonterminal) !is null && !parserModel.properties.isUseless(nonterminal))
                 writeCall(lhs, nonterminal, synchronization);
             else
             {
@@ -176,7 +176,7 @@ private struct Emitter
 
     void writeCall(Nonterminal lhs, Nonterminal nonterminal, const BitArray synchronization)
     {
-        const boundary = parserModel.crossesLexicalBoundary(lhs, nonterminal);
+        const boundary = parserModel.lexicalProperties.crossesLexicalBoundary(lhs, nonterminal);
         const named = !recovery.isAnonymous(nonterminal);
 
         if (named)
