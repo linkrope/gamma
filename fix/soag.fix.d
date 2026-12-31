@@ -85,7 +85,7 @@ in (HyperArityMask == hyperArityMask, "internal error: wrong arity mask")
     StartSymbol = NextSemTree;
     SemTree[StartSymbol] = new SemTreeEntry;
     SemTree[StartSymbol].Adr = Adr;
-    SemTree[StartSymbol].Rule = $Tree[Adr] & hyperArityMask;
+    SemTree[StartSymbol].Rule = $(Tree[Adr] & hyperArityMask);
     ++NextSemTree;
     Visit(StartSymbol, syntacticPart);
     Visit(StartSymbol, 1);

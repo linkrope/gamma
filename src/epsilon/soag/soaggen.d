@@ -1334,7 +1334,6 @@ private string GenerateModule(Settings settings)
 {
     int R;
     Input Fix;
-    int StartRule;
 
     void InclFix(char Term)
     {
@@ -1390,10 +1389,8 @@ private string GenerateModule(Settings settings)
     InclFix('$');
     if (Optimize)
         GenStackInit;
-    StartRule = FirstRule[SOAG.SymOcc[SOAG.Sym[eag.StartSym].FirstOcc].RuleInd];
     InclFix('$');
-    if (StartRule - 1 != 0)
-        output.write(StartRule - 1, " + ");
+    output.write(FirstRule[eag.StartSym] - 1, " + ");
     InclFix('$');
     output.write("S", eag.StartSym);
     InclFix('$');
