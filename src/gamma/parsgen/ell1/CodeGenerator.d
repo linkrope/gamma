@@ -5,15 +5,17 @@ import gamma.grammar.Node : Node;
 import gamma.grammar.Nonterminal : Nonterminal;
 import gamma.grammar.Terminal : Terminal;
 import gamma.lexgen.Token : firstUserToken;
+import gamma.output.SourceWriter : indent;
 import gamma.parsgen.ell1.ParserModel : generateParser, ParserModel;
 import gamma.parsgen.ell1.Recovery : Recovery;
-import std.bitmanip : BitArray;
+import std.format : format;
 import std.range : empty, front;
 import std.stdio : File;
+import std.string : outdent, strip;
 import std.typecons : Flag;
 
 /**
- * Emits recursive-descent procedures that construct evaluator-compatible rule records.
+ * Emits recursive-descent procedures that build the syntax tree.
  */
 public string[] generateCode(HyperGrammar hyperGrammar, string outputDirectory, int hyperArityMask,
     Flag!"parsesLexicalNonterminals" parsesLexicalNonterminals)
@@ -23,7 +25,7 @@ public string[] generateCode(HyperGrammar hyperGrammar, string outputDirectory, 
     import std.path : buildPath;
 
     auto grammar = hyperGrammar.grammar;
-    auto parserModel = generateParser(grammar, hyperGrammar.plainHyperGrammar.grammar, parsesLexicalNonterminals);
+    auto model = generateParser(grammar, hyperGrammar.plainHyperGrammar.grammar, parsesLexicalNonterminals);
     const fileName = buildPath(outputDirectory, "Parser.d");
 
     enum fixName = "ell1parser.fix.d";
@@ -37,46 +39,55 @@ public string[] generateCode(HyperGrammar hyperGrammar, string outputDirectory, 
     output.write(hyperArityMask);
     includeFix(fix, output, '$', fixName);
 
-    auto emitter = Emitter(output, parserModel, new Recovery(parserModel));
+    with (Emitter(output, model, new Recovery(model)))
+        foreach (nonterminal; grammar.nonterminals)
+            if (parserModel.ruleOf(nonterminal) !is null
+                && !parserModel.properties.isPredicate(nonterminal)
+                && !parserModel.properties.isUseless(nonterminal))
+                writeRule(nonterminal);
 
-    foreach (nonterminal; grammar.nonterminals)
-        if (parserModel.ruleOf(nonterminal) !is null && !parserModel.properties.isPredicate(nonterminal)
-            && !parserModel.properties.isUseless(nonterminal))
-            emitter.writeRule(nonterminal);
     includeFix(fix, output, '$', fixName);
+
     return [fileName];
 }
 
 private struct Emitter
 {
     File output;
+
     ParserModel parserModel;
+
     Recovery recovery;
 
     void writeRule(Nonterminal nonterminal)
     {
         auto rule = parserModel.ruleOf(nonterminal);
 
-        output.writefln!"SyntaxTreeNode parse%s() {"(nonterminal.index);
+        output.writeln(format!"SyntaxTreeNode parse%s() {"(nonterminal.index));
         if (parserModel.isRepetition(nonterminal))
-            output.writeln("    RepetitionFrame[] frames;");
+            output.writeln("RepetitionFrame[] frames;".indent!4);
+
         if (!parserModel.isOption(nonterminal) && !parserModel.isRepetition(nonterminal)
             && rule.alternatives.length == 1)
         {
-            writeAlternative(nonterminal, 0);
+            writeAlternative!4(nonterminal, 0);
             output.writeln("}");
             return;
         }
+
         writeDecisions(nonterminal);
         if (parserModel.isRepetition(nonterminal))
         {
-            output.writefln!"    auto result = ruleNode(%s, null, S.Pos);"(rule.alternatives.length + 1);
-            output.writeln("    foreach_reverse (frame; frames) {");
-            output.writeln("        result = ruleNode(frame.alternative, frame.children ~ result, frame.position);");
-            output.writeln("    }\n    return result;");
+            output.writeln(format!(`
+                auto result = ruleNode(%s, null, S.Pos);
+                foreach_reverse (frame; frames) {
+                    result = ruleNode(frame.alternative, frame.children ~ result, frame.position);
+                }
+                return result;
+                `.outdent.strip)(rule.alternatives.length + 1).indent!4);
         }
         else
-            output.writeln("    assert(0);");
+            output.writeln("assert(0);".indent!4);
         output.writeln("}");
     }
 
@@ -85,111 +96,132 @@ private struct Emitter
         auto rule = parserModel.ruleOf(nonterminal);
         const exitSet = parserModel.exitSet(nonterminal);
 
-        output.writeln("    iterations: while (true) {");
+        output.writeln("iterations: while (true) {".indent!4);
         if (parserModel.isOption(nonterminal) && !exitSet.bitsSet.empty)
-            output.writefln!"    if ([%(%s, %)].canFind(token)) return ruleNode(%s, null, S.Pos);"(
-                exitSet.bitsSet, rule.alternatives.length + 1);
-        output.writeln("    switch (token) {");
+            output.writeln(format!"if ([%(%s, %)].canFind(token)) return ruleNode(%s, null, S.Pos);"(
+                    exitSet.bitsSet, rule.alternatives.length + 1).indent!8);
+        output.writeln("switch (token) {".indent!8);
         foreach (alternativeIndex, alternative; rule.alternatives)
         {
             const directorSet = parserModel.directorSet(alternative);
 
             if (directorSet.bitsSet.empty)
                 continue;
-            output.writefln!"    case %(%s, %): {"(directorSet.bitsSet);
-            writeAlternative(nonterminal, alternativeIndex);
-            output.writeln("    }");
+            output.writeln(format!"case %(%s, %): {"(directorSet.bitsSet).indent!8);
+            writeAlternative!12(nonterminal, alternativeIndex);
+            output.writeln("}".indent!8);
         }
         if (parserModel.isRepetition(nonterminal) && !exitSet.bitsSet.empty)
-            output.writefln!"    case %(%s, %): break iterations;"(exitSet.bitsSet);
+            output.writeln(format!"case %(%s, %): break iterations;"(exitSet.bitsSet).indent!8);
         writeRecovery(nonterminal);
-        output.writeln("    }\n    }");
+        output.writeln("}".indent!8);
+        output.writeln("}".indent!4);
     }
 
     void writeRecovery(Nonterminal nonterminal)
     {
         auto rule = parserModel.ruleOf(nonterminal);
+        string repair = "assert(0);";
 
-        output.writeln("    default: {\n        if (repairMode) {");
         if (parserModel.isRepetition(nonterminal))
-            output.writeln("            break iterations;");
+            repair = "break iterations;";
         else if (parserModel.isOption(nonterminal))
-            output.writefln!"            return ruleNode(%s, null, S.Pos);"(
-                rule.alternatives.length + 1);
+            repair = format!"return ruleNode(%s, null, S.Pos);"(rule.alternatives.length + 1);
         else
         {
             auto alternative = recovery.defaultAlternative(nonterminal);
             const directorSet = parserModel.directorSet(alternative);
 
             if (!directorSet.bitsSet.empty)
-                output.writefln!"            goto case %s;"(directorSet.bitsSet.front);
-            else
-                output.writeln("            assert(0);");
+                repair = format!"goto case %s;"(directorSet.bitsSet.front);
         }
-        output.writeln("        }");
-        output.writefln!"        recover([%(%s, %)], [%(%s, %)]);"(recovery.expected(nonterminal).bitsSet,
-            recovery.synchronization(nonterminal).bitsSet);
-        output.writeln("        continue iterations;\n    }");
+        output.writeln(format!(`
+            default: {
+                if (repairMode) {
+                    %s
+                }
+                recover([%(%s, %)], [%(%s, %)]);
+                continue iterations;
+            }
+            `.outdent.strip)(repair,
+                recovery.expectedSet(nonterminal).bitsSet,
+                recovery.synchronizationSet(nonterminal).bitsSet).indent!8);
     }
 
-    void writeAlternative(Nonterminal nonterminal, size_t alternativeIndex)
+    void writeAlternative(size_t indentation)(Nonterminal nonterminal, size_t alternativeIndex)
     {
         auto rule = parserModel.ruleOf(nonterminal);
 
-        output.writeln("        const position = S.Pos;\n        SyntaxTreeNode[] children;");
+        output.writeln(`
+            const position = S.Pos;
+            SyntaxTreeNode[] children = null;
+            `.outdent.strip.indent!indentation);
+
         foreach (node; rule.alternatives[alternativeIndex].rhs)
-            writeOccurrence(nonterminal, node);
+            writeNode!indentation(nonterminal, node);
+
         if (parserModel.isRepetition(nonterminal))
         {
-            output.writeln("        if (S.Pos == position) break iterations;");
-            output.writefln!"        frames ~= RepetitionFrame(%s, children, position);"(alternativeIndex + 1);
-            output.writeln("        continue iterations;");
+            output.writeln(format!(`
+                if (S.Pos == position) break iterations;
+                frames ~= RepetitionFrame(%s, children, position);
+                continue iterations;
+                `.outdent.strip)(alternativeIndex + 1).indent!indentation);
         }
         else
-            output.writefln!"        return ruleNode(%s, children, position);"(alternativeIndex + 1);
+            output.writeln(format!"return ruleNode(%s, children, position);"(alternativeIndex + 1).indent!indentation);
     }
 
-    void writeOccurrence(Nonterminal lhs, Node node)
+    void writeNode(size_t indentation)(Nonterminal lhs, Node node)
     {
         auto symbol = parserModel.symbolOf(node);
-        const synchronization = recovery.synchronization(node);
 
         if (auto terminal = cast(Terminal) symbol)
-            output.writefln!"        consume(%s, [%(%s, %)]);"(terminal.index + firstUserToken,
-                synchronization.bitsSet);
+            output.writeln(format!"consume(%s, [%(%s, %)]);"(terminal.index + firstUserToken,
+                    recovery.synchronizationSet(node).bitsSet).indent!indentation);
         else if (!parserModel.properties.isPredicate(symbol))
         {
             auto nonterminal = cast(Nonterminal) symbol;
 
             assert(nonterminal !is null);
+
             if (parserModel.ruleOf(nonterminal) !is null && !parserModel.properties.isUseless(nonterminal))
-                writeCall(lhs, nonterminal, synchronization);
+                writeCall!indentation(lhs, nonterminal, node);
             else
             {
                 import log : warn;
 
-                warn!"generated compiler contains corrupt code for non-productive nonterminals";
-                output.writeln(`        throw new Exception("runtime error: call of nonproductive nonterminal!");`);
+                warn!"generated compiler contains corrupt code for unproductive nonterminals";
+                output.writeln(`
+                    throw new Exception("runtime error: call of unproductive nonterminal!");
+                    `.outdent.strip.indent!indentation);
             }
         }
     }
 
-    void writeCall(Nonterminal lhs, Nonterminal nonterminal, const BitArray synchronization)
+    void writeCall(size_t indentation)(Nonterminal lhs, Nonterminal nonterminal, Node node)
     {
         const boundary = parserModel.lexicalProperties.crossesLexicalBoundary(lhs, nonterminal);
         const named = !recovery.isAnonymous(nonterminal);
 
         if (named)
-            output.writefln!"        recoveryStack ~= cast(const(int)[]) [%(%s, %)];"(synchronization.bitsSet);
+        {
+            const synchronization = recovery.synchronizationSet(node);
+
+            output.writeln(format!"recoveryStack ~= cast(const(int)[]) [%(%s, %)];"(
+                    synchronization.bitsSet).indent!indentation);
+        }
         if (boundary)
-            output.writeln("        S.Get = &S.Get3;");
-        output.writefln!"        children ~= parse%s();"(nonterminal.index);
+            output.writeln("S.Get = &S.Get3;".indent!indentation);
+        output.writeln(format!"children ~= parse%s;"(nonterminal.index).indent!indentation);
         if (boundary)
         {
-            output.writeln("        if (token == S.whitespace) advance();");
-            output.writeln("        S.Get = &S.Get2;");
+            output.writeln(`
+                if (token == S.whitespace) advance;
+                S.Get = &S.Get2;
+                `.outdent.strip.indent!indentation);
         }
         if (named)
-            output.writeln("        recoveryStack.length--;");
+            output.writeln("recoveryStack.length--;".indent!indentation);
     }
 }

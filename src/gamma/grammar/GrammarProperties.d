@@ -16,8 +16,10 @@ import std.range;
 
 version (unittest) import gamma.grammar.TestGrammarBuilder : symbol, TestGrammarBuilder;
 
-// Requires a (converted) grammar without EBNF expressions. Nonterminals without
-// rules are unproductive and non-nullable, but can still be reachable.
+/**
+ * Requires a (converted) grammar without EBNF expressions.
+ * Nonterminals without rules are unproductive, are not nullable, and may be reachable.
+ */
 public class GrammarProperties
 {
     /**

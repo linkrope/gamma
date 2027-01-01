@@ -8,16 +8,23 @@ import gamma.grammar.Terminal : Terminal;
 import gamma.lexgen.Token : endToken, separatorToken;
 import gamma.parsgen.ell1.ParserModel : ParserModel;
 import std.bitmanip : BitArray;
-import std.range : empty;
+import std.range : back, empty, popBack;
 
-/** Computes synchronization sets and terminating default alternatives. */
+/**
+ * Computes synchronization sets (tokens that stop skipping), expected sets (tokens reported in diagnostics),
+ * and terminating default alternatives (used when no alternative matches) for error recovery.
+ */
 public final class Recovery
 {
     private ParserModel parserModel;
-    private BitArray[Node] recoveryByOccurrence;
-    private BitArray[Nonterminal] recoveryByNonterminal;
-    private BitArray[Nonterminal] expectedByNonterminal;
-    private Alternative[Nonterminal] defaultByNonterminal;
+
+    private BitArray[Node] synchronizationSetByNode = null;
+
+    private BitArray[Nonterminal] synchronizationSetByNonterminal = null;
+
+    private BitArray[Nonterminal] expectedSetByNonterminal = null;
+
+    private Alternative[Nonterminal] defaultByNonterminal = null;
 
     package this(ParserModel parserModel)
     {
@@ -26,15 +33,213 @@ public final class Recovery
         auto grammar = this.parserModel.grammar;
 
         foreach (nonterminal; grammar.nonterminals)
-            if (!isAnonymous(nonterminal) && parserModel.ruleOf(nonterminal) !is null
-                && !parserModel.properties.isPredicate(nonterminal) && !parserModel.properties.isUseless(nonterminal))
+            if (!isAnonymous(nonterminal)
+                && parserModel.ruleOf(nonterminal) !is null
+                && !parserModel.properties.isPredicate(nonterminal)
+                && !parserModel.properties.isUseless(nonterminal))
             {
-                auto local = parserModel.emptyTokenSet;
+                auto recoverySeed = parserModel.emptyTokenSet;
 
-                local[endToken] = nonterminal == grammar.startSymbol;
-                computeSets(nonterminal, local);
+                recoverySeed[endToken] = nonterminal == grammar.startSymbol;
+                computeSets(nonterminal, recoverySeed);
             }
         computeDefaults(grammar);
+    }
+
+    private BitArray computeSets(Nonterminal nonterminal, const BitArray recoverySeed)
+    {
+        const firstSet = this.parserModel.firstSet(nonterminal);
+        const isOption = this.parserModel.isOption(nonterminal);
+        const isRepetition = this.parserModel.isRepetition(nonterminal);
+        const continuation = isRepetition ? firstSet : this.parserModel.emptyTokenSet;
+
+        foreach (alternative; this.parserModel.ruleOf(nonterminal).alternatives)
+            computeAlternativeSets(nonterminal, alternative.rhs, recoverySeed, continuation);
+
+        auto synchronizationSet = recoverySeed | firstSet;
+
+        this.synchronizationSetByNonterminal[nonterminal] = synchronizationSet.dup;
+        this.expectedSetByNonterminal[nonterminal] = (isAnonymous(nonterminal) && (isOption || isRepetition))
+            ? firstSet | this.parserModel.initialFollowSet(nonterminal) : firstSet.dup;
+        return synchronizationSet;
+    }
+
+    private void computeAlternativeSets(Nonterminal nonterminal, Node[] nodes,
+        const BitArray recoverySeed, const BitArray continuation)
+    {
+        auto tokens = recoverySeed | continuation;
+
+        foreach_reverse (node; nodes)
+        {
+            auto symbol = this.parserModel.symbolOf(node);
+
+            if (auto terminal = cast(Terminal) symbol)
+            {
+                tokens |= this.parserModel.firstSet(terminal);
+                this.synchronizationSetByNode[node] = tokens.dup;
+            }
+            else if (auto child = cast(Nonterminal) symbol)
+            {
+                if (this.parserModel.ruleOf(child) is null
+                    || this.parserModel.properties.isPredicate(child)
+                    || this.parserModel.properties.isUseless(child))
+                    continue;
+
+                if (isAnonymous(child))
+                {
+                    tokens = computeSets(child, tokens);
+                    continue;
+                }
+
+                if (this.parserModel.lexicalProperties.crossesLexicalBoundary(nonterminal, child))
+                    tokens[separatorToken] = true;
+                this.synchronizationSetByNode[node] = tokens.dup;
+                tokens |= this.parserModel.firstSet(child);
+            }
+            else
+                assert(false, "Unexpected symbol type");
+        }
+    }
+
+    private void computeDefaults(Grammar grammar)
+    {
+        import std.algorithm : any;
+
+        auto selection = DefaultAlternativeSelection();
+
+        foreach (nonterminal; grammar.nonterminals)
+        {
+            if (!requiresDefault(nonterminal))
+                continue;
+
+            foreach (priority, alternative; this.parserModel.ruleOf(nonterminal).alternatives)
+                if (!alternative.rhs
+                    .any!(node => !this.parserModel.properties.isProductive(this.parserModel.symbolOf(node))))
+                    selection.addCandidate(nonterminal, alternative, priority, dependenciesOf(alternative));
+        }
+        this.defaultByNonterminal = selection.selectDefaults;
+    }
+
+    private Nonterminal[] dependenciesOf(Alternative alternative)
+    {
+        Nonterminal[] dependencies = null;
+
+        foreach (node; alternative.rhs)
+            if (auto nonterminal = cast(Nonterminal) this.parserModel.symbolOf(node))
+                if (requiresDefault(nonterminal))
+                    dependencies ~= nonterminal;
+
+        return dependencies;
+    }
+
+    private bool requiresDefault(Nonterminal nonterminal)
+    {
+        return this.parserModel.ruleOf(nonterminal) !is null
+            && !this.parserModel.properties.isPredicate(nonterminal)
+            && !this.parserModel.properties.isUseless(nonterminal)
+            && !this.parserModel.isOption(nonterminal)
+            && !this.parserModel.isRepetition(nonterminal);
+    }
+
+    /**
+     * Tracks candidate alternatives and their dependencies during default selection.
+     * Each dependency maps to the candidate indices that wait for its default.
+     * A slot is a position in the ready list.
+     * It holds the index into candidates of the best ready alternative for one nonterminal.
+     * The slot-by-nonterminal map locates that slot so a better candidate can replace its entry
+     * and a removal can update the slot of the entry moved from the end of the list.
+     */
+    private struct DefaultAlternativeSelection
+    {
+        private Candidate[] candidates;
+
+        private size_t[][Nonterminal] dependents;
+
+        private size_t[] ready;
+
+        private size_t[Nonterminal] slotByNonterminal;
+
+        private Alternative[Nonterminal] defaultByNonterminal;
+
+        Alternative[Nonterminal] selectDefaults()
+        {
+            while (!this.ready.empty)
+            {
+                const slot = preferredSlot;
+                auto selected = this.candidates[this.ready[slot]];
+                const last = this.ready.back;
+
+                this.ready[slot] = last;
+                this.slotByNonterminal[this.candidates[last].nonterminal] = slot;
+                this.ready.popBack;
+                this.slotByNonterminal.remove(selected.nonterminal);
+                this.defaultByNonterminal[selected.nonterminal] = selected.alternative;
+                foreach_reverse (dependent; this.dependents.get(selected.nonterminal, null))
+                    if (--this.candidates[dependent].remainingDependencies == 0)
+                        markReady(dependent);
+            }
+            return this.defaultByNonterminal;
+        }
+
+        void addCandidate(Nonterminal nonterminal, Alternative alternative,
+            size_t priority, Nonterminal[] dependencies)
+        {
+            const candidateIndex = this.candidates.length;
+
+            this.candidates ~= Candidate(nonterminal, alternative, priority, dependencies.length);
+            foreach (dependency; dependencies)
+                this.dependents[dependency] ~= candidateIndex;
+            if (dependencies.empty)
+                markReady(candidateIndex);
+        }
+
+        private void markReady(size_t candidateIndex)
+        {
+            auto candidate = this.candidates[candidateIndex];
+
+            if (candidate.nonterminal in this.defaultByNonterminal)
+                return;
+            if (auto slot = candidate.nonterminal in this.slotByNonterminal)
+            {
+                if (candidate.priority < this.candidates[this.ready[*slot]].priority)
+                    this.ready[*slot] = candidateIndex;
+            }
+            else
+            {
+                this.slotByNonterminal[candidate.nonterminal] = this.ready.length;
+                this.ready ~= candidateIndex;
+            }
+        }
+
+        private size_t preferredSlot() const
+        {
+            size_t selectedSlot = 0;
+            size_t priority = size_t.max;
+
+            foreach_reverse (slot, candidateIndex; this.ready)
+                if (this.candidates[candidateIndex].priority < priority)
+                {
+                    priority = this.candidates[candidateIndex].priority;
+                    selectedSlot = slot;
+                }
+            return selectedSlot;
+        }
+    }
+
+    /**
+     * Tracks an alternative that can serve as the default for its LHS nonterminal.
+     * Its zero-based position in the rule determines its priority, with earlier alternatives preferred.
+     * It becomes ready when every RHS reference that requires a default has one.
+     */
+    private struct Candidate
+    {
+        Nonterminal nonterminal;
+
+        Alternative alternative;
+
+        size_t priority;
+
+        size_t remainingDependencies;
     }
 
     public bool isAnonymous(Nonterminal nonterminal) const
@@ -42,174 +247,23 @@ public final class Recovery
         return this.parserModel.isAnonymous(nonterminal);
     }
 
-    public const(BitArray) synchronization(Node occurrence) const
+    public const(BitArray) synchronizationSet(Node node) const
     {
-        return this.recoveryByOccurrence.get(occurrence, this.parserModel.emptyTokenSet);
+        return this.synchronizationSetByNode.get(node, this.parserModel.emptyTokenSet);
     }
 
-    public const(BitArray) synchronization(Nonterminal nonterminal) const
+    public const(BitArray) synchronizationSet(Nonterminal nonterminal) const
     {
-        return this.recoveryByNonterminal.get(nonterminal, this.parserModel.emptyTokenSet);
+        return this.synchronizationSetByNonterminal.get(nonterminal, this.parserModel.emptyTokenSet);
     }
 
-    public const(BitArray) expected(Nonterminal nonterminal) const
+    public const(BitArray) expectedSet(Nonterminal nonterminal) const
     {
-        return this.expectedByNonterminal.get(nonterminal, this.parserModel.emptyTokenSet);
+        return this.expectedSetByNonterminal.get(nonterminal, this.parserModel.emptyTokenSet);
     }
 
     public const(Alternative) defaultAlternative(Nonterminal nonterminal) const
     {
         return this.defaultByNonterminal.get(nonterminal, null);
     }
-
-    private BitArray computeSets(Nonterminal nonterminal, const BitArray local)
-    {
-        const firstSet = this.parserModel.firstSet(nonterminal);
-        const isRepetition = this.parserModel.isRepetition(nonterminal);
-        const continuation = isRepetition ? firstSet : this.parserModel.emptyTokenSet;
-
-        foreach (alternative; this.parserModel.ruleOf(nonterminal).alternatives)
-            computeAlternativeSets(nonterminal, alternative.rhs, local, continuation);
-
-        auto synchronization = local | firstSet;
-
-        this.recoveryByNonterminal[nonterminal] = synchronization.dup;
-        this.expectedByNonterminal[nonterminal] = isAnonymous(nonterminal)
-            && (this.parserModel.isOption(nonterminal) || isRepetition)
-            ? firstSet | this.parserModel.initialFollowSet(nonterminal) : firstSet.dup;
-        return synchronization;
-    }
-
-    private void computeAlternativeSets(Nonterminal nonterminal, Node[] occurrences, const BitArray local,
-        const BitArray continuation)
-    {
-        auto tokens = local | continuation;
-
-        foreach_reverse (occurrence; occurrences)
-        {
-            auto symbol = this.parserModel.symbolOf(occurrence);
-            auto child = cast(Nonterminal) symbol;
-
-            if (child !is null && (this.parserModel.ruleOf(child) is null
-                    || this.parserModel.properties.isPredicate(child) || this.parserModel.properties.isUseless(child)))
-                continue;
-
-            const firstSet = this.parserModel.firstSet(symbol);
-
-            if (cast(Terminal) symbol)
-                tokens |= firstSet;
-            else if (isAnonymous(child))
-                tokens = computeSets(child, tokens);
-            else if (this.parserModel.lexicalProperties.crossesLexicalBoundary(nonterminal, symbol))
-                tokens[separatorToken] = true;
-            this.recoveryByOccurrence[occurrence] = tokens.dup;
-            tokens |= firstSet;
-        }
-    }
-
-    private struct Candidate
-    {
-        Nonterminal nonterminal;
-        Alternative alternative;
-        size_t priority;
-        size_t remainingDependencies;
-    }
-
-    private struct DefaultCandidates
-    {
-        Candidate[] candidates;
-        size_t[][Nonterminal] dependents;
-        size_t[] ready;
-        size_t[Nonterminal] slotByNonterminal;
-    }
-
-    private void computeDefaults(Grammar grammar)
-    {
-        DefaultCandidates work = DefaultCandidates();
-
-        foreach (nonterminal; grammar.nonterminals)
-            if (requiresDefault(nonterminal))
-                registerCandidates(nonterminal, work);
-        while (!work.ready.empty)
-        {
-            const slot = preferredSlot(work.ready, work.candidates);
-            auto selected = work.candidates[work.ready[slot]];
-            const last = work.ready[$ - 1];
-
-            work.ready[slot] = last;
-            work.slotByNonterminal[work.candidates[last].nonterminal] = slot;
-            work.ready.length--;
-            work.slotByNonterminal.remove(selected.nonterminal);
-            this.defaultByNonterminal[selected.nonterminal] = selected.alternative;
-            foreach_reverse (dependent; work.dependents.get(selected.nonterminal, null))
-                if (--work.candidates[dependent].remainingDependencies == 0)
-                    markReady(dependent, work);
-        }
-    }
-
-    private void registerCandidates(Nonterminal nonterminal, ref DefaultCandidates work)
-    {
-        foreach (priority, alternative; this.parserModel.ruleOf(nonterminal).alternatives)
-        {
-            auto dependencies = dependenciesOf(alternative);
-            const candidateIndex = work.candidates.length;
-
-            work.candidates ~= Candidate(nonterminal, alternative, priority, dependencies.length);
-            foreach (dependency; dependencies)
-                work.dependents[dependency] ~= candidateIndex;
-            if (dependencies.empty)
-                markReady(candidateIndex, work);
-        }
-    }
-
-    private void markReady(size_t candidateIndex, ref DefaultCandidates work)
-    {
-        auto candidate = work.candidates[candidateIndex];
-
-        if (candidate.nonterminal in this.defaultByNonterminal)
-            return;
-        if (auto slot = candidate.nonterminal in work.slotByNonterminal)
-        {
-            if (candidate.priority < work.candidates[work.ready[*slot]].priority)
-                work.ready[*slot] = candidateIndex;
-        }
-        else
-        {
-            work.slotByNonterminal[candidate.nonterminal] = work.ready.length;
-            work.ready ~= candidateIndex;
-        }
-    }
-
-    private size_t preferredSlot(const size_t[] ready, const Candidate[] candidates)
-    {
-        size_t selectedSlot = 0;
-        size_t priority = size_t.max;
-
-        foreach_reverse (slot, candidateIndex; ready)
-            if (candidates[candidateIndex].priority < priority)
-            {
-                priority = candidates[candidateIndex].priority;
-                selectedSlot = slot;
-            }
-        return selectedSlot;
-    }
-
-    private Nonterminal[] dependenciesOf(Alternative alternative)
-    {
-        Nonterminal[] dependencies = null;
-
-        foreach (occurrence; alternative.rhs)
-            if (auto nonterminal = cast(Nonterminal) this.parserModel.symbolOf(occurrence))
-                if (requiresDefault(nonterminal))
-                    dependencies ~= nonterminal;
-        return dependencies;
-    }
-
-    private bool requiresDefault(Nonterminal nonterminal)
-    {
-        return this.parserModel.ruleOf(nonterminal) !is null && !this.parserModel.properties.isPredicate(nonterminal)
-            && !this.parserModel.properties.isUseless(nonterminal)
-            && !this.parserModel.isOption(nonterminal) && !this.parserModel.isRepetition(nonterminal);
-    }
-
 }

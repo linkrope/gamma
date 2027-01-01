@@ -1,11 +1,11 @@
 module gamma.parsgen.ell1.ParserModel_test;
 
-import gamma.grammar.Grammar : Grammar;
 import gamma.grammar.hyper.EBNFConverter : convert;
 import gamma.grammar.hyper.TestHyperGrammarBuilder : TestHyperGrammarBuilder;
 import gamma.grammar.TestGrammarBuilder : symbol;
-import gamma.lexgen.Token : endToken, firstUserToken, separatorToken;
+import gamma.lexgen.Token : endToken, separatorToken;
 import gamma.parsgen.ell1.ParserModel : generateParser, ParserModel;
+import gamma.parsgen.ell1.TestTokens : terminalForToken;
 import log : logger;
 import std.algorithm : canFind, equal;
 import std.range : empty, front;
@@ -759,7 +759,7 @@ unittest
     assert(parserModel.exitSet(abandoned).bitsSet.empty);
 }
 
-@("not productive nonterminal retains lookahead but is useless")
+@("unproductive nonterminal retains lookahead but is useless")
 unittest
 {
     // S: 'a' | Dead.
@@ -786,12 +786,4 @@ unittest
     assert(!parserModel.properties.isUseless(grammar.startSymbol));
     assert(parserModel.properties.isUseless(grammar.nonterminals[1]));
     assert(parserModel.directorSet(grammar.rules.front.alternatives[1]).bitsSet.equal([4, 5]));
-}
-
-/**
- * Returns the grammar terminal corresponding to a user token number.
- */
-private auto terminalForToken(Grammar grammar, size_t tokenNumber)
-{
-    return grammar.terminal(tokenNumber - firstUserToken);
 }

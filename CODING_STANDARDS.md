@@ -26,13 +26,15 @@ Apply these rules to new and substantially changed code in `src/gamma/`, `unitte
 - Use [`Set!Key`](src/set.d) for collections that track only key membership.
 - Make query methods `const`; bind locals as `const` after their initial assignment. Use `immutable` when transitive immutability is part of the value's contract.
 - At an ownership boundary, copy input arrays with `.dup`. Keep owned mutable arrays private: expose a duplicate or a read-only range, never the backing array.
+- Prefer values, slices, or ranges to raw pointers. Reserve pointers for low-level operations and APIs that require them.
+- Prefer value parameters and return updated values to the caller. Reserve `ref` parameters for cases that require access to the caller's variable or need to avoid a costly copy.
 - Prefer input ranges (`empty`, `front`, `popFront`) for sequential access, including lexer APIs.
 - Use UFCS for transformations and range pipelines when it reads left-to-right; use member calls for an object's primary protocol.
 - Use `with (object)` when several consecutive operations act on the same object; for example, use `with (fixture)` to set up a test fixture.
 - Omit empty parentheses on function and method calls when D permits it.
 - Prefer `format!"...%s..."(value)` to concatenating string literals and values with `~`.
 - Use standard-library character classification functions instead of comparisons against character ranges.
-- Prefer `.front` to `[0]` when accessing the first element of a range.
+- Prefer `.front` to `[0]` when accessing the first element of a range. Keep `[0]` when nearby code uses other indices, such as `[1]`, to access the same range or a corresponding range.
 - Prefer `.empty` to `.length == 0` or `.length != 0` when checking whether a range has elements.
 - Import each name at the narrowest scope that needs it. If only one function uses a name, put the selective import (`import module : name;`) inside that function. If several functions use the name, import it once at module scope.
 - Model alternatives with polymorphism, templates, interfaces, or `std.sumtype` before reaching for `cast`. A remaining cast must immediately establish its invariant: bind and validate the outer node before casting its payload.

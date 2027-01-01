@@ -40,26 +40,29 @@ unittest
     }
 }
 
-@("ELL(1) reports a runtime error on a call to a nonproductive rule")
+@("Single-Sweep ELL(1) recovery skips alternatives that require an unproductive nonterminal")
 unittest
 {
-    import std.string : outdent;
+    import std.string : outdent, strip;
 
     with (sandbox)
     {
-        const name = buildPath(directory, "nonproductive.eag");
+        const name = buildPath(directory, "unproductive.eag");
         const eag = `
             S = .
 
             S <+ : S>: A | 'b'.
             A: 'a' A.
-            `.outdent;
+            `.outdent.strip;
 
         write(name, eag);
+        write(buildPath(directory, "empty"), "");
         run!"%s --sweep --output-directory %s %s"(gamma, directory, name)
             .shouldPassWith("warn: A is unproductive", "grammar is single sweep");
+        run!"cd %s && %s -v empty"(directory, dotSlash("S"))
+            .shouldFailWith("symbol inserted: b", "errors detected: 1");
         run!"cd %s && echo a | %s"(directory, dotSlash("S"))
-            .shouldFailWith("runtime error: call of nonproductive nonterminal!");
+            .shouldFailWith("runtime error: call of unproductive nonterminal!");
     }
 }
 
