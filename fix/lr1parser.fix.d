@@ -1,9 +1,9 @@
-module $;
+module Parser;
 
-import $ : Lexer;
-import $;
-import Eval = $;
-import $ : SyntaxTreeWriter;
+import Lexer : Lexer;
+import LRTables;
+import Eval = Evaluator;
+import SyntaxTreeWriter : SyntaxTreeWriter;
 import gamma.runtime.lr.LR1Parser : LR1Parser;
 import gamma.runtime.lr.LR1Lexer : Token;
 import gamma.runtime.lr.SyntaxTreeLexer : SyntaxTreeLexer;

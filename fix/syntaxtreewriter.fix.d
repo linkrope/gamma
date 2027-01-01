@@ -1,4 +1,4 @@
-module $;
+module SyntaxTreeWriter;
 
 import gamma.runtime.SyntaxTree : root, tree;
 import std.array : Appender, appender;

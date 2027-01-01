@@ -6,7 +6,6 @@ import gamma.grammar.hyper.Group;
 import gamma.grammar.hyper.HyperLhsNode;
 import gamma.grammar.hyper.HyperSymbolNode;
 import gamma.grammar.hyper.HyperVisitor;
-import gamma.grammar.hyper.Operator;
 import gamma.grammar.hyper.Option;
 import gamma.grammar.hyper.Repetition;
 import gamma.grammar.hyper.RepetitionAlternative;
@@ -80,6 +79,8 @@ private class EBNFConverter : HyperVisitor
 
     void visit(Rule rule)
     {
+        import gamma.grammar.hyper.Operator : directNamedOperator;
+
         if (auto operator = rule.directNamedOperator)
         {
             auto innerNonterminal = operator.rule.lhs.nonterminal;
@@ -184,6 +185,8 @@ private class EBNFConverter : HyperVisitor
 
 private bool isInlinedOperator(Alternative alternative)
 {
+    import gamma.grammar.hyper.Operator : Operator;
+
     if (alternative.rhs.length != 1)
         return false;
 

@@ -5,14 +5,17 @@
  * Each rule takes a left side and an optional right side for one alternative.
  * Omit the right side for an empty alternative. The first rule supplies the start symbol.
  * In rule text, nonterminal names contain Unicode letters and start with an uppercase letter.
- * Anonymous nonterminals use _ followed by Unicode numeric characters.
+ * Nonterminals may also use _ followed by Unicode numeric characters.
  * Other names starting with a Unicode letter are terminals and are stored in single quotes.
  * Declare additional nonterminals with nonterminal and starred nonterminals with starred.
  * Both take exact symbol names.
  * Nonterminals may have no rules.
  * Duplicate alternatives are retained, and whitespace is allowed between tokens.
  *
- * Use TestHyperGrammarBuilder for affixes.
+ * TestHyperGrammarBuilder supports EBNF operators and affixes.
+ * Declare a group, option, or repetition by the name of its body rule.
+ * An operator declared on an underscore-prefixed name is embedded at each reference.
+ * The grammar factory returns the original EBNF rules.
  * Declare each parameterized nonterminal once with signature, using + for output and - for input domains.
  * Omit brackets for zero parameters.
  * Variables are domain names with optional numeric suffixes and ! for inequality.
@@ -32,7 +35,7 @@
  * }
  * ---
  *
- * The hyper-grammar builder also provides hyperGrammar and metaGrammar factories.
+ * The hyperGrammar and metaGrammar factories validate affix flow.
  * Contracts and assertions report invalid construction.
  * For lowering comparisons, use GrammarDiff's diff
  * with the real lowered grammar and an independent expected fixture;
@@ -55,27 +58,37 @@ struct TestGrammarBuilder
     mixin TestGrammarVocabulary;
 
     public Grammar grammar()
-    in (!this.rules.empty, "no rules were supplied")
     {
-        import std.range : front;
+        return buildTestGrammar(this.rules, this.nonterminalNames, this.starredNonterminalNames);
+    }
+}
 
-        GrammarBuilder builder;
-        auto start = builder.addRule(this.rules.front);
+private Grammar buildTestGrammar(RuleText[] rules, string[] nonterminalNames, string[] starredNonterminalNames)
+in (!rules.empty, "no rules were supplied")
+{
+    import std.range : front;
 
-        foreach (text; this.rules[1 .. $])
-            builder.addRule(text);
-        foreach (name; this.nonterminalNames)
-            builder.buildNonterminal(name);
-        foreach (name; this.starredNonterminalNames)
-        {
-            auto nonterminal = builder.nonterminalMap.get(name, null);
+    GrammarBuilder builder;
+    auto start = builder.addRule(rules.front);
 
-            assert(nonterminal !is null, format!"undefined starred nonterminal '%s'"(name));
+    foreach (text; rules[1 .. $])
+        builder.addRule(text);
+    foreach (name; nonterminalNames)
+        builder.buildNonterminal(name);
+    builder.starNonterminals(starredNonterminalNames);
 
-            builder.star(nonterminal);
-        }
+    return builder.buildGrammar(start);
+}
 
-        return builder.buildGrammar(start);
+package(gamma.grammar) void starNonterminals(ref GrammarBuilder builder, string[] names)
+{
+    foreach (name; names)
+    {
+        auto nonterminal = builder.nonterminalMap.get(name, null);
+
+        assert(nonterminal !is null, format!"undefined starred nonterminal '%s'"(name));
+
+        builder.star(nonterminal);
     }
 }
 

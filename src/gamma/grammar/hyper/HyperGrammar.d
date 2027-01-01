@@ -66,6 +66,8 @@ class HyperGrammar
         this.grammar_ = grammar;
         this.terms_ = terms;
         this.signatures = signatures;
+        if (grammar.isPlain)
+            this.plainHyperGrammar_ = this;
     }
 
     public Grammar grammar()
@@ -80,8 +82,6 @@ class HyperGrammar
     {
         import gamma.grammar.hyper.EBNFConverter : convert;
 
-        if (this.grammar_.isPlain)
-            return this;
         if (this.plainHyperGrammar_ is null)
             this.plainHyperGrammar_ = new HyperGrammar(this.grammar_.convert, this.terms_, this.signatures);
 

@@ -4,15 +4,15 @@ import core.time : MonoTime;
 import epsilon.eag;
 import EmitGen = epsilon.emitgen;
 import epsilon.settings;
-import Shift = epsilon.shift;
 import EvalGen = epsilon.slaggen;
 import io : Input, Position, read;
 import log;
 import runtime;
 import std.bitmanip : BitArray;
 import std.conv : to;
+import std.exception : enforce;
 import std.format;
-import std.typecons;
+import std.typecons : Yes;
 
 private const nil = 0;
 private const endTok = 0;
@@ -94,42 +94,25 @@ public bool Test(Settings settings)
 
 public string Generate(Settings settings)
 {
+    info!"ELL(1) testing %s"(eag.BaseName);
+
+    Init(settings);
+    scope (exit)
+        Finit;
+
+    enforce(GrammarOk, "invalid grammar for ELL(1) generation");
+
+    ComputeDir;
+
+    enforce(!Error, "ELL(1) director set computation failed");
+
+    if (!Warning)
+        info!"%s grammar is ELL(1)"(eag.BaseName);
     info!"ELL(1) writing %s"(eag.BaseName);
-
-    Init(settings);
-    scope (exit)
-        Finit;
-
-    if (!GrammarOk)
-        assert(0, "TODO: error handling for parser generator");
-    ComputeDir;
-    if (Error)
-        assert(0, "TODO: error handling for parser generator");
     ComputeDefaultAlts;
     ComputeSets;
 
-    const fileName = GenerateMod(No.parsePass, settings);
-
-    return fileName;
-}
-
-public string GenerateParser(Settings settings)
-{
-    info!"ELL(1) writing parser of %s"(eag.BaseName);
-
-    Init(settings);
-    scope (exit)
-        Finit;
-
-    if (!GrammarOk)
-        assert(0, "TODO: error handling for parser generator");
-    Shift.Shift;
-    ComputeDir;
-    if (Error)
-        assert(0, "TODO: error handling for parser generator");
-    ComputeDefaultAlts;
-    ComputeSets;
-    return GenerateMod(Yes.parsePass, settings);
+    return GenerateMod(settings);
 }
 
 private void Init(Settings settings)
@@ -889,7 +872,7 @@ private void ComputeSets()
     }
 }
 
-private string GenerateMod(Flag!"parsePass" parsePass, Settings settings)
+private string GenerateMod(Settings settings)
 {
     import std.stdio : File;
 
@@ -919,9 +902,6 @@ private string GenerateMod(Flag!"parsePass" parsePass, Settings settings)
 
                 void CapturePredicatePositions(EAG.Factor next)
                 {
-                    if (parsePass)
-                        return;
-
                     while (next !is null)
                     {
                         auto nont = cast(EAG.Nont) next;
@@ -1030,8 +1010,7 @@ private string GenerateMod(Flag!"parsePass" parsePass, Settings settings)
                         else if (eag.Pred[nont.Sym])
                         {
                             EvalGen.GenSynPred(N, nont.Actual.Params);
-                            if (!parsePass)
-                                output.writeln("PredPos = predPos", F.Ind, ";");
+                            output.writeln("PredPos = predPos", F.Ind, ";");
                             EvalGen.GenPredCall(nont.Sym, nont.Actual.Params);
                             EvalGen.GenAnalPred(N, nont.Actual.Params);
                         }
@@ -1316,8 +1295,6 @@ private string GenerateMod(Flag!"parsePass" parsePass, Settings settings)
 
     void InclFix(char Term)
     {
-        import std.exception : enforce;
-
         char c = Fix.front.to!char;
 
         while (c != Term)
@@ -1333,27 +1310,17 @@ private string GenerateMod(Flag!"parsePass" parsePass, Settings settings)
     }
 
     enum fixName = "ell1gen.fix.d";
-    const fileName = settings.path(eag.BaseName ~ ".d");
+    const fileName = settings.path("Parser.d");
 
     AllToks = BitArray();
     AllToks.length = nToks + 1;
     Fix = Input(fixName, import(fixName));
     output = File(fileName, "w");
-    if (parsePass)
-        EvalGen.InitGen(output, EvalGen.parsePass, settings);
-    else
-        EvalGen.InitGen(output, EvalGen.onePass, settings);
+    EvalGen.InitGen(output, EvalGen.onePass, settings);
     InclFix('$');
-    output.write(eag.BaseName);
+    output.write("Parser");
     InclFix('$');
-    name = eag.BaseName ~ "Lex";
-    output.write(name);
-    if (parsePass)
-    {
-        output.write(", Eval = ");
-        output.write(eag.BaseName);
-        output.write("Eval");
-    }
+    output.write("Lexer");
     InclFix('$');
     output.write(nToks);
     InclFix('$');
@@ -1388,48 +1355,31 @@ private string GenerateMod(Flag!"parsePass" parsePass, Settings settings)
             output.writeln;
         }
     }
-    if (!parsePass)
-        EmitGen.GenEmitProc(output, settings);
-    InclFix('$');
-    if (parsePass)
-        output.write("& Eval.EvalInitSucceeds()");
+    EmitGen.GenEmitProc(output, settings);
     InclFix('$');
     output.write(eag.BaseName);
     InclFix('$');
     output.write("P");
     output.write(eag.StartSym);
     InclFix('$');
-    if (parsePass)
-    {
-        output.writeln("Eval.TraverseSyntaxTree(Heap, PosHeap, ErrorCounter, V1, arityConst - 1, info_, write);");
-        output.writeln("if (info_)");
-        output.writeln("{");
-        output.writeln(`stdout.write("    syntax tree uses twice ");`);
-        output.writeln("stdout.write(NextHeap);");
-        output.writeln("stdout.writeln;");
-        output.write("}");
-    }
-    else
-    {
-        output.writeln("if (ErrorCounter > 0)");
-        output.writeln("{");
-        output.writeln("import core.stdc.stdlib : exit, EXIT_FAILURE;");
-        output.writeln(`info!"errors detected: %s"(ErrorCounter);`);
-        output.writeln("exit(EXIT_FAILURE);");
-        output.writeln("}");
-        output.writeln("else");
-        output.writeln("{");
-        EmitGen.GenEmitCall(output, settings);
-        output.writeln("}");
-        EmitGen.GenShowHeap(output);
-    }
+    output.writeln("if (ErrorCounter > 0)");
+    output.writeln("{");
+    output.writeln("import core.stdc.stdlib : exit, EXIT_FAILURE;");
+    output.writeln(`info!"errors detected: %s"(ErrorCounter);`);
+    output.writeln("exit(EXIT_FAILURE);");
+    output.writeln("}");
+    output.writeln("else");
+    output.writeln("{");
+    EmitGen.GenEmitCall(output, settings);
+    output.writeln("}");
+    EmitGen.GenShowHeap(output);
     InclFix('$');
     output.write(eag.BaseName);
     InclFix('$');
     name = eag.BaseName ~ ".Tab";
     output.write(name);
     InclFix('$');
-    output.write(eag.BaseName);
+    output.write("Parser");
     InclFix('$');
     name = eag.BaseName ~ ".Tab";
     WriteTab(name);
