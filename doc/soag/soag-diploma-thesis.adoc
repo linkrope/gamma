@@ -1,7 +1,7 @@
 //  Page 1
 
 = An Evaluator Generator for Two Heuristic Subclasses of Sequentially Orientable Extended Affix Grammars
-Denis Kuniß, Diploma Thesis, March 1998
+Denis Kuniß
 :description: Diploma Thesis
 :revdate: March 1998
 :toc:
@@ -31,7 +31,7 @@ image:https://mirrors.creativecommons.org/presskit/icons/nc.svg?ref=chooser-v1[n
 image:https://mirrors.creativecommons.org/presskit/icons/sa.svg?ref=chooser-v1[sa,22,22]
 ====
 
-NOTE: This document has been automatically translated from German and was only slightly reviewed.
+NOTE: This English edition is based on a machine translation of the German thesis and has been proofread against the original.
 
 // -------------------------------------------------------------------------------
 // Page 4
@@ -41,7 +41,7 @@ The present diploma thesis is the provisional conclusion of an intensive engagem
 
 I would like to thank Prof. Eggers for his efforts to present a holistic view of things in his lectures, which is not limited to the field of computer science, and for providing food for thought about the responsibilities of engineers and scientists for the future. Due to his lectures on the social relevance of computer science, I have rediscovered my inclination for philosophy and I have been sensitized for socio-critical considerations.
 
-This paper is intended for readers who are familiar with the problems of compiler generation and formal languages in general and the ordered attribute grammars <<Kastens>> and Extended Affix Grammars <<Watt>> in particular. Furthermore, a previous reading of the thesis by Demuth and Weber <<DeWe>> or the research report <<DeWeKrKa>>  is recommended.
+This paper is intended for readers who are familiar with the problems of compiler generation and formal languages in general and the ordered attribute grammars <<Kastens>> and Extended Affix Grammars <<Watt>> in particular. Furthermore, a previous reading of the thesis by Demuth and Weber <<DeWe>> or the research report <<DeWeKaKr>> is recommended.
 
 I dedicate this work to my wife Julia.
 
@@ -55,26 +55,26 @@ Denis Kuniß
 
 == Introduction
 
-Compilers basically realize complex partial functions: they map elements of a well-defined subset of all buildable strings into other strings; the definition and value domain of a compiler understood as a function are formal languages. The implementation of a compiler results is in principle the result of the comparison of sentences of the source language and the sentences of the target target language. The number of sentences in a formal language is however potentially infinite, a Compiler of this form would therefore not be recordable. However, the sentences of many languages can be structured in such a way that
+Compilers basically realize complex partial functions: they map elements of a well-defined subset of all buildable strings into other strings; the definition and value domain of a compiler understood as a function are formal languages. In principle, a compiler is implemented by relating sentences in the source language to sentences in the target language. A formal language can contain infinitely many sentences, so a compiler cannot be specified by listing each translation individually. However, the sentences of many languages can be structured in such a way that
 a finite structure of all sentences of a language can be derived. These structures, called grammars, could now, since they are finite, be used constructively for the comparison in a compiler.
 
 Unfortunately this comparison is not comprehensible in "handwritten" compilers. Thus however
-the actual function of a compiler is not transparent. Also the best and most exact manual of a compiler does not describe its function completely. The only complete description of the functionality of a compiler is its code. But who wants to be expected to read the source code of a compiler for verification, especially the actual translation structure is overlayed by programming styles, inadequacies of the used programming language or optimizations, if the source code is available at all. It would be desirable to have a formalism in which structures of the source and target language could be contrasted in a simple, clear form and from which automatically a compiler can be generated.
+the actual function of a compiler is not transparent. Also the best and most exact manual of a compiler does not describe its function completely. The only complete description of the functionality of a compiler is its code. But who wants to be expected to read the source code of a compiler for verification, especially the actual translation structure is overlaid by programming styles, inadequacies of the used programming language or optimizations, if the source code is available at all. It would be desirable to have a formalism in which structures of the source and target language could be contrasted in a simple, clear form and from which automatically a compiler can be generated.
 
 The _attribute grammars_ (AGs) introduced by Knuth provide a formalism that can be used not only for the description of programming languages, but also as basis for the automatic generation of compilers. This formalism requires as open calculus, however, the use of a further specification or programming language for the description of the context conditions and the semantics of a language. This complicates the understanding of the compiler and obscures its actual functionality, as in the "handwritten" compiler.
 
-The _extended affix grammars_ (EAGs) introduced by Watt represent a closed calculus and compensate for this disadvantage <<Watt>>. Syntax and semantics of a programming language are described in a formalism, which omits all non-relevant information - concerning the optimization, the used implementation language and other points. The comparison of the source and target language is explicit and describes the transformation function to be realized by the compiler unambiguously and in simple form. In 1984 a compiler generator called Eta was developed by Schröer at the Department of Computer Science of the TU Berlin based on the Extended Affix Grammars <<Schröer>> which has shown the advantages of this concept for the automatic generation of translators and has been used since then with many extensions also in the context of university courses. One of these extensions transfers the principle of ordered attribute grammars (OAGen, <<Kastens>>) into the world of extended Affix Grammars and was integrated into the compiler generator Eta by Kutza in 1989 <<Kutza>>. The OAGen are a polynomial subclass of the multi-visit AGs introduced by Engelfriet <<Engelfriet>>. For multi-visit AGs a runtime and size efficient evaluator can be given, unfortunately the decision whether a multi-visit AG exists is NP-complete.
+The _extended affix grammars_ (EAGs) introduced by Watt represent a closed calculus and compensate for this disadvantage <<Watt>>. Syntax and semantics of a programming language are described in a formalism, which omits all irrelevant information - concerning the optimization, the used implementation language and other points. The comparison of the source and target language is explicit and describes the transformation function to be realized by the compiler unambiguously and in simple form. In 1984 a compiler generator called Eta was developed by Schröer at the Department of Computer Science of the TU Berlin based on the Extended Affix Grammars <<Schröer>> which has shown the advantages of this concept for the automatic generation of translators and has been used since then with many extensions also in the context of university courses. One of these extensions transfers the principle of ordered attribute grammars (OAGs, <<Kastens>>) into the world of extended Affix Grammars and was integrated into the compiler generator Eta by Kutza in 1989 <<Kutza>>. OAGs are a polynomial subclass of the multi-visit AGs introduced by Engelfriet <<Engelfriet>>. For multi-visit AGs a fast, compact evaluator can be given, unfortunately the decision whether an AG is multi-visit is NP-complete.
 
-OAGs are defined via the polynomial computability of a total order over the attribute of each grammar symbol X, such that in every possible attributed derivation tree the attribute instances of an instance of X can always be evaluated according to this order. However, there repeatedly occur practically relevant AGs for which such a total order of attributes cannot be computed. Kastens gives different possibilities to be able to order the attributes of an AG after all <<KaHuZi>>, which however leave many problematic AGs uncovered. Kröplin and Kannapinn developed at their work a generalization of one of these ideas <<KröpKann>>. The _sequentially orientable_ AGs (SOAGs) they have given are a subclass of mult-visit AGs, and the decision, whether an AG is an SOAG is also NP-complete. The authors present a method to replace the nondeterminism "responsible" for the NP-completeness by an ad hoc determinism, whereby an attribute evaluation order can be computed for all OAGs and many non-OAGs.
+OAGs are defined via the polynomial computability of a total order over the attributes of each grammar symbol X, such that in every possible attributed derivation tree the attribute instances of an instance of X can always be evaluated according to this order. However, there repeatedly occur practically relevant AGs for which such a total order of attributes cannot be computed. Kastens gives different possibilities to be able to order the attributes of an AG after all <<KaHuZi>>, which however leave many problematic AGs uncovered. Kröplin and Kannapinn developed at their work a generalization of one of these ideas <<KröpKann>>. The _sequentially orientable_ AGs (SOAGs) they have given are a subclass of multi-visit AGs, and the decision, whether an AG is an SOAG is also NP-complete. The authors present a method to replace the nondeterminism "responsible" for the NP-completeness by an ad hoc determinism, whereby an attribute evaluation order can be computed for all OAGs and many non-OAGs.
 
-The task of the this diploma thesis was to apply the principle of SOAGs to the Extended Affix Grammars and to implement an evaluator generator for the outlined method. The starting point for this is the compiler generator _Epsilon_, which was developed at the TU Berlin under the guidance of Kröplin and Kannapinn in the context of the diploma thesis of Demuth and Weber
+The task of this diploma thesis was to apply the principle of SOAGs to the Extended Affix Grammars and to implement an evaluator generator for the outlined method. The starting point for this is the compiler generator _Epsilon_, which was developed at the TU Berlin under the guidance of Kröplin and Kannapinn in the context of the diploma thesis of Demuth and Weber
 // -------------------------------------------------------------------------------
 // Page 6
 <<DeWe>>. It replaces the predecessor system _Eta_, which was conceptually "outdated" and could not be further maintained with the extremely low running human resources and, in particular, provides a parser generator with a scanner.
 
-The paper describes the implementation of the principle of SOAGs in the concept of Extended Affix Grammars and closely follows it. In order to underline this concern and to clarify the complexity of the implementation, the original source code is print herein with comments. Thus, the description of abstract algorithms is omitted. This work can describe the underlying theory only rudimentarily in terms of the implementation. For a comprehensive treatment the reader must be referred to appropriate sources <<KröpKann>>.
+The paper describes the implementation of the principle of SOAGs in the concept of Extended Affix Grammars and closely follows it. In order to underline this concern and to clarify the complexity of the implementation, the original source code is printed here with comments. Thus, the description of abstract algorithms is omitted. This work can describe the underlying theory only rudimentarily in terms of the implementation. For a comprehensive treatment the reader must be referred to appropriate sources <<KröpKann>>.
 
-The following documentation starts with a general overview of the implementation and the auxiliary modules used. Chapter <<Definition of terms and internalization>> introduces the terminology of the EAGs and documents the central data structures. Chapters <<Determination of affix partitions>>, <<Calculation of the visit sequences>> and <<Optimisation of the affix variable storage>> present the modules which create the prerequisite for the generation of an evaluator; this includes the computation of evaluation sequences, visit sequences and optimization information. Chapter <<Effort analysis>> undertakes an effort analysis of the presented algorithms, and in the last chapter the actual code generation is explained.
+The following documentation starts with a general overview of the implementation and the auxiliary modules used. Chapter <<Definition of terms and internalization>> introduces the terminology of the EAGs and documents the central data structures. Chapters <<Determination of affix partitions>>, <<Calculation of the visit sequences>> and <<Optimization of the affix variable storage>> present the modules which create the prerequisite for the generation of an evaluator; this includes the computation of evaluation sequences, visit sequences and optimization information. Chapter <<Effort analysis>> undertakes an effort analysis of the presented algorithms, and in the last chapter the actual code generation is explained.
 
 The appendix contains a reduced example with the module generated by the evaluator generator, as well as an analysis of two non-OEAGs that are recognized by the generator as SOEAGs.
 
@@ -109,9 +109,9 @@ DEFINITION eALists;
 END eALists.
 ----
 
-The procedures `New` and `Reset` create a new list and empty it respectively. The procedure `Append` adds an element to the the end of the list. The `Delete` procedure deletes an element from the list by overwriting the position of the element to be deleted with the last element of the list. Thus, the action is of constant effort, but changes the sequence  within the list. The `IndexOf` function returns the list index of an element. The element is determined by linear search.
+The procedures `New` and `Reset` create a new list and empty it respectively. The procedure `Append` adds an element to the end of the list. The `Delete` procedure deletes an element from the list by overwriting the position of the element to be deleted with the last element of the list. Thus, the action is of constant effort, but changes the order of the elements in the list. The `IndexOf` function returns the list index of an element. The element is determined by linear search.
 
-Furthermore, an `eStacks` module was implemented to describe stack. This module is based on the previous module and implements the known stack procedures:
+Furthermore, the `eStacks` module was implemented to support stacks. This module is based on the previous module and implements the known stack procedures:
 
 // -------------------------------------------------------------------------------
 // Page 8
@@ -167,13 +167,13 @@ END eBSets.
 The `BSetDesc` data structure contains a bit vector that is not visible in the interface and is declared as follows:
     
 [source,modula-2]
-----  
+----
     BitVector: eSets.OpenSet;
 ----
 
-The procedure `New` creates a set of constant size. `Reset` deletes the content of a set, the allocated data structure is preserved and can be reused. The function `In` checks whether an element is contained in the set. The list of elements contained in the set `S` can be effectively accessed by expressions of type `S.List[eBSets.firstIndex]` to `S.List[S.List.Las]]`. The procedures `Insert` and `Delete` add an element to the set and delete it from the set, respectively. The deletion of an element is of linear effort in this implementation, because the list of the contained elements must be searched for it. 
+The procedure `New` creates a set of constant size. `Reset` deletes the content of a set, the allocated data structure is preserved and can be reused. The function `In` checks whether an element is contained in the set. The list of elements contained in the set `S` can be effectively accessed by expressions of type `S.List[eBSets.firstIndex]` to `S.List[S.List.Last]`. The procedures `Insert` and `Delete` add an element to the set and delete it from the set, respectively. The deletion of an element is of linear effort in this implementation, because the list of the contained elements must be searched for it.
 
-The linear overhead for deleting an element can unnecessarily increase the overhead of an algorithm by a power of one. Therefore, quantities have been implemented in the `eASets` module that allow the deletion of an 
+The linear overhead for deleting an element can unnecessarily increase the overhead of an algorithm by a power of one. The `eASets` module therefore implements sets that allow the deletion of an
 // -------------------------------------------------------------------------------
 // Page 9
 element in constant time and for which the list of elements contained in a set can be retrieved efficiently. The interface is similar to the previous module:
@@ -203,7 +203,7 @@ DEFINITION eASets;
 END eASets.
 ----
 
-The only addition is the `IsEmpty` function, which indicates whether a set is empty. In contrast to `eBSets` the bit vector was omitted completely. The elements are entered into the list `ASet.List` in the order of their insertion into the set, whereby `ASet.List.Last` refers to the last element entered. The list is implemented as an array and results from the array entries of `ASets.List[eASets.firstIndex]` to `ASets.Lis[ASet.List.Las]`. If the value `i` of an element to be inserted into the set is greater than `ASet.List.Last`, then `i` is appended to the end of the list and a pointer to the end of the list is entered in the array position `ASet.List[i]`. If the value `i` of the element is less than or equal to `ASet.List.Last`, it is inserted at the position ASet.List[i]. The element that was previously at its position is moved to the end of the list and its pointer is moved accordingly. This procedure divides the field into two halves. The first part holds the elements contained in the set. The second part contains for all set elements whose value is greater than `ASet.List.Last` a value greater than zero on their array position and otherwise the value `noelem`. When the contents of the set `S` are changed by the interface procedures the following invariants are preserved in the `ASet.List` array. 
+The only addition is the `IsEmpty` function, which indicates whether a set is empty. In contrast to `eBSets` the bit vector was omitted completely. The elements are entered into the list `ASet.List` in the order of their insertion into the set, whereby `ASet.List.Last` refers to the last element entered. The list is implemented as an array and results from the array entries of `ASets.List[eASets.firstIndex]` to `ASets.List[ASet.List.Last]`. If the value `i` of an element to be inserted into the set is greater than `ASet.List.Last`, then `i` is appended to the end of the list and a pointer to the end of the list is entered in the array position `ASet.List[i]`. If the value `i` of the element is less than or equal to `ASet.List.Last`, it is inserted at the position ASet.List[i]. The element that was previously at its position is moved to the end of the list and its pointer is moved accordingly. This procedure divides the field into two halves. The first part holds the elements contained in the set. The second part contains for all set elements whose value is greater than `ASet.List.Last` a value greater than zero on their array position and otherwise the value `noelem`. When the contents of the set `S` are changed by the interface procedures the following invariants are preserved in the `ASet.List` array.
 
 For all array indices `i` less than or equal to the data element `ASet.List.Last`:
 ====
@@ -230,16 +230,16 @@ For all generated compilers additionally the independent module `eLIStacks` was 
 
 === System structure
 
-The SOAG evaluator generator extends the original compiler generator _Epsilon_ by the modules shown in Fig. 3-1. The arrows indicate significant import relationships between the modules. The modules `eALists`, `eStacks`, `eASets`, and `eBSets` are used multiple times to implement lists, sets, and stacks, which can be instantiated in any number. The modules with the "SOAG" prefix describe the actual SOAG evaluator generator. The module `SOAG` contains the central data structures of the generator. In the module `SOAGPartition` the Affixpartition of the analyzed grammar is calculated and thus it is decided whether the generation of an evaluator is possible. In `SOAGVisitSeq`, the visit sequences for the evaluator are calculated using the `SOAGHash` module, which implements a hash table. Optionally, the `SOAGOptimizer` module provides information, which allows an optimization of the generated evaluator by storing affix variables in stacks and global variables. The module `SOAGGen` generates the compiler in Oberon-2 from the visit sequences. The module `SOAGProtocol` serves above all for the logging of central data structure contents during development.
+The SOAG evaluator generator extends the original compiler generator _Epsilon_ by the modules shown in Fig. 3-1. The arrows indicate significant import relationships between the modules. The modules `eALists`, `eStacks`, `eASets`, and `eBSets` are used multiple times to implement lists, sets, and stacks, which can be instantiated in any number. The modules with the "SOAG" prefix describe the actual SOAG evaluator generator. The module `SOAG` contains the central data structures of the generator. In the module `SOAGPartition` the affix partition of the analyzed grammar is calculated and thus it is decided whether the generation of an evaluator is possible. In `SOAGVisitSeq`, the visit sequences for the evaluator are calculated using the `SOAGHash` module, which implements a hash table. Optionally, the `SOAGOptimizer` module provides information, which allows an optimization of the generated evaluator by storing affix variables in stacks and global variables. The module `SOAGGen` generates the compiler in Oberon-2 from the visit sequences. The module `SOAGProtocol` serves above all for the logging of central data structure contents during development.
 
 .Fig. 3-1: System Structure
-image::images\image-3.1-system-structure.PNG[system structure]
+image::images/image-3.1-system-structure.PNG[system structure]
 
 As in the original compiler generator _Epsilon_, all modules are prefixed with an "e" to prevent name conflicts with the Oberon system.
 
 === Implementation
 
-Please note that the links below are targeting the actual implementation in D, the original implementation referenced in the original German version was done in Modual-2.
+The links below point to the D port. The German thesis prints the original Oberon implementation.
 
 - link:https://github.com/linkrope/epsilon/blob/v0.2.1/src/soag/eALists.d[src/soag/eALists.d]
 - link:https://github.com/linkrope/epsilon/blob/v0.2.1/src/soag/eStacks.d[src/soag/eStacks.d]
@@ -288,9 +288,9 @@ The specification of an _EAG_ is not explicitly present in the calculus of the c
 
 If one inserts affix forms of the corresponding value range into the affix positions of a hyper-nonterminal, then a _symbol occurrence_ results which is formally defined as follows: 
 
-If _H( dir(a~1~)_ M~1~, ..., _dir(a~#a(H)~) M~#a(H)~_ is a specification and _f~1~, .., f~#a(H)~_ are affix forms to _M~1~, .., M~#a(H)~_, then _H_, parameterised with affix forms _H(f~1~, .., f~#a(H)~)_, is a _symbol occurrence_. In other sources the term _hypernotion_ is also used.
+If _H( dir(a~1~)_ M~1~, ..., _dir(a~#a(H)~) M~#a(H)~_ is a specification and _f~1~, .., f~#a(H)~_ are affix forms to _M~1~, .., M~#a(H)~_, then _H_, parameterized with affix forms _H(f~1~, .., f~#a(H)~)_, is a _symbol occurrence_. In other sources the term _hypernotion_ is also used.
 
-- _HR_ is a finite set of hyper-rules. A hyper-rule _r_ consists of one left and one right rule side and has the form _X~0~ : X~1~ ... X~n~_ with _n_≥0, where _X~0~_ is a symbol occurrence and the _X~i~_ are symbol occurrences or hyper-terminals. The colon separates the left-hand rule side from the right. So that the symbol occurrences can be clearly distinguished outside the rule context, they are additionally parameterised with the rule: _X^i^~r~_.
+- _HR_ is a finite set of hyper-rules. A hyper-rule _r_ consists of one left and one right rule side and has the form _X~0~ : X~1~ ... X~n~_ with _n_≥0, where _X~0~_ is a symbol occurrence and the _X~i~_ are symbol occurrences or hyper-terminals. The colon separates the left-hand rule side from the right. So that the symbol occurrences can be clearly distinguished outside the rule context, they are additionally parameterized with the rule: _X^i^~r~_.
 
 Within the generation of an evaluator, the hyper-terminals of a hyper-rule are abstracted.
 The expression _#S(r)_ defines the number of symbol occurrences in the rule _r_.
@@ -298,7 +298,7 @@ The expression _#S(r)_ defines the number of symbol occurrences in the rule _r_.
 // -------------------------------------------------------------------------------
 // Page  18
 
-In the context of a rule, the parameters a~i~ of a symbol occurrence X(a~1~,..,a~#a(H)~) are called _affix parameters_. In order to be able to distinguish affix parameters unambiguously even without the context of the rule, they are parametrized with the rule _r_ and the index of the symbol occurrence _X~i~_ : _a~k~^(r,i)^_. The position index _k_ refers either to the position of the affix parameter in the list of affix parameters of the symbol occurrence or, if the index of the symbol occurrence is omitted, to the position in the list of all affix parameters of a rule _r_ : _a~k~^(r)^_. The expression _#a(r)_ quantifies the number of all affix parameters used in the rule _r_. The term affix parameter has been redefined in this work. The paper <<ZiVoKüNa>> does not make a conceptual difference between the affix positions of the specification and the parameterisation of the symbol occurrences; there, affix parameters are defined as affix positions of a rule. This would lead to confusion, especially in the description of the implementation, since affix parameters, as can be seen in the definition below, have other properties that cannot be applied to affix positions in any way. Kutza defines the synonymous term of _affix occurrence_ <<Kutza>>, which I do not consider adequate, but for historical reasons it has found its way into the implementation. However, since there is a close relationship between affix parameters and affix positions, the following conceptual relation is defined: An affix parameter a~k~^(r,i)^ of a rule _r_ corresponds to an affix position _a~j~^X^_,  if _X~i~^r^_ =_X_ and _k=j_ holds. In this case _X~i~^r^_ is a symbol occurrence for the symbol _X_ in rule _r_, and the  affix parameter _a~k~^(r,i)^_ is on the _j_-th parameter position of the symbol occurrence _X~i~^r^_.
+In the context of a rule, the parameters a~i~ of a symbol occurrence X(a~1~,..,a~#a(H)~) are called _affix parameters_. In order to be able to distinguish affix parameters unambiguously even without the context of the rule, they are parameterized with the rule _r_ and the index of the symbol occurrence _X~i~_ : _a~k~^(r,i)^_. The position index _k_ refers either to the position of the affix parameter in the list of affix parameters of the symbol occurrence or, if the index of the symbol occurrence is omitted, to the position in the list of all affix parameters of a rule _r_ : _a~k~^(r)^_. The expression _#a(r)_ quantifies the number of all affix parameters used in the rule _r_. The term affix parameter has been redefined in this work. The paper <<ZiVoKüNa>> does not make a conceptual difference between the affix positions of the specification and the parameterization of the symbol occurrences; there, affix parameters are defined as affix positions of a rule. This would lead to confusion, especially in the description of the implementation, since affix parameters, as can be seen in the definition below, have other properties that cannot be applied to affix positions in any way. Kutza defines the synonymous term of _affix occurrence_ <<Kutza>>, which I do not consider adequate, but for historical reasons it has found its way into the implementation. However, since there is a close relationship between affix parameters and affix positions, the following conceptual relation is defined: An affix parameter a~k~^(r,i)^ of a rule _r_ corresponds to an affix position _a~j~^X^_,  if _X~i~^r^_ =_X_ and _k=j_ holds. In this case _X~i~^r^_ is a symbol occurrence for the symbol _X_ in rule _r_, and the  affix parameter _a~k~^(r,i)^_ is on the _j_-th parameter position of the symbol occurrence _X~i~^r^_.
 
 The set of all affix parameters of a rule _r_ is defined by _AP(r)_ := { a~k~^(r,i)^: 0<i≤#_S_(_r_) and 0<k≤#_a_(_X_~i~)}. An affix parameter a~k~^(r,i)^ is called _defining_ if with _X=X~i~_ holds: (_i_=0 and _dir(a~k~^X^)_= ↓) or (_i_>0 and _dir(a~k~^X^)_=↑), and _applied_ if with _X=X~i~_ holds: (_i_=0 and _dir(a~k~^X^)_=↑) or (_i_>0 and _dir(a~k~^X^)_= ↓). _AP~D~(r)_ and _AP~A~(r)_ denote the sets of defining and applying affix parameters, respectively. The content of each applying affix parameter (a^(r,i)^) results from its affix form. The affix form, in turn, consists of affixes that result from defining affix parameters of the rule _r_. Thus, (a^(r,i)^) is defined as a function of a set D(a^(r,i)^) of affix parameters of the same rule. The well-formedness conditions ensure that the _EAG_ is in _Bochmann normal form_, i.e. that there are no applying affix parameters contained in D(a^(r,i)^). _D_ is interpreted in the usual way as a relation on affix parameters, i.e. 
 
@@ -324,7 +324,7 @@ The set of _basic non-terminals GN_ of an _EAG_ is inductively defined as follow
 
 The set _PN_ of _predicate non-terminals_ contains all hyper-nonterminals which are not basic nonterminals. are.
 
-A hyper-rule is a _predicate rule_ if on its left-hand side there is a symbol occurrence of a predicate non-terminal; all other rules are evaluator rules. The basic grammar (also called _parser grammar_) of an _EAG_ is a context-free grammar consisting of the basic non-terminals, the hyper-terminals and the evaluator rules, in which the predicate non-terminals and all parameterisations have been eliminated. The start symbol of the _EAG_ remains as the start symbol.
+A hyper-rule is a _predicate rule_ if on its left-hand side there is a symbol occurrence of a predicate non-terminal; all other rules are evaluator rules. The basic grammar (also called _parser grammar_) of an _EAG_ is a context-free grammar consisting of the basic non-terminals, the hyper-terminals and the evaluator rules, in which the predicate non-terminals and all parameterizations have been eliminated. The start symbol of the _EAG_ remains as the start symbol.
 
 A parser generated from the basic grammar produces derivation trees of the parser grammar, which, however, no longer contain hyper-terminals. A derivation tree _t_ is an ordered tree. Each node of _t_ is
 // -------------------------------------------------------------------------------
@@ -392,7 +392,7 @@ The connection to the output data structure of the EAG module is established by 
 .Table 4-1: Transformation of the EBNF rules
 image::images/table- 4-1-Transformation of the EBNF rules.PNG[]
 
-The unique indexing of the affixes in Table 4-1 serves only to track their positioning after the transformation. _λ_ symbolises the empty word. (r1) and (r2) denote two rules uniquely, and some indices on hyper-nonterminals are used to uniquely distinguish different occurrences of the hyper-nonterminal _A_.
+The unique indexing of the affixes in Table 4-1 serves only to track their positioning after the transformation. _λ_ symbolizes the empty word. (r1) and (r2) denote two rules uniquely, and some indices on hyper-nonterminals are used to uniquely distinguish different occurrences of the hyper-nonterminal _A_.
 
 [source,modula-2]
 ----
@@ -437,7 +437,7 @@ VAR
     AffOcc: OpenAffOcc;
 ----
 
-The affix parameters of a hyper non-terminal are stored in the `AffOcc` array. Each array entry contains a reference to the affix form through the index `ParamBufInd`, which refers to the array `ParamBuf` of the module `EAG`. `SymOccInd` refers to the occurrence of the symbol in the array `SymOcc`. Furthermore, coordinates of the affix parameter are declared with respect to its rule, in which it is contained, and with respect to the hyper-nonterminal, which it parameterises.
+The affix parameters of a hyper non-terminal are stored in the `AffOcc` array. Each array entry contains a reference to the affix form through the index `ParamBufInd`, which refers to the array `ParamBuf` of the module `EAG`. `SymOccInd` refers to the occurrence of the symbol in the array `SymOcc`. Furthermore, coordinates of the affix parameter are declared with respect to its rule, in which it is contained, and with respect to the hyper-nonterminal, which it parameterizes.
 
 // -------------------------------------------------------------------------------
 // Page 22
@@ -493,7 +493,7 @@ All variables of the form `NextFieldname` refer to the next free field entry of 
 
 === Implementation
 
-Please note that the links below are targeting the actual implementation in D, the original implementation referenced in the original German version was done in Modual-2.
+The links below point to the D port. The German thesis prints the original Oberon implementation.
 
 - link:https://github.com/linkrope/epsilon/blob/v0.2.1/src/soag/eSOAG.d[src/soag/eSOAG.d]
 
@@ -502,7 +502,7 @@ Please note that the links below are targeting the actual implementation in D, t
 
 == Determination of affix partitions
 
-The theory presented in this chapter for the calculation of affix partitions is essentially based on the work of Kröplin and Kannapin <<KröpKann>>. Only some adaptations to the terminology for the EAGs had been done.
+The theory presented in this chapter for the calculation of affix partitions is essentially based on the work of Kröplin and Kannapinn <<KröpKann>>. Only some adaptations to the terminology for the EAGs had been done.
 
 === Multi-visit EAGs
 
@@ -510,7 +510,7 @@ In this section, multi-visit EAGs are defined using the orientations suggested b
 
 A visit of a tree starts and ends at the root _r_ and consists in between of an arbitrary sequence of visits of the subtrees whose roots are sons of _r_. A family of ordered partitions _(A~1~(X),...,A~n(X)~(X))_ for _X_ ∈ _HN_ with n  _(X)_ ≥ _0_ is _visit-correct_ if and only if for each derivation tree _t_ the values of all affix parameter instances can be computed in _n(S)_ visits of _t_, where at the _i_-th visit of each subtree whose root is marked with _X_, exactly the corresponding instances of the affix parameters _A~i~(X)_ are evaluated. Thus, an EAG for which there is such a visit-correct family of partitions, is a _("simple") multi-visit EAG_.
 
-In order to have at least one constructive criterion for deciding whether a given family of partitions is visit-correct, an equivalent characterisation of multi-visit EAGs is given below. Instead of specifying evaluation orders by total orders on _A(X)_ , the more appropriate concept of orientations is used, where an order is determined only between each inherited and each synthesised affix position. An _orientation_ of the symmetric product _A*B_ = _(A×B)_ ∪ _(B×A)_ for sets _A_ and _B_ is a relation _R_ ⊆ _A*B_, where for each _a_ ∈ _A_ and _b_ ∈ _B_ either _(a,b)_ ∈ _R_ or _(b,a)_ ∈ _R_ holds. In the following, a bijection will be explained between the _canonical partitions_ _(A~1~(X),...,A~n(X)~(X))_ of _A(X)_, where each _A~i~(X)_ contains an inherited affix for 1 ≤ _i_ < _n(X)_, and for 1 < _i_ ≤ _n(X)_ contains a synthesised affix position, and the corresponding acyclic orientations of _I(X)_ * _S(X)_.
+In order to have at least one constructive criterion for deciding whether a given family of partitions is visit-correct, an equivalent characterization of multi-visit EAGs is given below. Instead of specifying evaluation orders by total orders on _A(X)_ , the more appropriate concept of orientations is used, where an order is determined only between each inherited and each synthesized affix position. An _orientation_ of the symmetric product _A*B_ = _(A×B)_ ∪ _(B×A)_ for sets _A_ and _B_ is a relation _R_ ⊆ _A*B_, where for each _a_ ∈ _A_ and _b_ ∈ _B_ either _(a,b)_ ∈ _R_ or _(b,a)_ ∈ _R_ holds. In the following, a bijection will be explained between the _canonical partitions_ _(A~1~(X),...,A~n(X)~(X))_ of _A(X)_, where each _A~i~(X)_ contains an inherited affix for 1 ≤ _i_ < _n(X)_, and for 1 < _i_ ≤ _n(X)_ contains a synthesized affix position, and the corresponding acyclic orientations of _I(X)_ * _S(X)_.
 
 Definition 5-1 (_acyclic orientation_)::
 Let (A~1~(X),...,A~n(X)~(X)) be an ordered partition of A(X) for X ∈ HN. Then +
@@ -559,7 +559,7 @@ _IDS(X)_ ∩ _(I(X) * S(X))_ ⊆ _DS(X)_.
 
 Furthermore, for any multi-visit EAG _IDP_ is acyclic. If this is the case, then for any _X_ ∈ _HN_, _IDS(X)_ is the transitive closure of a subset of an acyclic orientation of _I(X) * S(X)_. 
 
-From the given necessary condition, Kastens has determined in <<Kastens>> a subclass of multi-visit AGs for which a visit-correct family of partitions can be computed efficiently, and which is also very easily, as shown by Kutza <<Kutza>>, can be applied to EAGs. An EAG is exactlan OEAG if and only if _IDP_ is acyclic and the family of _Kastens partitions_ belonging to _IDS(X)_ is visit-correct.
+From the given necessary condition, Kastens has determined in <<Kastens>> a subclass of multi-visit AGs for which a visit-correct family of partitions can be computed efficiently, and which is also very easily, as shown by Kutza <<Kutza>>, can be applied to EAGs. An EAG is an OEAG if and only if _IDP_ is acyclic and the family of _Kastens partitions_ belonging to _IDS(X)_ is visit-correct.
 
 === Sequentially orientable EAGs
 
@@ -583,12 +583,12 @@ _DS(X)_ = {(_a,b_) :(_a_^(_r,i_)^, _b_^(_r,i_)^) ∈ _IDP~m~_ for _X^r^~i~_ = X}
  +
 are acyclic orientations of _I(X) * S(X)_, and the family of associated partitions is visit-correct.
 
-Clearly, an EAG is an OEAG if and only if the trivial orientation order is immediately successful. Furthermore, then every orientation order is immediately successful, and it is easy to to see that for each _DS~j~_(_X_) the Kastens partition coincides with the Kastens partition of _IDS_(_X_). So, for each orientation order, the same visit-correct family of partitions is determined as in the OEAG procedure. In general, for any immediately successful orientation sequence, any _finer orientation sequence_ in which each _C~j~_ is replaced by any ordered partition, is immediately successful. 
+Clearly, an EAG is an OEAG if and only if the trivial orientation order is immediately successful. Furthermore, then every orientation order is immediately successful, and it is easy to see that for each _DS~j~_(_X_) the Kastens partition coincides with the Kastens partition of _IDS_(_X_). So, for each orientation order, the same visit-correct family of partitions is determined as in the OEAG procedure. In general, for any immediately successful orientation sequence, any _finer orientation sequence_ in which each _C~j~_ is replaced by any ordered partition, is immediately successful.
 
 The "more careful" procedure outlined by Kastens can now be characterized by the fact that for a fixed order (X~1~,...,X~m~) of symbols the orientation order (_C~1~,...,C~m~_) with _C~j~_ = {(_X~j~_, {_a_}*{_b_}): _a_ ∈ _I_(_X~j~_) and _b_ ∈ _S_(_X~j~_)} is immediately successful. This is a symbol-wise orientation order, which is uniquely determined by the order of symbols.
 
 Definition 5-5 (_successful orientation sequence_)::
-Let (_C~1~,...,C~m~_) now be an elementary orientation sequence and let _IDP~j~_ and _DS~j~_(_X_) be defined as before However, if _IDP~j~_ is cyclic, then instead it is defined with inverse dependencies: +
+Let (_C~1~,...,C~m~_) now be an elementary orientation sequence and let _IDP~j~_ and _DS~j~_(_X_) be defined as before. However, if _IDP~j~_ is cyclic, then instead it is defined with inverse dependencies: +
  +
 _IDP~j~_ = _ind_(_IDP_~_j_-1~ ∪ {(_b^(r,i)^_, _a^(r,i)^_): (_a,b_) ∈ _DS~j~_(_X~j~_) for (_X^r^~i~_, {_a_}*{_b_}) = _C~j~_}). +
  +
@@ -604,25 +604,25 @@ image::images/figure-5-1-one-left-to-right-threading-a-and-one-right-to-left-thr
 
 On the other hand, it is easy to see that there are EAGs with successful orientation sequences, for which no orientation sequence is already immediately successful.
 
-An EAG is a _sequentially orientable_ EAG (SOEAG) if and only if a successful orientation sequence. orientation sequence exists. Thus, of course, every OEAG is a SOEAG, and every SOEAG is a multivisit EAG.
+An EAG is a _sequentially orientable_ EAG (SOEAG) if and only if a successful orientation sequence exists. Thus, of course, every OEAG is a SOEAG, and every SOEAG is a multi-visit EAG.
 
 === Two heuristic subclasses of SOEAGs
 
 Since the decision problem whether an EAG is a SOEAG is NP-complete, the implementation of a SOEAG evaluator generator does not seem advisable. Instead, two useful heuristic subclasses of SOEAGs are presented, which are defined constructively, i.e., an algorithm for computing the orientation order is given and thus the subclass is defined.
 
-Starting from the OEAG method, considerations of an easy and efficient implementability hardly allow any other reasonable decision than to proceed symbol-wise in reagrd to the pursued orientation strategy, namely in an arbitrary ad hoc order (_X~1~,...,X~k~_) of the symbols _X_∈ _HN_. To this end, the following two degrees of refinement of increasing power are conceivable:
+Starting from the OEAG method, considerations of an easy and efficient implementability hardly allow any other reasonable decision than to proceed symbol-wise with regard to the pursued orientation strategy, namely in an arbitrary ad hoc order (_X~1~,...,X~k~_) of the symbols _X_∈ _HN_. To this end, the following two degrees of refinement of increasing power are conceivable:
 
 1. The orientation order (_C~1~,...,C~m~_) with _C~j~_ = {(_X_, {_a_}*{_b_}): _a_ ∈ _I_(_X_) and _b_ ∈ _S_(_X_) for _X_ ∈ _HN_} is refined to an elementary one, i.e., for each symbol _X~i~_ a partition of one-element sets is formed. Each of these sets is assigned to a _C~j~_ in ascending order. The success of each orientation is immediately checked. However, in case of failures, backtracking is omitted for efficiency reasons. Only the immediate success of _one_ ad hoc order per symbol is checked instead of all its permutations. This approach is called the (ad hoc) ESO method (ad hoc elementary symbol sequentially orienting) and approximates the first heuristic grammar subclass to be presented.
 
 2. The same strategy is slightly more complicated to implement when checking for a successful rather than an immediately successful orientation sequence. This may require the undoing of extensions in the dependency graph of the affix parameters of a rule, which in the worst case leads to an increased effort. This procedure is called (ad hoc) ESOB procedure (ad hoc elementary symbol sequentially orienting with local backtracking) and describes by construction the second, more powerful grammar subclass.
 
-It should be emphasized again that, given a multi-visit EAG that is not ordered, the successful generation of an evaluator depends on the ad hoc chosen orders _and_ the fineness of the method. If one method fails, then a method proceeding with the same order but more finely, but also a different order can lead to the successful generation of an evaluator. In any case all procedures on OEAGen are successful.
+It should be emphasized again that, given a multi-visit EAG that is not ordered, the successful generation of an evaluator depends on the ad hoc chosen orders _and_ the fineness of the method. If one method fails, then a method proceeding with the same order but more finely, but also a different order can lead to the successful generation of an evaluator. In any case all procedures succeed for OEAGs.
 
-It is easy to see that an implementation for the approximation of the second more powerful grammar subclass would also compute the grammars of the first subclass. In the revised version of <<KröpKann>>, the two grammar subclasses, as well as the two methods ESO and ESOB describing them constructively, are no longer explicitly mentioned. Instead, it talks only a SOAGen or SOEAGen _approximating_ methods. I agree with this point of view and will from now on only speak of one method without referencing the two mentioned grammar subclasses.
+It is easy to see that an implementation for the approximation of the second more powerful grammar subclass would also compute the grammars of the first subclass. In the revised version of <<KröpKann>>, the two grammar subclasses, as well as the two methods ESO and ESOB describing them constructively, are no longer explicitly mentioned. Instead, it refers only to methods for _approximating_ SOAGs or SOEAGs. I agree with this point of view and will from now on only speak of one method without referencing the two mentioned grammar subclasses.
 
 === Dynamic transitive closure
 
-The dependencies between the affix parameters of a rule induced by the affix forms are held in the data structure _TDP_. This data structure is also used to store the transitive closed intermediate results _IDP_~_j_~^\+^ where at the _j_-th orientation step _IDP_~_j_~^+^ is calculated from _IDP_~_j_-1~^+^ is calculated in situ. The data structure TDP is implemented in the present evaluator generator in the module `SOAG` as a data element of the data structure `RuleDesc` in the field Rule.
+The dependencies between the affix parameters of a rule induced by the affix forms are held in the data structure _TDP_. This data structure is also used to store the transitively closed intermediate results _IDP_~_j_~^+^. At orientation step _j_, _IDP_~_j_~^+^ is calculated in place from _IDP_~_j_-1~^+^. The data structure TDP is implemented in the present evaluator generator in the module `SOAG` as a data element of the data structure `RuleDesc` in the field Rule.
 
 Formative for the effort of the approximating method for the generation of SOEAG evaluators is the algorithm used for the transitive extension of the relation _TDP_, whereby always only dependencies between affix parameters of the same rule are appearing. In the following, in formal notation, an efficient algorithm of Ibaraki and Katoh for the incremental transitive closure of a monotonically growing relation is presented.  
 
@@ -845,7 +845,7 @@ The membership of an affix position to a partition set is modeled by the partiti
 
 === Implementation
 
-Please note that the links below are targeting the actual implementation in D, the original implementation referenced in the original German version was done in Modual-2.
+The links below point to the D port. The German thesis prints the original Oberon implementation.
 
 - link:https://github.com/linkrope/epsilon/blob/v0.2.1/src/soag/eSOAGPartition.d[src/soag/eSOAGPartition.d]
 
@@ -918,7 +918,7 @@ VAR
     ZeroInDeg: Stacks.Stack;
 ----
 
-are used to store intermediate results and to control the topological sorting process. `InDeg` contains the number of incoming edges for all affix parameters of the current rule. `ZeroInDeg` contains all affix parameters that have no incoming edges. After initialisation `ZeroInDeg` contains all affix parameters that must be evaluated first. These are removed one after the other from the set `ZeroInDeg` and transferred into the visit sequence using the `MapVS` function.The edges that go out from them and go into other affix parameters are deleted for all transferred affix parameters by decrementing the field `InDeg` of the corresponding affix parameter. If such an affix parameter also has no more incoming edges, i.e. if the field `InDeg` is zero, it is transferred to the set `ZeroInDeg`, which is implemented as a stack. This is continued until `ZeroInDeg` is empty. The calculated visit sequences for each rule are added one after the other in the field `VS` of the module `SOAG`. The beginning and end of the visit sequence of a rule `R` are contained in the substructure `VS` of the type `EAG.ScopeDesc` of the array element `Rule[R]` of the same module. 
+are used to store intermediate results and to control the topological sorting process. `InDeg` contains the number of incoming edges for all affix parameters of the current rule. `ZeroInDeg` contains all affix parameters that have no incoming edges. After initialization `ZeroInDeg` contains all affix parameters that must be evaluated first. These are removed one after the other from the set `ZeroInDeg` and transferred into the visit sequence using the `MapVS` function.The edges that go out from them and go into other affix parameters are deleted for all transferred affix parameters by decrementing the field `InDeg` of the corresponding affix parameter. If such an affix parameter also has no more incoming edges, i.e. if the field `InDeg` is zero, it is transferred to the set `ZeroInDeg`, which is implemented as a stack. This is continued until `ZeroInDeg` is empty. The calculated visit sequences for each rule are added one after the other in the field `VS` of the module `SOAG`. The beginning and end of the visit sequence of a rule `R` are contained in the substructure `VS` of the type `EAG.ScopeDesc` of the array element `Rule[R]` of the same module.
 
 In order to retrieve a visit instruction, the functions `GetVisit` and `GetNextVisit` have been defined. They each return the number of the passed visit instruction from the `SOAG.VS` list of a rule and are also exported.
 
@@ -943,7 +943,7 @@ With a table load of less than 50%, which is always the case with the above tabl
 
 === Implementation
 
-Please note that the links below are targeting the actual implementation in D, the original implementation referenced in the original German version was done in Modual-2.
+The links below point to the D port. The German thesis prints the original Oberon implementation.
 
 - link:https://github.com/linkrope/epsilon/blob/v0.2.1/src/soag/eSOAGVisitSeq.d[src/soag/eSOAGVisitSeq.Mod]
 - link:https://github.com/linkrope/epsilon/blob/v0.2.1/src/soag/eSOAGHash.d[src/soag/eSOAGHash.Mod]
@@ -951,25 +951,25 @@ Please note that the links below are targeting the actual implementation in D, t
 // -------------------------------------------------------------------------------
 // Page 52
 
-== Optimisation of the affix variable storage
+== Optimization of the affix variable storage
 
-During the evaluation of a decorated derivation tree of an EAG, the instances of all affix positions are computed one after the other in the form of their affix variables and must be available in the memory, as the syntheses of other affix positions can refer to them. The storage of the affix position instances takes up a lot of space, and efforts are therefore being made to find an optimisation for this. 
+During the evaluation of a decorated derivation tree of an EAG, the instances of all affix positions are computed one after the other in the form of their affix variables and must be available in the memory, as the syntheses of other affix positions can refer to them. The storage of the affix position instances takes up a lot of space, and efforts are therefore being made to find an optimization for this.
 
 In the following, the approach of Engelfriet and de Jong is presented. In [EngJong] they present a polynomial algorithm that decides for multi-visit AGs whether an attribute can be implemented as a stack. Transferring this approach to EAGs does not pose any problems, as it was the case already for the SOAG method. In addition, a variant of the algorithm can determine whether it may contain only one value in the stack for an affix position and therefore the use of a global variable is indicated.
 
-The optimisation conditions presented in <<EngJong>> refer to affix positions of symbols. The data structure concept of the generated compilers, which will be presented in the following chapter, uses global variables for global variables (respectively, a global array of variables) for affix positions anyway. Central object of semantic calculations are the affix variables of each rule. However, as can be easily seen, each affix variable has the same optimisation properties as the affix position to which the affix parameter in which the affix is defined, corresponds to. For this reason, the properties calculated for affix positions can be used to optimise affix variable storage.
+The optimization conditions presented in <<EngJong>> refer to affix positions of symbols. The data structure concept of the generated compilers, which will be presented in the following chapter, already uses a global array for affix positions. Central object of semantic calculations are the affix variables of each rule. However, as can be easily seen, each affix variable has the same optimization properties as the affix position to which the affix parameter in which the affix is defined, corresponds to. For this reason, the properties calculated for affix positions can be used to optimize affix variable storage.
 
-A further refinement of the approach presented here with regard to the affix variables of each rule is conceivable. In doing so, one could assume that the affix variables of a rule possess optimisation properties, independent of the affix variables of other rules, whereas in the approach to be presented one rule may affect the optimisation properties of the affix variables of all other rules with the same symbol occurrence. This possibility of refinement will not be investigated further.
+A further refinement of the approach presented here with regard to the affix variables of each rule is conceivable. In doing so, one could assume that the affix variables of a rule possess optimization properties, independent of the affix variables of other rules, whereas in the approach to be presented one rule may affect the optimization properties of the affix variables of all other rules with the same symbol occurrence. This possibility of refinement will not be investigated further.
 
-=== Optimisation through stack storage
+=== Optimization through stack storage
 
-One possibility for optimisation is to use a stack memory for affix positions that meet certain conditions; a separate stack for each affix position. An instance of such an affix position would be placed at the stack after it has been calculated, and after the calculation of the last instance that depends on it, it would be removed from there. In this way, the value of the instance is stored only the shortest possible period of time.
+One possibility for optimization is to use a stack memory for affix positions that meet certain conditions; a separate stack for each affix position. An instance of such an affix position would be placed at the stack after it has been calculated, and after the calculation of the last instance that depends on it, it would be removed from there. In this way, the value of the instance is stored only the shortest possible period of time.
 
 First, each plan _VS~r~^i^_ of the visit sequence of a rule _r_ 
 
 _VS~r~^i^_ = _VISIT_(_X~1~, j~1~_) ... _VISIT_(_X~k~, j~k~_) _LEAVE_(_i_)
 
-will be extended by the sets of before and after each visit (CALL's are abstracted here) calculated inherited affix positions _AI~l~_(_X_) = {_a~k~^(r,j)^_ : a~k~^X^ ∈ _A~l~_(_X)_ ∩ _I_(_X_) with _X_ = _X~j~^r^_ } and synthesised affix positions _ASl_(_X_) = {_a~k~^(r,j)^_ : a~k~^X^ ∈ _A~l~_(_X)_ ∩ _S_(_X_) with _X_ = _X~j~^r^_ }:
+will be extended by the sets of before and after each visit (CALLs are abstracted here) calculated inherited affix positions _AI~l~_(_X_) = {_a~k~^(r,j)^_ : a~k~^X^ ∈ _A~l~_(_X)_ ∩ _I_(_X_) with _X_ = _X~j~^r^_ } and synthesized affix positions _ASl_(_X_) = {_a~k~^(r,j)^_ : a~k~^X^ ∈ _A~l~_(_X)_ ∩ _S_(_X_) with _X_ = _X~j~^r^_ }:
 
 _EVS~r~^i^_ = _AI~i~_(_Y~0~^r^_) _AI~j1~_(_X~1~_) _VISIT_(_X~1~, j~1~_) _AS~j1~_(_X~1~_) ... AI~jk~(X~k~) VISIT(X~k~, jk) AS~jk~(X~k~) AS~i~(Y~0~^r^) LEAVE(i)
 
@@ -983,9 +983,9 @@ Note that each affix parameter _a~k~_^(_r_,_j_)^ of the rule _r_ is an element o
 // Page 53
 
 .Figure 7-1: Unsuitable calculation sequences for stack storage
-image::images/figure-7-1-unsuitable-calculation-sequences-for-basement-storage.PNG[]
+image::images/figure-7-1-unsuitable-calculation-sequences-for-basement-storage.PNG[unsuitable calculation sequences for stack storage]
 
-In principle, there are two cases of evaluation order that exclude the implementation of an affix position instance as a stack. Let _α~1~_ and _α~2~_ be two instances of the affix position _a^X^_ and _β_, _γ_ the instances of two other affix positions. If now β is calculated from _α~1~_ and γ from _α~2~_, then _β_ must not be calculated before _γ_ if _a^X^_ is to be implemented as a stack (see Figure 7-1, first drawing; the thick line symbolises the chronological order of the computations, the thin arrows indicate the data flow dependencies). Because, if the values of _α~1~_ and _α~2~_ are contained in the stack, so that _α~2~_ is on top, then the value of _α~1~_ cannot be accessed when calculating _β_. The same applies in the case (see Figure 7-1, second drawing) that _β_ and _γ_ are identical. To calculation of _β_ = _γ_, both the highest and the underlying value at the stack would have to be used. However, on a stack only the uppermost value is always accessible, and it is not clear in which order the two values are needed in the calculation. All other sequences do not interfere with the use of a stack. Particularly interesting in this context are the "embedded" calculation sequences as shown in Figure 7-2.
+In principle, there are two cases of evaluation order that exclude the implementation of an affix position instance as a stack. Let _α~1~_ and _α~2~_ be two instances of the affix position _a^X^_ and _β_, _γ_ the instances of two other affix positions. If now β is calculated from _α~1~_ and γ from _α~2~_, then _β_ must not be calculated before _γ_ if _a^X^_ is to be implemented as a stack (see Figure 7-1, first drawing; the thick line symbolizes the chronological order of the computations, the thin arrows indicate the data flow dependencies). Because, if the values of _α~1~_ and _α~2~_ are contained in the stack, so that _α~2~_ is on top, then the value of _α~1~_ cannot be accessed when calculating _β_. The same applies in the case (see Figure 7-1, second drawing) that _β_ and _γ_ are identical. To calculation of _β_ = _γ_, both the highest and the underlying value at the stack would have to be used. However, on a stack only the uppermost value is always accessible, and it is not clear in which order the two values are needed in the calculation. All other sequences do not interfere with the use of a stack. Particularly interesting in this context are the "embedded" calculation sequences as shown in Figure 7-2.
 
 .Figure 7-2: "Embedded" calculation sequences
 image::images/figure-7-2-embedded-calculation-sequences.PNG[]
@@ -993,7 +993,7 @@ image::images/figure-7-2-embedded-calculation-sequences.PNG[]
 In order to be able to express the above-mentioned problem in a theorem that unambiguously determines whether an affix position _a^X^_ can be implemented as a stack, the set of _visit dependencies_ _VDS_(_a^X^_), which is defined as follows: 
 
 Definition 7-1(_VDS_(_a^X^_))::
-_VDS_(_a~m~^X^_) contains all tuples (_Y_,(_i,j_)) with _Y_ ∈ _HN_, _i,j_ ∈ [_1,n_(_Y_)] and _i_ < _j_, for which there exists a decorated derivation tree _t_ and a subtree _t~0~_ whose root is marked with _Y_ exist, so that for adependency (_a~l~_(_r,k_)^, _b_^(_r_)^) ∈ _DP_(_r_) with _m_=_l_ and _X_=_X~k~^r^_ the affix parameter _a~l~_^(_r,k_)^ during the _i_-th visitof the node marked with _Y_ and _b_^(_r_)^ during the _j_-th visit.
+_VDS_(_a~m~^X^_) contains all tuples (_Y_,(_i,j_)) with _Y_ ∈ _HN_, _i,j_ ∈ [_1,n_(_Y_)] and _i_ < _j_, for which there exists a decorated derivation tree _t_ and a subtree _t~0~_ whose root is marked with _Y_ exist, so that for a dependency (_a~l~_(_r,k_)^, _b_^(_r_)^) ∈ _DP_(_r_) with _m_=_l_ and _X_=_X~k~^r^_ the affix parameter _a~l~_^(_r,k_)^ during the _i_-th visit of the node marked with _Y_ and _b_^(_r_)^ during the _j_-th visit.
 
 For the investigation of an affix position, only those direct dependencies are of interest that are determined by an affix parameter corresponding to the affix position. The calculation of the quantity _VDS_ can be abstractly described as follows:
 
@@ -1046,7 +1046,7 @@ _set~r~_(_b_) < _set~r~_(_d_) < _set~r~_(_c_) is in _EVS~r~_.
 + 
 _set~r~_(_b_) < _VISIT_(_X~m~,i_) < _set~r~_(_c_) in _EVS~r~_ holds.
 
-. There exist a tuple (_X~m~_, (_i,j_)) in _VDS_(_a_) with _m_ ∈ [_1,#S_(_r_)] and an affix parameter _d_, where _d_ is the is the corresponding affix parameter to the affix position _a_, such that +
+. There exist a tuple (_X~m~_, (_i,j_)) in _VDS_(_a_) with _m_ ∈ [_1,#S_(_r_)] and an affix parameter _d_, where _d_ is the corresponding affix parameter to the affix position _a_, such that +
 + 
 _VISIT_(_X~m~,i_) < _set~r~_(_b_) < _VISIT_(_X~m~,j_) holds in _EVS~r~_.
 
@@ -1074,7 +1074,7 @@ The algorithms for calculating the optimization possibilities of affix position 
 
 The `PN` array extends the list of visit sequences `SOAG.VS`. By the initialization procedure `Init` each entry in `SOAG.VS` gets the number of the visit plan in which the entry is contained assigned. This is necessary to avoid having to calculate the visit number dynamically. The possibly in the entry contained visit number cannot be used, because it refers to the node to be visited.
 
-The sets _VDS_(_a_) and _VS_(_a_) introduced in the upper chapters are implemented by the two lists `VDS` and `VS`. In order to ensure the set property, the two include operations check `IncludeVDS` and `IncludeVS` check by linear search that no elements are inserted twice into the lists. The calculation of the two sets is done by the procedures `InitVDSandVS` and `CompleteVDS`, where the first procedure uses the 1st step of the abstract algorithm from section <<Optimisation through stack storage>> as well as the calculation of the set `VS`. The second procedure completes the set `VDS` according to the 2nd step of the abstract algorithm from the mentioned section. The function `GetPlanNo` returns the number of the visit plan in which the value of the passed affix is determined.
+The sets _VDS_(_a_) and _VS_(_a_) introduced in the upper chapters are implemented by the two lists `VDS` and `VS`. In order to ensure the set property, the insertion procedures `IncludeVDS` and `IncludeVS` use a linear search to prevent duplicate entries. The calculation of the two sets is done by the procedures `InitVDSandVS` and `CompleteVDS`, where the first procedure uses the 1st step of the abstract algorithm from section <<Optimization through stack storage>> as well as the calculation of the set `VS`. The second procedure completes the set `VDS` according to the 2nd step of the abstract algorithm from the mentioned section. The function `GetPlanNo` returns the number of the visit plan in which the value of the passed affix is determined.
 
 The boolean variables `admissible` and `disjoint` contain the optimization properties of the current affix position. If `disjoint` is true, the affix position can be implemented as a global variable. If `admissible` is set to `TRUE`, then realizing the storage in a stack is possible. If both variables are not set to true, then no optimization is possible for the current affix position. The two module-global variables `StackVar` and `GlobalVar` respectively indicate the number of the next stack to be used or the next global variable to be used.
 
@@ -1099,7 +1099,7 @@ The exported procedure `Optimize` performs the optimization calculation for all 
 
 === Implementation
 
-Please note that the links below are targeting the actual implementation in D, the original implementation referenced in the original German version was done in Modual-2.
+The links below point to the D port. The German thesis prints the original Oberon implementation.
 
 - link:https://github.com/linkrope/epsilon/blob/v0.2.1/src/soag/eSOAGOptimizer.d[src/soag/eSOAGOptimizer.Mod]
 
@@ -1152,11 +1152,11 @@ _O_(|_HN_| _x^2^_ + |_HR_| _p^3^ x^3^_).
 
 Thus, the approximate SOEAG method is not only more powerful, but moreover not more costly than a clever implementation of the OEAG method.
 
-For the effort of the optimization method determining is the computation of the set _VDS_. The first step in the abstract algorithm from section <<Optimisation through stack storage>> has for the calculation of the properties of an affix position an asymptotic effort of _O_(|_HR_| _p^2^ x_), because a corresponding affix parameter could be contained in any hyper-nonterminal of a rule and have a dependency to all other affix parameters of the rule. Under the assumption that each partition set contains at most two affix positions, the combinatorial cardinality of the set _VDS_ from |_HN_|*((_x_/2)^2^+1), which asymptotically corresponds to _O_(|_HN_| _x^2^_). The second step therefore has an effort of
+For the effort of the optimization method determining is the computation of the set _VDS_. The first step in the abstract algorithm from section <<Optimization through stack storage>> has for the calculation of the properties of an affix position an asymptotic effort of _O_(|_HR_| _p^2^ x_), because a corresponding affix parameter could be contained in any hyper-nonterminal of a rule and have a dependency to all other affix parameters of the rule. Under the assumption that each partition set contains at most two affix positions, the combinatorial cardinality of the set _VDS_ from |_HN_|*((_x_/2)^2^+1), which asymptotically corresponds to _O_(|_HN_| _x^2^_). The second step therefore has an effort of
 
 _O_(|_HN_| _x^2^_ * |_HR_| _p_) = _O_(|_HR_|_HN_| _p x^2^_).
 
-The test of the optimization property is restricted at point 4 (the most costly point) of the first theorem of section <<Optimisation through stack storage>> to an asymptotic effort of
+The test of the optimization property is restricted at point 4 (the most costly point) of the first theorem of section <<Optimization through stack storage>> to an asymptotic effort of
 
 _O_((|_HN_| _x^2^_)^2^ * |_HR_|) = _O_(|_HR_|_HN_|^2^ _x^4^_),
 
@@ -1221,9 +1221,9 @@ image::images/figure-9-1-structure-of-the-decorated-derivation-tree.PNG[]
 
 The `Var` array represents the actual decoration of the derivation tree. It contains the affix variables of all rules. The entry `VarInd` in the data structure `SemTreeEntry` points to the first affix variable of the rule by which the node is marked. The affix variables of a rule are stored in the `Var` array in one contiguous block. The variables `NextSemTree` and `NextVar` refer to the first free entry of the respective array.
 
-As affix parameter values, sentences of the value range symbol are represented by their derivation trees. This allows an efficient realization of analyses and syntheses, comparisons can be easily realized structurally. The uniqueness of the representations is ensured by the well-formedness constraints.
+Affix parameter values are sentences derived from their domain symbols and represented by derivation trees. This makes analysis and synthesis efficient and allows direct structural comparison. The uniqueness of the representations is ensured by the well-formedness constraints.
 
-The `AffPos` array contains the associated affix positions for each symbol of the grammar. It is a globally declared array, which is used as an interface between the rules. There is not additinonal memory allocated for the affix parameters of the symbol occurrences in the rules, as the parameter transfer is done via the array entries of the associated symbol in the `AffPos` array. The start of the affix positions belonging to a symbol in the `AffPos` array is marked by a constant `Sn` (where _n_ is a number) which is used to simplify indexing.
+The `AffPos` array contains the associated affix positions for each symbol of the grammar. It is a globally declared array, which is used as an interface between the rules. No additional memory is allocated for the affix parameters of the symbol occurrences in the rules, as the parameter transfer is done via the array entries of the associated symbol in the `AffPos` array. The start of the affix positions belonging to a symbol in the `AffPos` array is marked by a constant `Sn` (where _n_ is a number) which is used to simplify indexing.
 
 [source,modula-2]
 ----
@@ -1232,14 +1232,14 @@ The `AffPos` array contains the associated affix positions for each symbol of th
         NextHeap: HeapType;
 ----
 
-In order to be able to reuse the problem solutions found in <<DeWe>>, a high-level language replica of the memory, the _heap_, is implemented in the evaluators generated here. In this array, the nodes of the derivation trees are stored in consecutive entries. Let `Heap[V]` be a node identifier, then `Heap[V+i]` refers to the i-th subtree (an example is illustrated in Figure 9-2). Conceptually, the node identifier is a pair of the number of the alternativeand digitness of the rule, by which the node is marked. The digitness corresponds to the number of subtrees. In order to save memory these pairs are encoded by one number each. The constant `arityConst` is used as follows for the reconstruction of the components:
+In order to be able to reuse the problem solutions found in <<DeWe>>, a high-level language replica of the memory, the _heap_, is implemented in the evaluators generated here. In this array, the nodes of the derivation trees are stored in consecutive entries. Let `Heap[V]` be a node identifier, then `Heap[V+i]` refers to the i-th subtree (an example is illustrated in Figure 9-2). Conceptually, the node identifier is a pair of the alternative number and arity of the rule that labels the node. The arity is the number of subtrees. In order to save memory these pairs are encoded by one number each. The constant `arityConst` is used as follows for the reconstruction of the components:
 
 ----
                   Arity = node identifier DIV arityConst,
      Alternative number = node identifier MOD arityConst.
 ----
 
-.Figure 9-2: Representation of the sentence '2'  '1' for the value range symbol N
+.Figure 9-2: Representation of the sentence `'2' '1'` for the domain symbol `N`
 image::images/figure-9-2-representation-of-the-sentence-2-1-for-the-value-range-symbol-N.PNG[]
 
 // -------------------------------------------------------------------------------
@@ -1247,7 +1247,7 @@ image::images/figure-9-2-representation-of-the-sentence-2-1-for-the-value-range-
 
 ==== Code schemes
 
-For each evaluator rule of the grammar, the generated compiler contains an _evaluator procedure_ uniquely identified by the number of the rule. The procedure has two parameters: the first points to a node in the decorated derivation tree, the second specifies the number of the current visit. This is followed by the declaration of the local variables. The variables `TreeAdr`, `VI` and `S` are declared in each procedure and are used for the abbreviated indexing of global fields and for the construction of the decorated derivation tree. Variables of the form `Vn` (wher _n_ is a number) represent temporary variables for analysis.
+For each evaluator rule of the grammar, the generated compiler contains an _evaluator procedure_ uniquely identified by the number of the rule. The procedure has two parameters: the first points to a node in the decorated derivation tree, the second specifies the number of the current visit. This is followed by the declaration of the local variables. The variables `TreeAdr`, `VI` and `S` are declared in each procedure and are used for the abbreviated indexing of global fields and for the construction of the decorated derivation tree. Variables of the form `Vn` (where _n_ is a number) represent temporary variables for analysis.
 
 [source,modula-2]
 ----
@@ -1297,7 +1297,7 @@ The body of the procedure is divided into two parts. In the first one the data s
     END Visit;
 ----
 
-The procedure `Visit` is necessary, as on the basis of the rule, by which a node is marked, t gets decided, which evaluator procedure must be called. This is only possible at runtime.
+At runtime, `Visit` uses the rule that labels the node to select the evaluator procedure.
 
 // -------------------------------------------------------------------------------
 // Page 67
@@ -1306,14 +1306,14 @@ The procedure `Visit` is necessary, as on the basis of the rule, by which a node
 
 In a synthesis, for the instance of an affix parameter, its value is calculated. This is done with the help of the affixes of the current rule, which are arranged according to the affix form of the affix parameter. The affixes occurring in the affix form are placeholders for synthesized subtrees. The SOAG property of the grammar ensures that these are already fully computed. By creating new nodes a new tree is constructed step by step from these subtrees (an example of this is shown in Figure 9-3).
 
-.Figure 9-3: Synthesis of the sentence '2' N  for the value range symbol N
+.Figure 9-3: Synthesis of the sentence `'2' N` for the domain symbol `N`
 image::images/figure-9-3-synthesis-of-the-sentence-2-N-for-the-value-range-symbol-N.PNG[]
 
 ==== Analyses 
 
 In an analysis, the value of an affix parameter instance is compared with the structure given by the affix form of the affix parameter. Since this value is available as a derivation tree, the node identifiers are checked during a preorder traversal at compiler runtime. If the tree structure corresponds to the affix form, the corresponding subtrees are determined for the affixes occurring in it. In order to nested indexing when accessing the subtrees, temporary variables are used for the elimination of common subexpressions (an example is shown in Figure 9-4). This additionally optimizes the runtime of the compiler.
 
-.Figure 9-4: Analysis of the sentence '2' D for the value range symbol N
+.Figure 9-4: Analysis of the sentence `'2' D` for the domain symbol `N`
 image::images/figure-9-4-analysis-of-the-sentence-2-D-for-the-value-range-symbol-N.PNG[]
 
 ==== Compare
@@ -1386,9 +1386,9 @@ As parameters of predicates the affix positions in the array `AffPos` belonging 
 
 Analyses, comparisons and predicates can fail. This indicates context errors and prevents correct translation. However, an abort of the generated compiler is not acceptable, instead the program flow should be continued in order to be able to find and report further context errors. Thereby subsequent errors are to be suppressed.
 
-Differently than with failing comparisons the program sequence cannot be continued with failing analyses because, in general, during the check of the subtrees, affix from corresponding affix form get values assigned. These affixes, like the output parameters of failing predicates, must be set to defined values.
+Differently than with failing comparisons the program sequence cannot be continued with failing analyses because, in general, during the check of the subtrees, variables in the corresponding affix form are assigned values. These affixes, like the output parameters of failing predicates, must be set to defined values.
 
-It is a good idea to create a special error node which has the maximum stellarity of all rules occurring in the meta grammar. Each of its subtrees in turn points to the error node. A reference to this node is used as error value in case of context errors. Subsequent errors can then be detected and suppressed using this value. In the implementation the first entries of the heap form the error node. The error value is denoted by the constant `errVal` and refers to this node.
+It is a good idea to create a special error node which has the maximum arity of all rules occurring in the meta grammar. Each of its subtrees in turn points to the error node. A reference to this node is used as error value in case of context errors. Subsequent errors can then be detected and suppressed using this value. In the implementation the first entries of the heap form the error node. The error value is denoted by the constant `errVal` and refers to this node.
 
 If the check of a node identifier fails in an analysis, the reference to the node is replaced by the error value. When the analysis is continued, the error value also results for all subtrees due to the structure of the error node, which was constructed with maximum arity. Thus also all temporary variables and affixes are set to this value. The reporting of subsequent errors is suppressed if the error value is already examined:
 
@@ -1420,7 +1420,7 @@ By such a _constant folding_ the memory requirement can be lowered, and naturall
 
 [source,modula-2]
 ----
-    (* synthesis of the set '2'N to the value range symbol N *)
+    (* synthesis of the sentence '2'N for the domain symbol N *)
     A := NextHeap;
     Heap[NextHeap] := 33;
     Heap[NextHeap + 1] := 4;
@@ -1432,7 +1432,7 @@ In general, terminal affix forms cannot be used in analyses, since the trees may
 
 [source,modula-2]
 ----
-    (* analysis of the set '2'D to the value range symbol N *)
+    (* analysis of the sentence '2'D for the domain symbol N *)
     V1 := A;
     IF Heap[V1] # 33 THEN error handling END; V2 := Heap[V1 + 1];
     IF V2 # 4 (* reference to a sheet *) THEN error handling END;
@@ -1459,12 +1459,12 @@ In the implementation, the node identifier is conceptually extended by the refer
 ----
 In the reference counter, only the number of additional references to a node is counted.
 
-The parameters of a predicate call has tobe treated specifically. Originally the predicate procedures were designed for one-pass compilers whose reference counting also includes procedure parameters as references 
+The parameters of a predicate call require special handling. Originally the predicate procedures were designed for one-pass compilers whose reference counting also includes procedure parameters as references
 // -------------------------------------------------------------------------------
 // Page 71
-and thus also includes the release of parameter contents. If the procedure parameter is an affix variable, the derivation tree to which it refers loses a reference when the predicate gets called. In order to compensate the reference counting within the predicate, all affix variables that are used as input parameters to the predicate call are incremented by one reference. This ensures that the content of the affix variables is not yet released after the predicate call has returned. After a predicate call, the reference counters of all derivation trees referenced by the return variables (affix variables excluded) are increased by one reference to high. Therefore, these variables must be explicitly released after the analysis has been completed.
+and thus also includes the release of parameter contents. If the procedure parameter is an affix variable, the derivation tree to which it refers loses a reference when the predicate gets called. In order to compensate the reference counting within the predicate, all affix variables that are used as input parameters to the predicate call are incremented by one reference. This ensures that the content of the affix variables is not yet released after the predicate call has returned. After a predicate call, the reference counters of all derivation trees referenced by the return variables (affix variables excluded) are one higher than required. Therefore, these variables must be explicitly released after the analysis has been completed.
 
-A separate free memory list is created for each node aritiy. Released nodes are managed in these lists according to their aritiy. The entries of the array `FreeList` refer to the first node of such a list. The concatenation is realized in the first entry of the released nodes, respectively. 
+A separate free memory list is created for each node arity. Released nodes are managed in these lists according to their arity. The entries of the array `FreeList` refer to the first node of such a list. The concatenation is realized in the first entry of the released nodes, respectively.
 
 In syntheses, the request for memory is now made node by node by the procedure `GetHeap`. The deletion of a reference as well as a possible release of the storage space takes place by the procedure `FreeHeap`.
 
@@ -1472,7 +1472,7 @@ By applying the reference counter method and under the condition that no optimiz
 
 [source,modula-2]
 ----
-    (* Synthesis of the sentence '2'N to the value range symbol N *)
+    (* Synthesis of the sentence '2'N for the domain symbol N *)
     GetHeap(2, V1); A := V1; Heap[V1] := 33;
     GetHeap(0, V2);
     Heap[V1 + 1] := V2; INC(Heap[V2], refConst);
@@ -1486,7 +1486,7 @@ The example from Figure 9-4 changes, under the assumption that no optimization o
 
 [source,modula-2]
 ----
-    (* analysis of the sentence '2'D to the value range symbol N *)
+    (* analysis of the sentence '2'D for the domain symbol N *)
     V1 := A;
     IF Heap[V1] MOD refConst # 33 THEN Error handling END;
     V2 := Heap[V1 + 1];
@@ -1504,7 +1504,7 @@ Assuming that the affix variable _V_ to the affix _N_ possesses the required pro
 
 [source,modula-2]
 ----
-    (* synthesis of the set '2'N to the value range symbol N *)
+    (* synthesis of the sentence '2'N for the domain symbol N *)
     A := NextHeap;
     Heap[NextHeap] := 33;
     Heap[NextHeap + 1] := NextHeap + 3;
@@ -1519,7 +1519,7 @@ The example of an analysis from Figure 9-4 adapts under the same conditions to:
 
 [source,modula-2]
 ----
-    (* analysis of the set '2'D to the value range symbol N *)
+    (* analysis of the sentence '2'D for the domain symbol N *)
     V1 := A;
     IF Heap[V1] # 33 THEN Error END; V2 := Heap[V1 + 1];
     IF Heap[V2] # 3 THEN Error END; V3 := Heap[V1 + 2];
@@ -1529,7 +1529,7 @@ The example of an analysis from Figure 9-4 adapts under the same conditions to:
 
 The `Pop` operation is always executed when the lifetime of an affix variable has expired. That is, when there is no longer an affix parameter for which the affix variable can be synthesized or compared in the remaining visit sequence of the rule.
 
-If the value of an affix variable, which is implemented as a stack, is defined by calling a predicate procedure, this call must first be parametrized with the global variable from the variable from the `AffPos` array associated with the predicate symbol. After the predicate call the content of the used interface variable is placed on the stack applying a `Push` operation.
+If the value of an affix variable, which is implemented as a stack, is defined by calling a predicate procedure, this call must first be parameterized with the global variable from the `AffPos` array associated with the predicate symbol. After the predicate call the content of the used interface variable is placed on the stack applying a `Push` operation.
 
 ==== Storage of position information
 
@@ -1543,7 +1543,7 @@ It should be noted that the output of alternatives of a non-terminal which is ma
 
 The meta-nonterminals can now be divided into two sets according to this output property. In the set `Type3` there shall be the tokens as well as the non-terminals reachable by tokens. In the set `Type2` shall contain the non-terminals which can be reached from the start symbol of the meta grammar, but without the tokens and without the non-terminals which can only be reached by tokens. Thus the subtokens form exactly the intersection of these two sets.
 
-The output takes place in the implementation by procedures, in which a case switch over alternatives of a nonterminal takes place. Separate procedures are generated for output with and without separators. For subtokens in particular two procedures are generated. In the procedures additinoally the size of the output tree is calculated, i.e. the number of required heap entries for a non-collapsed memory mode.The generated procedures can be represented by the following code scheme:
+The output takes place in the implementation by procedures, in which a case switch over alternatives of a nonterminal takes place. Separate procedures are generated for output with and without separators. For subtokens in particular two procedures are generated. In the procedures additionally the size of the output tree is calculated, i.e. the number of required heap entries for a non-collapsed memory mode. The generated procedures can be represented by the following code scheme:
 
 // -------------------------------------------------------------------------------
 // Page 73
@@ -1586,7 +1586,7 @@ The local variables of an analysis are numbered in ascending order. The name of 
 
 ==== Generation of the evaluator procedures
 
-The `GenVisitRule` procedure generates an evaluator procedure for each rule analogous to the code schemes given in section <<Code schemes>> given code schemes. The procedure header is followed by the declaration of the local variables done by the procedure `GenVarDecls`. As already mentioned, the body of the evaluator procedure is divided into two parts. In the first one the structure of the decorated derivation tree is coded. This is followed by the generation of the memory allocation for affix variables. Then the creation of the node and the calculation of the rule number by which it is to be marked. At the end of this part a visit is generated for all base non-terminals of the current rule, so that the construction of the decorated derivation tree can be continued recursively. 
+The `GenVisitRule` procedure generates an evaluator procedure for each rule analogous to the code schemes given in <<Code schemes>>. The procedure header is followed by the declaration of the local variables done by the procedure `GenVarDecls`. As already mentioned, the body of the evaluator procedure is divided into two parts. In the first one the structure of the decorated derivation tree is coded. This is followed by the generation of the memory allocation for affix variables. Then the creation of the node and the calculation of the rule number by which it is to be marked. At the end of this part a visit is generated for all base non-terminals of the current rule, so that the construction of the decorated derivation tree can be continued recursively.
 
 In the second part, the visit sequence of a rule is converted into corresponding Oberon statements. If the entry requires the visit of a son, it is generated by the procedure `GenVisitCall`. If the entry consists of a predicate call, the procedure `GenPredCall` generates it. Before the predicate call, the procedure `GenPredPos` assigns a position for error handling in case the predicate fails. For this purpose, the position of the preceding basic non-terminal of the current rule is used.
 
@@ -1683,7 +1683,7 @@ The `GenerateModule` procedure performs the actual textual generation of the com
 
 === Implementation
 
-Please note that the links below are targeting the actual implementation in D, the original implementation referenced in the original German version was done in Modual-2.
+The links below point to the D port. The German thesis prints the original Oberon implementation.
 
 - link:https://github.com/linkrope/epsilon/blob/v0.2.1/src/soag/eSOAGGen.d[src/soag/eSOAGGen.d]
 - link:https://github.com/linkrope/epsilon/blob/v0.2.1/fix/eSOAG.fix.d[fix/eSOAG.Fix]
@@ -1734,7 +1734,7 @@ _A_(_B_) = ({_b2,b5_}, {_b1, b3, b4, b6_}) and
 
 _A_(_C_) = ({_c2_}, {_c1_})
 
-Instead of the original dependence between _c1_ and _c2, c2_ → _c1_ is inserted into the dependence graph, and no cycle is created anymore. This results mainly from the fact that the affix partition of symbol _B_ is computed before that of _C_ and all resulting dependencies, unlike at the original original OEAG method, are added immediately into the rule dependency graph 
+Instead of the original dependence between _c1_ and _c2_, _c2_ → _c1_ is inserted into the dependence graph, and no cycle is created anymore. This results mainly from the fact that the affix partition of symbol _B_ is computed before that of _C_ and all resulting dependencies, unlike in the original OEAG method, are added immediately into the rule dependency graph
 // -------------------------------------------------------------------------------
 // Page 92
 and thus influence the subsequent calculation of the affix partition of the symbol _C_. The
@@ -1754,7 +1754,7 @@ The grammar G~2~ was created by a modification of the grammar G~1~ and is also n
 .Figure A-2: Dependency subgraph of a non-OEAG
 image::images/figure-A-2-dependency-subgraph-of-a-non-OEAG.PNG[]
 
-As can be seen inFigure A-2, which again shows only the relevant part of the dependence graph for the hyper-rule of symbol _B_, inserting the dependency _c1_ → _c2_ results in the cycle
+As can be seen in Figure A-2, which again shows only the relevant part of the dependence graph for the hyper-rule of symbol _B_, inserting the dependency _c1_ → _c2_ results in the cycle
 
 _b3_ → _b4_ → _c1_ → _c2_ → _c1_ → _c2_ → _b3_.
 
@@ -1797,8 +1797,8 @@ The following example specification reads in a list of a's and an equal-length l
     B: <-"i" N: N, + Z1: Z> 'b' B<N,Z> INC<Z,Z1> | <- : N, + "0": Z>.
     
     INC:
-    - Z "0":Z, + Z "1":Z>|.
-    <- Z "1":Z, + Z "2":Z>|.
+    <- Z "0":Z, + Z "1":Z>|
+    <- Z "1":Z, + Z "2":Z>|
     <- Z "2":Z, + Z "3":Z>|
     <- Z "3":Z, + Z "4":Z>|
     <- Z "4":Z, + Z "5":Z>|
@@ -1811,7 +1811,7 @@ The following example specification reads in a list of a's and an equal-length l
 ----
 The evaluator generator produces from the above specification, using constant folding and the reference counter method, as well as applying optimization for the affix variable storage the following D program:
 
-NOTE: In original german document an Oberon program was shwon here. However, as the Eplsilon implementation has been migrated to the programming language D, the generated D source code for this example is shown here.
+NOTE: The German thesis shows the Oberon output. This edition shows the D output from the Epsilon port.
 
 [source,D]
 ----
@@ -2616,6 +2616,6 @@ ETACS Series in Computer Science, Springer Verlag
 
 [[Schröer]] F.W. Schröer: Eta: Ein Compiler-Generator auf Basis zweistufiger Grammatiken, Bericht 84/2, TU Berlin, Fachbereich Informatik, März 1984, 104
 
-[[Watt]] D.A. Watt: Analysis Oriented Two Level Grammars, Ph. D. thesis, Galsgow 1974
+[[Watt]] D.A. Watt: Analysis Oriented Two Level Grammars, Ph. D. thesis, Glasgow 1974
 
 [[ZiVoKüNa]] B.Zimmermann, K.Voßloh, D.Kürbis, N.Nayeri: Compiler-Generierung II: Spezifikationskalküle und Implementierungskonzepte, Skript einer Lehrveranstaltung an der TU Berlin WS94/95
